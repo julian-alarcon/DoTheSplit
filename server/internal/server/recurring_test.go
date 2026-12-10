@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,4 +229,155 @@ func TestRecurringTickIsolatesFailingTemplate(t *testing.T) {
 	created, err = ts.recurringSvc.Tick(ctx)
 	require.Equal(t, 0, created)
 	require.True(t, errors.Is(err, service.ErrRecurringSkipped))
+}
+
+// recurringNotifyFixture registers Alice (payer, in the split, opted in), Bob
+// (in the group, not in the split, opted in) and Carol (in the split, opted
+// out), in one EUR group. Users register before SMTP is configured so they
+// auto-verify. Returns the group id and a helper that creates a daily 10.00 EUR
+// template split equally between Alice and Carol, due at the given time.
+func recurringNotifyFixture(t *testing.T, ts *testStack) (string, func(due time.Time) string) {
+	t.Helper()
+	base := ts.srv.URL
+	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
+	_, bCookie := registerUser(t, base, "bob@test.dev", "passwordpassword", "Bob")
+	carol, _ := registerUser(t, base, "carol@test.dev", "passwordpassword", "Carol")
+
+	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
+		"name":             "House",
+		"default_currency": "EUR",
+	}, aCookie)
+	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	groupID := group["id"].(string)
+	for _, email := range []string{"bob@test.dev", "carol@test.dev"} {
+		resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members", map[string]any{"email": email}, aCookie)
+		require.Equal(t, http.StatusCreated, resp.StatusCode)
+	}
+	for _, c := range []*http.Cookie{aCookie, bCookie} {
+		resp, _ = request(t, "PATCH", base+"/v1/me/notifications", map[string]any{"notify_recurring_run": true}, c)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+	}
+
+	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, aCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	categoryID := cats[0]["id"].(string)
+
+	create := func(due time.Time) string {
+		resp, body := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
+			"payer_id":     alice["id"].(string),
+			"category_id":  categoryID,
+			"amount_cents": 1000,
+			"currency":     "EUR",
+			"description":  "Internet",
+			"mode":         "equal",
+			"splits": []map[string]any{
+				{"user_id": alice["id"].(string)},
+				{"user_id": carol["id"].(string)},
+			},
+			"cadence":     "daily",
+			"next_run_at": due.Format(time.RFC3339),
+		}, aCookie)
+		require.Equal(t, http.StatusCreated, resp.StatusCode, body)
+		return body["id"].(string)
+	}
+	return groupID, create
+}
+
+// bodyFor returns the single outbox body greeting name, failing otherwise.
+func bodyFor(t *testing.T, bodies []string, name string) string {
+	t.Helper()
+	var found []string
+	for _, b := range bodies {
+		if strings.Contains(b, "Hi "+name+",") {
+			found = append(found, b)
+		}
+	}
+	require.Len(t, found, 1, "expected exactly one email for %s in %v", name, bodies)
+	return found[0]
+}
+
+// TestRecurringRunEmailsOptedInMembers pins the recurring_run notification:
+// only opted-in members get it, and it carries total, payer, date and the
+// recipient's own share (or that they're not in the split).
+func TestRecurringRunEmailsOptedInMembers(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration: needs Docker/testcontainers")
+	}
+	ts := setup(t)
+	ctx := context.Background()
+	_, create := recurringNotifyFixture(t, ts)
+	configureSMTP(t, ts)
+
+	due := time.Now().Add(-1 * time.Minute).UTC()
+	create(due)
+	created, err := ts.recurringSvc.Tick(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, created)
+
+	bodies, err := ts.raw().OutboxBodies(ctx, "recurring_run")
+	require.NoError(t, err)
+	require.Len(t, bodies, 2, "Alice and Bob opted in; Carol did not")
+	for _, b := range bodies {
+		require.NotContains(t, b, "Hi Carol,")
+	}
+
+	alice := bodyFor(t, bodies, "Alice")
+	require.Contains(t, alice, "Internet")
+	require.Contains(t, alice, "Total: 10.00 EUR")
+	require.Contains(t, alice, "Paid by: Alice")
+	require.Contains(t, alice, "Date: "+due.Format("2006-01-02"))
+	require.Contains(t, alice, "Your share: 5.00 EUR")
+	// The group link needs WEB_ORIGIN, which the harness leaves unset; it is
+	// covered by TestRenderRecurringRun.
+
+	bob := bodyFor(t, bodies, "Bob")
+	require.Contains(t, bob, "You are not part of this split.")
+	require.NotContains(t, bob, "Your share:")
+}
+
+// TestRecurringCatchUpRunsSendOneEmail pins that after downtime only a
+// template's latest due run is emailed: earlier catch-up runs are still
+// materialized but stay silent.
+func TestRecurringCatchUpRunsSendOneEmail(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration: needs Docker/testcontainers")
+	}
+	ts := setup(t)
+	ctx := context.Background()
+	_, create := recurringNotifyFixture(t, ts)
+	configureSMTP(t, ts)
+
+	// Due 2.5 days ago: runs at -2.5d and -1.5d are catch-ups, -0.5d is latest.
+	create(time.Now().Add(-60 * time.Hour).UTC())
+	total := 0
+	for i := 0; i < 4; i++ {
+		n, err := ts.recurringSvc.Tick(ctx)
+		require.NoError(t, err)
+		total += n
+	}
+	require.Equal(t, 3, total, "every missed run is still materialized")
+
+	bodies, err := ts.raw().OutboxBodies(ctx, "recurring_run")
+	require.NoError(t, err)
+	require.Len(t, bodies, 2, "one email per opted-in member, for the latest run only")
+}
+
+// TestRecurringRunNoEmailWithoutSMTP pins that notifications aren't queued
+// while SMTP is unconfigured, so no stale backlog is sent once it is.
+func TestRecurringRunNoEmailWithoutSMTP(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration: needs Docker/testcontainers")
+	}
+	ts := setup(t)
+	ctx := context.Background()
+	_, create := recurringNotifyFixture(t, ts)
+
+	create(time.Now().Add(-1 * time.Minute).UTC())
+	created, err := ts.recurringSvc.Tick(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, created)
+
+	bodies, err := ts.raw().OutboxBodies(ctx, "recurring_run")
+	require.NoError(t, err)
+	require.Empty(t, bodies)
 }

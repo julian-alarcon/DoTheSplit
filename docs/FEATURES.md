@@ -138,9 +138,14 @@ surfaces an unread count.
 
 Per-user, per-event email opt-in flags at `/settings/notifications`
 (`GET`/`PATCH /v1/me/notifications`). All default to **off**; the server only
-emails when the matching flag is true **and** SMTP is configured. Three events:
+emails when the matching flag is true **and** SMTP is configured. While SMTP is
+unconfigured, notifications are not queued at all, so no stale backlog goes out
+once it is set up. Three events:
 
-- `notify_recurring_run`: a recurring expense was materialized in one of my groups.
+- `notify_recurring_run`: a recurring expense was materialized in one of my
+  groups. The email lists the total, payer, date, **your share** (or that you
+  are not part of the split) and a link to the group. After downtime, missed
+  runs are all materialized but only the latest one is emailed.
 - `notify_settlement`: a settlement was recorded in one of my groups.
 - `notify_group_added`: I was added to a new group.
 

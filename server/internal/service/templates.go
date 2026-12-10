@@ -27,6 +27,12 @@ type TemplateVars struct {
 	Description string
 	Amount      string // already formatted with currency
 	NewEmail    string
+	PayerName   string
+	Share       string // recipient's share, formatted; empty = not in the split
+	Date        string // already formatted (YYYY-MM-DD)
+	// LinkPath is an app path (e.g. "/groups/<id>") appended to WebOrigin to
+	// render a bare-text link back to the app.
+	LinkPath string
 	// WebOrigin is the public base URL of this instance (e.g.
 	// "https://split.example.com"). Rendered as bare text in templates that
 	// reference the app - never wrapped in `<a>` so transactional providers
@@ -121,14 +127,32 @@ func RenderVerifyChangeEmail(v TemplateVars) (subject, body string) {
 	return
 }
 
-// RenderRecurringRun notifies a member that a recurring expense fired.
+// RenderRecurringRun notifies a member that a recurring expense fired. The
+// payer, date, share and link lines are omitted when their value is empty.
 func RenderRecurringRun(v TemplateVars) (subject, body string) {
 	subject = "New recurring expense in " + v.GroupName
+	details := "    " + v.Description + "\n" +
+		"    Total: " + v.Amount + "\n"
+	if v.PayerName != "" {
+		details += "    Paid by: " + v.PayerName + "\n"
+	}
+	if v.Date != "" {
+		details += "    Date: " + v.Date + "\n"
+	}
+	if v.Share != "" {
+		details += "    Your share: " + v.Share + "\n"
+	} else {
+		details += "    You are not part of this split.\n"
+	}
+	link := ""
+	if v.WebOrigin != "" && v.LinkPath != "" {
+		link = "Open the group: " + strings.TrimRight(v.WebOrigin, "/") + v.LinkPath + "\n\n"
+	}
 	body = emailHeader +
 		"Hi " + nameOr(v.DisplayName, "there") + ",\n\n" +
 		"A recurring expense was just added to " + v.GroupName + ":\n\n" +
-		"    " + v.Description + "\n" +
-		"    " + v.Amount + "\n\n" +
+		details + "\n" +
+		link +
 		notificationsFooter()
 	return
 }

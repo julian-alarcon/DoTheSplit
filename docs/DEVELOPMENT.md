@@ -5,7 +5,7 @@ How to check, build, test, and deploy DoTheSplit. See [../BLUEPRINT.md](../BLUEP
 ## Prerequisites
 
 - **Docker** + **Docker Compose v2** (only strict requirement for running the stack)
-- **Go 1.26+** (for local dev and unit tests outside Docker)
+- **Go 1.27+** (for local dev and unit tests outside Docker)
 - **Node 24+** and **npm 10+** (for local dev and the SPA build / type-check)
 - `make`, `openssl` (for key generation), `curl` and `python3` (used in smoke scripts)
 
@@ -25,7 +25,7 @@ The app and API are both served by the server binary at <http://localhost:8080> 
 
 ## Repository layout
 
-- `/server`: Go 1.26 backend (standard-library `net/http`, oapi-codegen) with a single binary (`server/cmd/server`) that serves the API, the embedded SPA, and the in-process recurring-expense worker. Persistence is behind a `repo.Store` abstraction with two engines - `server/internal/repo/postgres` (pgx/v5) and `server/internal/repo/sqlite` (modernc.org/sqlite, pure Go) - selected by `DATABASE_DRIVER`.
+- `/server`: Go 1.27 backend (standard-library `net/http`, oapi-codegen) with a single binary (`server/cmd/server`) that serves the API, the embedded SPA, and the in-process recurring-expense worker. Persistence is behind a `repo.Store` abstraction with two engines - `server/internal/repo/postgres` (pgx/v5) and `server/internal/repo/sqlite` (modernc.org/sqlite, pure Go) - selected by `DATABASE_DRIVER`.
 - `/frontend`: Vue 3 + Vite single-page app (client-rendered, plain CSS), built to static files and embedded into the Go binary via `go:embed`.
 - `/docs/openapi.yaml`: API contract (source of truth, drives Go + TypeScript codegen).
 - `/docs/DEVELOPMENT.md`, `/docs/FEATURES.md`: developer guide and feature catalogue.

@@ -1,6 +1,6 @@
 module github.com/julian-alarcon/dothesplit/server
 
-go 1.26.0
+go 1.27.5
 
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 

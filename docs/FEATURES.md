@@ -41,6 +41,9 @@ user another admin promotes. The `/admin` area exposes:
 - **Groups**: oversight view of every group with member count and creator.
 - **SMTP**: configure outbound mail; the password column is encrypted at rest
   with AES-GCM using `EMAIL_ENC_KEY`.
+- **Email outbox**: pending vs failed counts on the SMTP page. An email that
+  failed 5 times is dead-lettered; admins see its template and last error
+  (never the recipient) and can requeue all failed emails in one click.
 - **Audit**: paginated log of every admin action with actor, IP, UA, target.
 
 Destructive actions (delete user, reset password, toggle admin) require a

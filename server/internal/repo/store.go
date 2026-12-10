@@ -235,4 +235,12 @@ type EmailOutboxRepo interface {
 	ClaimDue(ctx context.Context, limit int) ([]OutboxRow, error)
 	MarkSent(ctx context.Context, id uuid.UUID) error
 	MarkFailed(ctx context.Context, id uuid.UUID, lastErr string, retryAfter time.Duration) error
+	// Stats counts unsent rows as pending vs dead-lettered.
+	Stats(ctx context.Context) (OutboxStats, error)
+	// ListFailed returns up to limit dead-lettered rows, newest first. Body and
+	// recipient columns are left empty.
+	ListFailed(ctx context.Context, limit int) ([]OutboxRow, error)
+	// RequeueFailed resets every dead-lettered row to zero attempts, due now.
+	// Returns the number of rows requeued.
+	RequeueFailed(ctx context.Context) (int, error)
 }

@@ -253,3 +253,34 @@ func (m *MailerService) sendOne(ctx context.Context, cfg *repo.SmtpConfig, to, s
 	_ = client.Quit()
 	return nil
 }
+
+// OutboxStatus is the admin view of outbox health: counts plus the newest
+// dead letters (recipient and body omitted).
+type OutboxStatus struct {
+	Stats       repo.OutboxStats
+	MaxAttempts int
+	Failed      []repo.OutboxRow
+}
+
+// outboxFailedListLimit caps the dead letters returned to the admin UI.
+const outboxFailedListLimit = 50
+
+// OutboxStatus reports pending and dead-lettered counts and the newest dead
+// letters, so a silent SMTP outage is visible to admins.
+func (m *MailerService) OutboxStatus(ctx context.Context) (*OutboxStatus, error) {
+	st, err := m.outbox.Stats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	failed, err := m.outbox.ListFailed(ctx, outboxFailedListLimit)
+	if err != nil {
+		return nil, err
+	}
+	return &OutboxStatus{Stats: st, MaxAttempts: repo.OutboxMaxAttempts, Failed: failed}, nil
+}
+
+// RequeueFailed gives every dead letter a fresh set of attempts, due on the
+// next worker tick. Returns the number of rows requeued.
+func (m *MailerService) RequeueFailed(ctx context.Context) (int, error) {
+	return m.outbox.RequeueFailed(ctx)
+}

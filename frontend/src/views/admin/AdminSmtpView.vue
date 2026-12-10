@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import {
+  getEmailOutbox,
   getSmtp,
   revealSmtpPassword,
   sendSmtpTestEmail,
   testSmtp,
+  retryEmailOutbox,
   updateSmtp,
+  type EmailOutboxStatus,
   type SmtpTlsMode,
 } from "@/composables/useAdmin";
 import AppLayout from "@/components/AppLayout.vue";
@@ -85,7 +88,33 @@ async function onSendTest() {
     : { ok: false, msg: sendMessages[r.error ?? "error"] ?? "Test email errored." };
 }
 
+// Outbox health: dead letters are emails whose retries are exhausted.
+const outbox = ref<EmailOutboxStatus | null>(null);
+const outboxMsg = ref<{ ok: boolean; msg: string } | null>(null);
+const retrying = ref(false);
+
+function fmtTs(s: string) {
+  return new Date(s).toISOString().replace("T", " ").slice(0, 19) + "Z";
+}
+
+async function loadOutbox() {
+  outbox.value = await getEmailOutbox();
+}
+
+async function onRetryOutbox() {
+  outboxMsg.value = null;
+  retrying.value = true;
+  const n = await retryEmailOutbox();
+  retrying.value = false;
+  outboxMsg.value =
+    n === null
+      ? { ok: false, msg: "Could not requeue failed emails." }
+      : { ok: true, msg: `Requeued ${n} email${n === 1 ? "" : "s"}. They will be retried within a minute.` };
+  await loadOutbox();
+}
+
 onMounted(async () => {
+  void loadOutbox();
   const { config, notConfigured: nc } = await getSmtp();
   notConfigured.value = nc;
   if (config) {
@@ -168,5 +197,32 @@ onMounted(async () => {
         <button type="submit" class="btn-primary">Save and test connection</button>
       </div>
     </form>
+
+    <section v-if="outbox" class="mt-8" aria-labelledby="outbox-heading">
+      <h2 id="outbox-heading" class="mb-1 text-lg font-semibold">Email outbox</h2>
+      <p class="mb-3 text-sm text-muted-foreground">
+        {{ outbox.pending }} pending, {{ outbox.failed }} failed. An email fails permanently after {{ outbox.max_attempts }} attempts.
+      </p>
+      <Alert v-if="outboxMsg" :tone="outboxMsg.ok ? 'success' : 'error'" class="mb-3">{{ outboxMsg.msg }}</Alert>
+      <template v-if="outbox.failed > 0">
+        <Alert tone="error" class="mb-3">
+          {{ outbox.failed }} email{{ outbox.failed === 1 ? "" : "s" }} could not be delivered. Fix the SMTP settings above, then retry.
+        </Alert>
+        <ul class="mb-3 grid gap-2">
+          <li v-for="item in outbox.failed_items" :key="item.id" class="rounded-md border border-border bg-card px-3 py-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <code class="rounded-sm bg-muted px-1.5 py-px text-xs [font-family:var(--font-mono)]">{{ item.template }}</code>
+              <span class="text-xs text-muted-foreground">{{ fmtTs(item.created_at) }}</span>
+            </div>
+            <div v-if="item.last_error" class="mt-1 text-xs break-words text-destructive">{{ item.last_error }}</div>
+          </li>
+        </ul>
+        <div class="flex justify-end">
+          <button type="button" class="btn-secondary" :disabled="retrying" @click="onRetryOutbox">
+            <Icon name="arrows-rotate" /> Retry failed emails
+          </button>
+        </div>
+      </template>
+    </section>
   </AppLayout>
 </template>

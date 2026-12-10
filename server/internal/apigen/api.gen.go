@@ -398,6 +398,35 @@ type AdminAuditListResponse struct {
 	Total  int               `json:"total"`
 }
 
+// AdminEmailOutboxItem defines model for AdminEmailOutboxItem.
+type AdminEmailOutboxItem struct {
+	Attempts  int                `json:"attempts"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// LastError Last SMTP or encoding error, truncated to 500 characters.
+	LastError *string `json:"last_error,omitempty"`
+
+	// Template Email template key (e.g. "verify_email", "password_reset").
+	Template string `json:"template"`
+}
+
+// AdminEmailOutboxRetryResponse defines model for AdminEmailOutboxRetryResponse.
+type AdminEmailOutboxRetryResponse struct {
+	Requeued int `json:"requeued"`
+}
+
+// AdminEmailOutboxStatus defines model for AdminEmailOutboxStatus.
+type AdminEmailOutboxStatus struct {
+	// Failed Dead-lettered rows (attempts reached max_attempts).
+	Failed      int                    `json:"failed"`
+	FailedItems []AdminEmailOutboxItem `json:"failed_items"`
+	MaxAttempts int                    `json:"max_attempts"`
+
+	// Pending Unsent rows still eligible for (re)delivery.
+	Pending int `json:"pending"`
+}
+
 // AdminGroup defines model for AdminGroup.
 type AdminGroup struct {
 	CreatedAt       time.Time          `json:"created_at"`

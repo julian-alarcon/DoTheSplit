@@ -395,6 +395,56 @@ func (s *Server) AdminSendSmtpTestEmail(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, out)
 }
 
+// AdminGetEmailOutbox reports pending vs dead-lettered outbound email so an
+// SMTP outage that exhausted the retries is visible instead of silent.
+func (s *Server) AdminGetEmailOutbox(w http.ResponseWriter, r *http.Request) {
+	st, err := s.Mailer.OutboxStatus(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal", "load email outbox failed")
+		return
+	}
+	out := apigen.AdminEmailOutboxStatus{
+		Pending:     st.Stats.Pending,
+		Failed:      st.Stats.Failed,
+		MaxAttempts: st.MaxAttempts,
+		FailedItems: make([]apigen.AdminEmailOutboxItem, 0, len(st.Failed)),
+	}
+	for _, row := range st.Failed {
+		out.FailedItems = append(out.FailedItems, apigen.AdminEmailOutboxItem{
+			Id:        row.ID,
+			Template:  row.Template,
+			Attempts:  int(row.Attempts),
+			LastError: row.LastError,
+			CreatedAt: row.CreatedAt,
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// AdminRetryEmailOutbox requeues every dead letter for the next worker tick.
+func (s *Server) AdminRetryEmailOutbox(w http.ResponseWriter, r *http.Request) {
+	actor := middleware.User(r.Context())
+	if actor == nil {
+		writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
+		return
+	}
+	n, err := s.Mailer.RequeueFailed(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal", "requeue email outbox failed")
+		return
+	}
+	meta, _ := json.Marshal(map[string]any{"requeued": n})
+	_ = s.Audit.Insert(r.Context(), nil, &repo.AuditEntry{
+		ActorUserID: actor.ID,
+		Action:      "admin_retry_email_outbox",
+		IP:          strPtrOrNil(s.clientIP(r)),
+		UserAgent:   strPtrOrNil(r.UserAgent()),
+		Success:     true,
+		Metadata:    meta,
+	})
+	writeJSON(w, http.StatusOK, apigen.AdminEmailOutboxRetryResponse{Requeued: n})
+}
+
 func (s *Server) AdminListAudit(w http.ResponseWriter, r *http.Request) {
 	limit, offset := parsePagination(r)
 	action := r.URL.Query().Get("action")

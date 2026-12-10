@@ -87,6 +87,8 @@ func TestAdminAuthzNegative(t *testing.T) {
 		{"GET", "/v1/admin/users"},
 		{"GET", "/v1/admin/groups"},
 		{"GET", "/v1/admin/audit"},
+		{"GET", "/v1/admin/email-outbox"},
+		{"POST", "/v1/admin/email-outbox/retry"},
 	} {
 		// Anonymous → 401
 		resp, _ := request(t, ep.method, base+ep.path, nil, nil)
@@ -377,4 +379,60 @@ func TestAdminSetRoleStepUp(t *testing.T) {
 		"password": "WRONG",
 	}, adminCookie)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+// TestAdminEmailOutboxDeadLetters pins that dead-lettered emails (retries
+// exhausted) are counted and listed for admins without exposing the recipient,
+// and that retry requeues them as pending and is audit-logged.
+func TestAdminEmailOutboxDeadLetters(t *testing.T) {
+	ts := setup(t)
+	base := ts.srv.URL
+	ctx := context.Background()
+
+	_, adminCookie := registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
+	configureSMTP(t, ts)
+
+	// Creating a user enqueues their set-password email.
+	resp, _ := request(t, "POST", base+"/v1/admin/users", map[string]any{
+		"email":        "alice@test.dev",
+		"display_name": "Alice",
+		"role":         "user",
+	}, adminCookie)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+
+	resp, body := request(t, "GET", base+"/v1/admin/email-outbox", nil, adminCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	require.EqualValues(t, 0, body["failed"])
+	pending := body["pending"].(float64)
+	require.GreaterOrEqual(t, pending, float64(1))
+	require.EqualValues(t, 5, body["max_attempts"])
+
+	require.NoError(t, ts.raw().DeadLetterOutbox(ctx, "dial_failed"))
+
+	resp, body = request(t, "GET", base+"/v1/admin/email-outbox", nil, adminCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	require.EqualValues(t, 0, body["pending"])
+	require.EqualValues(t, pending, body["failed"])
+	items := body["failed_items"].([]any)
+	require.Len(t, items, int(pending))
+	item := items[0].(map[string]any)
+	require.Equal(t, "dial_failed", item["last_error"])
+	require.EqualValues(t, 5, item["attempts"])
+	require.NotEmpty(t, item["template"])
+	require.NotContains(t, item, "to", "recipient must never be exposed")
+	require.NotContains(t, item, "body")
+
+	resp, body = request(t, "POST", base+"/v1/admin/email-outbox/retry", nil, adminCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	require.EqualValues(t, pending, body["requeued"])
+
+	resp, body = request(t, "GET", base+"/v1/admin/email-outbox", nil, adminCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	require.EqualValues(t, 0, body["failed"])
+	require.EqualValues(t, pending, body["pending"])
+	require.Empty(t, body["failed_items"])
+
+	resp, body = request(t, "GET", base+"/v1/admin/audit?action=admin_retry_email_outbox", nil, adminCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.EqualValues(t, 1, body["total"])
 }

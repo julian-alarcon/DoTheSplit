@@ -95,6 +95,7 @@ type testRawStore interface {
 	UserDisplayName(ctx context.Context, userID string) (string, error)
 	RecurringNextRun(ctx context.Context, id string) (time.Time, error)
 	BreakRecurringTemplate(ctx context.Context, id string) error
+	DeadLetterOutbox(ctx context.Context, lastErr string) error
 }
 
 // raw exposes the engine-specific test-support helpers on the active store.

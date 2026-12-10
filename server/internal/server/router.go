@@ -128,6 +128,8 @@ func New(s *handlers.Server) http.Handler {
 	add("GET /v1/admin/smtp/password", s.AdminRevealSmtpPassword, requireSession, requireAdmin)
 	add("POST /v1/admin/smtp/test", s.AdminTestSmtp, requireSession, requireAdmin)
 	add("POST /v1/admin/smtp/send-test", s.AdminSendSmtpTestEmail, requireSession, requireAdmin)
+	add("GET /v1/admin/email-outbox", s.AdminGetEmailOutbox, requireSession, requireAdmin)
+	add("POST /v1/admin/email-outbox/retry", s.AdminRetryEmailOutbox, requireSession, requireAdmin)
 	add("GET /v1/admin/audit", s.AdminListAudit, requireSession, requireAdmin)
 
 	// Embedded Vue SPA catch-all on "/". ServeMux gives every concrete pattern

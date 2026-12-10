@@ -72,3 +72,53 @@ func (r *EmailOutboxRepo) MarkFailed(ctx context.Context, id uuid.UUID, lastErr 
 	`, id, lastErr, retryAfter.Milliseconds())
 	return err
 }
+
+// Stats counts unsent rows as pending vs dead-lettered.
+func (r *EmailOutboxRepo) Stats(ctx context.Context) (repo.OutboxStats, error) {
+	var st repo.OutboxStats
+	err := r.pool.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE attempts < 5),
+		       count(*) FILTER (WHERE attempts >= 5)
+		FROM email_outbox
+		WHERE sent_at IS NULL
+	`).Scan(&st.Pending, &st.Failed)
+	return st, err
+}
+
+// ListFailed returns up to limit dead-lettered rows, newest first, without the
+// recipient or body.
+func (r *EmailOutboxRepo) ListFailed(ctx context.Context, limit int) ([]repo.OutboxRow, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id, template, attempts, last_error, next_attempt_at, created_at
+		FROM email_outbox
+		WHERE sent_at IS NULL AND attempts >= 5
+		ORDER BY created_at DESC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []repo.OutboxRow
+	for rows.Next() {
+		var o repo.OutboxRow
+		if err := rows.Scan(&o.ID, &o.Template, &o.Attempts, &o.LastError, &o.NextAttemptAt, &o.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// RequeueFailed resets every dead-lettered row to zero attempts, due now.
+func (r *EmailOutboxRepo) RequeueFailed(ctx context.Context) (int, error) {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE email_outbox
+		SET attempts = 0, next_attempt_at = now()
+		WHERE sent_at IS NULL AND attempts >= 5
+	`)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
+}

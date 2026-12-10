@@ -317,6 +317,17 @@ type Setup struct {
 }
 
 // OutboxRow is a single queued outbound email.
+// OutboxMaxAttempts is the delivery attempt limit: a row that has failed this
+// many times is dead-lettered and never claimed again. It matches the literal
+// in the idx_outbox_pending partial index and the ClaimDue queries.
+const OutboxMaxAttempts = 5
+
+// OutboxStats counts unsent outbox rows by delivery state.
+type OutboxStats struct {
+	Pending int // still eligible for (re)delivery
+	Failed  int // dead-lettered (attempts >= OutboxMaxAttempts)
+}
+
 type OutboxRow struct {
 	ID            uuid.UUID
 	ToEmailEnc    []byte

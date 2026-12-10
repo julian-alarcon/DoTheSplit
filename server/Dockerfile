@@ -21,7 +21,7 @@ RUN npx openapi-typescript /openapi/openapi.yaml -o src/lib/api/schema.d.ts \
  && npm run build
 
 # --- Stage 2: build the Go binary with the SPA embedded ---------------------
-FROM golang:1.26.4-alpine3.22 AS build
+FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 ARG BUILD_VERSION=dev
 ARG BUILD_COMMIT=dev

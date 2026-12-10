@@ -26,6 +26,18 @@
       "schedule": ["before 6am on monday"]
     },
     {
+      "description": "Keep go.mod's go directive on the latest release. Renovate treats it as a minimum (>=X), and the default range strategy leaves it alone while a newer Go still satisfies it, so it never moved off 1.26.0",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Move the go directive and the golang build image together (after the docker base images group so this groupName wins)",
+      "matchDatasources": ["golang-version", "docker"],
+      "matchPackageNames": ["go", "golang"],
+      "groupName": "go toolchain"
+    },
+    {
       "matchPackageNames": [
         "vue",
         "vue-router",

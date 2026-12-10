@@ -2,11 +2,14 @@ package server_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/julian-alarcon/dothesplit/server/internal/service"
 )
 
 // TestRecurringTickMaterializesAndAdvances drives the worker's main loop:
@@ -155,4 +158,74 @@ func TestRecurringTickCadenceVariants(t *testing.T) {
 				"%s: expected %s, got %s", tc.cadence, tc.delta(due), nextRun.UTC())
 		})
 	}
+}
+
+// TestRecurringTickIsolatesFailingTemplate pins that one template failing
+// mid-write (splits FK violation after the expense insert) is rolled back on its
+// own savepoint and reported, while the other due template in the same batch
+// still materializes. Before this, one bad row aborted the whole tick forever.
+func TestRecurringTickIsolatesFailingTemplate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration: needs Docker/testcontainers")
+	}
+	ts := setup(t)
+	base := ts.srv.URL
+	ctx := context.Background()
+
+	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
+	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
+		"name":             "Solo",
+		"default_currency": "EUR",
+	}, aCookie)
+	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	groupID := group["id"].(string)
+
+	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, aCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	categoryID := cats[0]["id"].(string)
+
+	// The broken template is due first so it is processed before the good one.
+	create := func(desc string, due time.Time) string {
+		resp, body := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
+			"payer_id":     alice["id"].(string),
+			"category_id":  categoryID,
+			"amount_cents": 500,
+			"currency":     "EUR",
+			"description":  desc,
+			"mode":         "equal",
+			"splits":       []map[string]any{{"user_id": alice["id"].(string)}},
+			"cadence":      "daily",
+			"next_run_at":  due.Format(time.RFC3339),
+		}, aCookie)
+		require.Equal(t, http.StatusCreated, resp.StatusCode, body)
+		return body["id"].(string)
+	}
+	brokenDue := time.Now().Add(-2 * time.Minute).UTC().Truncate(time.Second)
+	brokenID := create("Broken", brokenDue)
+	goodID := create("Good", time.Now().Add(-1*time.Minute).UTC())
+	require.NoError(t, ts.raw().BreakRecurringTemplate(ctx, brokenID))
+
+	created, err := ts.recurringSvc.Tick(ctx)
+	require.Equal(t, 1, created, "the healthy template must still materialize")
+	require.True(t, errors.Is(err, service.ErrRecurringSkipped), "skipped template must be reported: %v", err)
+	require.ErrorContains(t, err, brokenID)
+
+	// Only the good expense exists: the broken one's expense insert was undone.
+	resp, items := requestList(t, "GET", base+"/v1/groups/"+groupID+"/expenses", nil, aCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Len(t, items, 1)
+	require.Equal(t, "Good", items[0]["description"])
+
+	// The broken template did not advance, so it is retried next tick.
+	nextRun, err := ts.raw().RecurringNextRun(ctx, brokenID)
+	require.NoError(t, err)
+	require.True(t, nextRun.Equal(brokenDue), "broken template must stay due, got %s", nextRun)
+	nextRun, err = ts.raw().RecurringNextRun(ctx, goodID)
+	require.NoError(t, err)
+	require.True(t, nextRun.After(time.Now()), "good template must advance")
+
+	// Next tick: the broken one fails again, nothing is double-materialized.
+	created, err = ts.recurringSvc.Tick(ctx)
+	require.Equal(t, 0, created)
+	require.True(t, errors.Is(err, service.ErrRecurringSkipped))
 }

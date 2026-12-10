@@ -28,6 +28,16 @@ type pgTx struct{ tx pgx.Tx }
 func (t *pgTx) Commit(ctx context.Context) error   { return t.tx.Commit(ctx) }
 func (t *pgTx) Rollback(ctx context.Context) error { return t.tx.Rollback(ctx) }
 
+// Savepoint uses pgx's nested Begin, which issues SAVEPOINT / RELEASE /
+// ROLLBACK TO under the hood.
+func (t *pgTx) Savepoint(ctx context.Context) (repo.Tx, error) {
+	sp, err := t.tx.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &pgTx{tx: sp}, nil
+}
+
 // native unwraps a repo.Tx back to its pgx.Tx. A nil or wrong-engine Tx panics
 // with a clear message rather than a bare type-assertion panic.
 func native(tx repo.Tx) pgx.Tx {

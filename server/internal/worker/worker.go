@@ -33,12 +33,10 @@ func Run(ctx context.Context, recurring *service.RecurringService, mailer *servi
 }
 
 // RunOnce performs a single tick: materialize due recurring expenses, then
-// drain the outbox.
+// drain the outbox. A recurring failure is returned but never skips the outbox
+// drain, so a stuck template can't also stop email delivery.
 func RunOnce(ctx context.Context, recurring *service.RecurringService, mailer *service.MailerService, logger *slog.Logger) error {
-	n, err := recurring.Tick(ctx)
-	if err != nil {
-		return err
-	}
+	n, recErr := recurring.Tick(ctx)
 	if n > 0 {
 		logger.Info("materialized recurring expenses", slog.Int("count", n))
 	}
@@ -51,5 +49,5 @@ func RunOnce(ctx context.Context, recurring *service.RecurringService, mailer *s
 			logger.Info("sent emails", slog.Int("count", sent))
 		}
 	}
-	return nil
+	return recErr
 }

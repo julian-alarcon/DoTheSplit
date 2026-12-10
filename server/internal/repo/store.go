@@ -14,6 +14,11 @@ import (
 type Tx interface {
 	Commit(ctx context.Context) error
 	Rollback(ctx context.Context) error
+	// Savepoint opens a nested savepoint inside this transaction. The returned
+	// Tx works with every ...Tx repo method; its Commit releases the savepoint
+	// and its Rollback undoes only the work done since it was opened, leaving
+	// the outer transaction usable.
+	Savepoint(ctx context.Context) (Tx, error)
 }
 
 // ActivityEventSignal is the minimal, committed-only change signal the SQLite

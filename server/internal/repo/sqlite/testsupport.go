@@ -77,3 +77,12 @@ func (s *Store) RecurringNextRun(ctx context.Context, id string) (time.Time, err
 	}
 	return scanTS(raw), nil
 }
+
+// BreakRecurringTemplate points a template's split at a non-existent user so
+// materializing it fails on the splits FK (mid-write, after the expense insert).
+func (s *Store) BreakRecurringTemplate(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE recurring_expenses SET split_template = ? WHERE id = ?`,
+		`[{"user_id":"00000000-0000-0000-0000-00000000dead"}]`, id)
+	return err
+}

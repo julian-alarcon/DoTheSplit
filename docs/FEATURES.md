@@ -98,7 +98,9 @@ detail page from which any member can bring it back into the balances.
 Templates with daily / weekly / biweekly / monthly / yearly cadence. A
 background worker - an in-process goroutine inside the single server binary, not
 a separate process - materializes a real expense on each cadence tick. Both the
-API and the UI (`/groups/{id}/recurring`) are shipped.
+API and the UI (`/groups/{id}/recurring`) are shipped. Each template is
+materialized in its own savepoint: one that fails is skipped and retried on the
+next tick without blocking the others.
 
 ## Transaction feed
 

@@ -85,3 +85,12 @@ func (s *Store) RecurringNextRun(ctx context.Context, id string) (time.Time, err
 	err := s.pool.QueryRow(ctx, `SELECT next_run_at FROM recurring_expenses WHERE id = $1`, id).Scan(&t)
 	return t.UTC(), err
 }
+
+// BreakRecurringTemplate points a template's split at a non-existent user so
+// materializing it fails on the splits FK (mid-write, after the expense insert).
+func (s *Store) BreakRecurringTemplate(ctx context.Context, id string) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE recurring_expenses SET split_template = $2::jsonb WHERE id = $1`,
+		id, `[{"user_id":"00000000-0000-0000-0000-00000000dead"}]`)
+	return err
+}

@@ -2,9 +2,9 @@
 # binary embeds the Vue SPA built from frontend/ and typed against docs/.
 
 # --- Stage 1: build the Vue SPA static bundle -------------------------------
-ARG NODE_VERSION=24.16.0
-ARG ALPINE_VERSION=3.22
-FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS web
+# Plain `-alpine` (not `-alpine3.NN`): images stop being published for an Alpine
+# minor once it ages out, which silently froze Renovate updates on alpine3.22.
+FROM node:24.24.0-alpine AS web
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN npm ci --ignore-scripts

@@ -7,7 +7,9 @@
 # The recurring/outbox tick runs in-process inside the dothesplit container.
 services:
   postgres:
-    image: postgres:18.4-alpine3.22
+    # Plain `-alpine` so patch releases keep flowing (alpine3.22 froze at 18.4).
+    # Majors are never auto-proposed: they need pg_upgrade or dump/restore.
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-dts}

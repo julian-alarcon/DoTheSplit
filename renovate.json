@@ -40,10 +40,10 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Pin go run github.com/<path>@<version> calls in shell scripts",
-      "managerFilePatterns": ["/^scripts/.+\\.sh$/"],
+      "description": "Pin go run <module>[/cmd/<tool>]@<version> calls in shell scripts and the Makefile (keeps the /vN major suffix, which is part of the Go module path)",
+      "managerFilePatterns": ["/^scripts/.+\\.sh$/", "/^Makefile$/"],
       "matchStrings": [
-        "go run (?<depName>[^@\\s]+?)(?:/v\\d+)?(?:/cmd/[^@\\s]+)?@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+        "go run (?<depName>[^@\\s]+?)(?:/cmd/[^@\\s]+)?@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
       "datasourceTemplate": "go"
     },

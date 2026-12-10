@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/julian-alarcon/DoTheSplit/compare/v1.2.0...v1.3.0) (2026-12-10)
+
+
+### Features
+
+* **admin:** show and retry dead-lettered outbox emails ([66eed96](https://github.com/julian-alarcon/DoTheSplit/commit/66eed96c76c97db3c1231dfa33383e0968a29059))
+
+
+### Bug Fixes
+
+* **worker:** isolate failing recurring templates and surface dead-lettered emails ([eaba7eb](https://github.com/julian-alarcon/DoTheSplit/commit/eaba7eb03ec5765ca5c93ae26458b1a72add7382))
+* **worker:** isolate failing recurring templates so one bad row cannot stall the tick ([7482cc2](https://github.com/julian-alarcon/DoTheSplit/commit/7482cc287427d34d9cac2e7ffce3c4d2d55035dc))
+
 ## [1.2.0](https://github.com/julian-alarcon/DoTheSplit/compare/v1.1.0...v1.2.0) (2026-07-15)
 
 

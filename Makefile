@@ -67,7 +67,7 @@ tidy: ## go mod tidy
 lint: lint-go lint-frontend ## Lint everything
 
 lint-go: ## Lint Go
-	cd server && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run ./...
+	cd server && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 
 lint-frontend: ## Lint the Vue SPA (ESLint)
 	cd frontend && npm run lint

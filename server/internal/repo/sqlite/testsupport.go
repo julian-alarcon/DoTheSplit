@@ -94,3 +94,22 @@ func (s *Store) DeadLetterOutbox(ctx context.Context, lastErr string) error {
 		`UPDATE email_outbox SET attempts = 5, last_error = ? WHERE sent_at IS NULL`, lastErr)
 	return err
 }
+
+// OutboxBodies returns the body of every outbox row for template, oldest first.
+func (s *Store) OutboxBodies(ctx context.Context, template string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT body FROM email_outbox WHERE template = ? ORDER BY created_at, id`, template)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var b string
+		if err := rows.Scan(&b); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}

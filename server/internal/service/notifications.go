@@ -64,10 +64,15 @@ func (n *NotificationService) UpdatePrefs(ctx context.Context, userID uuid.UUID,
 }
 
 // NotifyIfEnabled looks up the user's pref for the given key and, if true,
-// renders the template and enqueues an outbox row. Silently no-ops when the
-// pref is off, the user is soft-deleted, or the email can't be decrypted -
-// notifications are best-effort and must never fail the underlying action.
+// renders the template and enqueues an outbox row. Silently no-ops when SMTP
+// isn't configured (so no stale backlog goes out once it is), the pref is off,
+// the user is soft-deleted, or the email can't be decrypted - notifications are
+// best-effort and must never fail the underlying action. Transactional mail
+// (verification, password reset) doesn't go through here and still queues.
 func (n *NotificationService) NotifyIfEnabled(ctx context.Context, tx repo.Tx, userID uuid.UUID, prefKey, template string, vars TemplateVars) error {
+	if ok, err := n.mailer.IsConfigured(ctx); err != nil || !ok {
+		return nil
+	}
 	u, err := n.users.FindByID(ctx, userID)
 	if err != nil {
 		return nil // user disappeared between action and notify; drop silently

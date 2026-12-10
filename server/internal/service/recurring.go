@@ -121,8 +121,12 @@ func (s *RecurringService) Delete(ctx context.Context, actorID, id uuid.UUID) er
 // otherwise deadlock a concurrent pool read.
 type notifyPlan struct {
 	groupID     uuid.UUID
+	payerID     uuid.UUID
 	description string
-	amount      string
+	currency    string
+	amountCents int64
+	incurredAt  time.Time
+	shares      map[uuid.UUID]int64
 }
 
 // Tick materializes every due recurring expense into a regular expense row and
@@ -135,8 +139,11 @@ type notifyPlan struct {
 // skipped; it stays due and is retried next tick, and the rest of the batch
 // still commits. Skipped templates are reported via the returned error
 // (alongside a valid count). Member notifications are dispatched only after the
-// commit succeeds.
+// commit succeeds, and only for a template's latest due run: catch-up runs
+// after downtime (another run already due behind them) are materialized but
+// not emailed, so an outage can't turn into one email per missed run.
 func (s *RecurringService) Tick(ctx context.Context) (int, error) {
+	now := time.Now()
 	tx, due, err := s.recurring.ClaimDue(ctx, 100)
 	if err != nil {
 		return 0, err
@@ -148,15 +155,25 @@ func (s *RecurringService) Tick(ctx context.Context) (int, error) {
 	var skipped []error
 	for i := range due {
 		r := &due[i]
-		if err := s.materializeOne(ctx, tx, r); err != nil {
+		shares, err := s.materializeOne(ctx, tx, r)
+		if err != nil {
 			skipped = append(skipped, fmt.Errorf("recurring %s: %w", r.ID, err))
 			continue
 		}
-		if s.notifications != nil && s.users != nil {
+		catchUp := !advanceCadence(r.NextRunAt, r.Cadence).After(now)
+		if s.notifications != nil && s.users != nil && !catchUp {
+			byUser := make(map[uuid.UUID]int64, len(shares))
+			for _, sh := range shares {
+				byUser[sh.UserID] = sh.ShareCents
+			}
 			plans = append(plans, notifyPlan{
 				groupID:     r.GroupID,
+				payerID:     r.PayerID,
 				description: r.Description,
-				amount:      formatMoney(r.AmountCents, r.Currency),
+				currency:    r.Currency,
+				amountCents: r.AmountCents,
+				incurredAt:  r.NextRunAt,
+				shares:      byUser,
 			})
 		}
 		created++
@@ -172,13 +189,25 @@ func (s *RecurringService) Tick(ctx context.Context) (int, error) {
 		if g, gerr := s.groups.FindByID(ctx, p.groupID); gerr == nil {
 			groupName = g.Name
 		}
+		payerName := ""
+		if u, uerr := s.users.FindByID(ctx, p.payerID); uerr == nil {
+			payerName = u.DisplayName
+		}
 		members, _ := s.groups.ListMembers(ctx, p.groupID)
 		for _, m := range members {
+			share := ""
+			if cents, ok := p.shares[m.UserID]; ok {
+				share = formatMoney(cents, p.currency)
+			}
 			_ = s.notifications.NotifyIfEnabled(ctx, nil, m.UserID,
 				PrefKeyRecurringRun, "recurring_run", TemplateVars{
 					GroupName:   groupName,
 					Description: p.description,
-					Amount:      p.amount,
+					Amount:      formatMoney(p.amountCents, p.currency),
+					PayerName:   payerName,
+					Share:       share,
+					Date:        p.incurredAt.UTC().Format("2006-01-02"),
+					LinkPath:    "/groups/" + p.groupID.String(),
 				})
 		}
 	}
@@ -194,19 +223,20 @@ var ErrRecurringSkipped = errors.New("recurring templates skipped")
 
 // materializeOne creates the expense for one due template and advances its
 // next_run_at, inside a savepoint of tx so a failure undoes only this template.
-func (s *RecurringService) materializeOne(ctx context.Context, tx repo.Tx, r *repo.RecurringExpense) (err error) {
+// Returns the resolved per-member shares for the notification.
+func (s *RecurringService) materializeOne(ctx context.Context, tx repo.Tx, r *repo.RecurringExpense) (shares []repo.Split, err error) {
 	splits := make([]SplitInput, len(r.SplitTemplate))
 	for i, t := range r.SplitTemplate {
 		splits[i] = SplitInput{UserID: t.UserID, Value: t.Value}
 	}
-	shares, err := resolveSplits(SplitMode(r.Mode), r.AmountCents, splits)
+	shares, err = resolveSplits(SplitMode(r.Mode), r.AmountCents, splits)
 	if err != nil {
-		return fmt.Errorf("resolve splits: %w", err)
+		return nil, fmt.Errorf("resolve splits: %w", err)
 	}
 
 	sp, err := tx.Savepoint(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() {
 		if err != nil {
@@ -235,12 +265,15 @@ func (s *RecurringService) materializeOne(ctx context.Context, tx repo.Tx, r *re
 	// on that same row within the same tx never blocks. On SQLite the single
 	// writer runs everything on this one connection.
 	if err = s.expenses.CreateWithSplitsTx(ctx, sp, e); err != nil {
-		return err
+		return nil, err
 	}
 	if err = s.recurring.UpdateNextRunTx(ctx, sp, r.ID, advanceCadence(r.NextRunAt, r.Cadence)); err != nil {
-		return err
+		return nil, err
 	}
-	return sp.Commit(ctx)
+	if err = sp.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return shares, nil
 }
 
 func isValidCadence(c string) bool {

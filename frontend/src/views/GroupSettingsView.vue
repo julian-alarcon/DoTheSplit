@@ -30,7 +30,14 @@ const group = ref<Group | null>(null);
 const currencyLocked = ref(false);
 const myNetCents = ref(0);
 const loaded = ref(false);
-const error = ref<string | null>(null);
+// Result of the last action, rendered inside the section it belongs to so it
+// stays visible next to the button that was pressed (a page-level banner would
+// sit off-screen for the lower sections).
+type Section = "rename" | "members" | "split" | "leave" | "transfer" | "danger";
+const feedback = ref<{ section: Section; tone: "success" | "error"; text: string } | null>(null);
+function say(section: Section, tone: "success" | "error", text: string) {
+  feedback.value = { section, tone, text };
+}
 
 const myId = computed(() => state.user?.id ?? "");
 const isCreator = computed(() => group.value?.created_by === myId.value);
@@ -79,72 +86,85 @@ async function reload() {
 }
 
 async function onSaveRename() {
-  error.value = null;
+  feedback.value = null;
   const patch: { name: string; default_currency?: string } = { name: name.value };
   if (!currencyLocked.value) patch.default_currency = currency.value;
   const res = await updateGroup(groupId.value, patch);
-  if (!res.ok) error.value = "Could not update the group. Check your input and try again.";
-  else await reload();
+  if (!res.ok) return say("rename", "error", "Could not update the group. Check your input and try again.");
+  await reload();
+  say("rename", "success", "Group updated.");
 }
 
 async function onAddMember() {
-  error.value = null;
-  const res = await addMember(groupId.value, newEmail.value.trim().toLowerCase());
-  if (!res.ok) {
-    error.value = "Could not add the member. They must already be registered.";
-    return;
-  }
+  feedback.value = null;
+  const email = newEmail.value.trim().toLowerCase();
+  const res = await addMember(groupId.value, email);
+  if (!res.ok) return say("members", "error", "Could not add the member. They must already be registered.");
   newEmail.value = "";
   await reload();
+  say("members", "success", `Added ${email}.`);
 }
 
 async function onRemoveMember() {
-  error.value = null;
+  feedback.value = null;
   const userId = removeTarget.value;
   removeTarget.value = null;
   if (!userId) return;
+  const removed = members.value.find((m) => m.user_id === userId)?.display_name;
   const res = await removeMember(groupId.value, userId);
-  if (res.ok) await reload();
-  else error.value = res.message || "Could not remove the member. Try again.";
+  if (!res.ok) return say("members", "error", res.message || "Could not remove the member. Try again.");
+  await reload();
+  say("members", "success", removed ? `Removed ${removed}.` : "Member removed.");
 }
 
 async function onSaveSplit() {
-  error.value = null;
+  feedback.value = null;
   const bp1 = Math.round(Number(split1.value) * 100);
   const bp2 = Math.round(Number(split2.value) * 100);
-  if (bp1 + bp2 !== 10000) {
-    error.value = "The two percentages must sum to 100.";
-    return;
-  }
+  if (bp1 + bp2 !== 10000) return say("split", "error", "The two percentages must sum to 100.");
   const res = await updateGroup(groupId.value, {
     default_split: [
       { user_id: members.value[0].user_id, basis_points: bp1 },
       { user_id: members.value[1].user_id, basis_points: bp2 },
     ],
   });
-  if (res.ok) await reload();
-  else error.value = "Could not save the default split.";
+  if (!res.ok) return say("split", "error", "Could not save the default split.");
+  await reload();
+  say("split", "success", `Default split saved: ${split1.value}% / ${split2.value}%.`);
 }
 
 async function onClearSplit() {
+  feedback.value = null;
   const res = await updateGroup(groupId.value, { default_split: [] });
-  if (res.ok) await reload();
+  if (!res.ok) return say("split", "error", "Could not clear the default split.");
+  await reload();
+  say("split", "success", "Default split cleared. New expenses use an equal split.");
 }
 
 async function onLeave() {
+  feedback.value = null;
   const res = await removeMember(groupId.value, myId.value);
-  if (res.ok) await router.replace("/groups");
+  if (!res.ok) return say("leave", "error", res.message || "Could not leave the group. Try again.");
+  await router.replace("/groups");
 }
 
 async function onTransfer() {
   if (!newOwnerId.value) return;
+  feedback.value = null;
+  const owner = members.value.find((m) => m.user_id === newOwnerId.value)?.display_name;
   const res = await updateGroup(groupId.value, { created_by: newOwnerId.value });
-  if (res.ok) await reload();
+  if (!res.ok) return say("transfer", "error", "Could not transfer ownership. Try again.");
+  await reload();
+  // The Transfer section disappears once we're no longer the creator, so
+  // report next to the member list, where the "creator" label just moved.
+  say("members", "success", owner ? `Ownership transferred to ${owner}.` : "Ownership transferred.");
 }
 
 async function onDeleteGroup() {
+  feedback.value = null;
   const res = await deleteGroup(groupId.value);
-  if (res.ok) await router.replace("/groups");
+  if (!res.ok) return say("danger", "error", "Could not delete the group. Try again.");
+  await router.replace("/groups");
 }
 
 async function load() {
@@ -174,11 +194,10 @@ watch(groupId, load);
       default currency {{ group.default_currency }}
     </p>
 
-    <Alert v-if="error" tone="error" class="mb-3">{{ error }}</Alert>
-
     <!-- Rename & currency -->
     <section class="mb-4 rounded-md border border-border bg-card p-3">
       <h2 class="mb-3 font-medium">Rename &amp; currency</h2>
+      <Alert v-if="feedback?.section === 'rename'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <form class="flex flex-col gap-3" @submit.prevent="onSaveRename">
         <Field v-model="name" label="Group name" type="text" required minlength="1" maxlength="80" autocomplete="off" error="Required" />
         <label class="field-select-row">
@@ -196,6 +215,7 @@ watch(groupId, load);
     <!-- Members -->
     <section class="mb-4 rounded-md border border-border bg-card p-3">
       <h2 class="mb-3 font-medium">Members</h2>
+      <Alert v-if="feedback?.section === 'members'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <ul class="mb-3 flex list-none flex-col gap-2 text-sm">
         <li v-for="m in members" :key="m.user_id" class="flex items-center justify-between gap-2">
           <span class="flex min-w-0 items-center gap-2">
@@ -236,6 +256,7 @@ watch(groupId, load);
     <!-- Default split -->
     <section class="mb-4 rounded-md border border-border bg-card p-3">
       <h2 class="mb-3 font-medium">Default split</h2>
+      <Alert v-if="feedback?.section === 'split'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <p class="mb-3 text-sm text-subtle-foreground">
         {{
           !isPair
@@ -294,6 +315,7 @@ watch(groupId, load);
     <!-- Leave (non-creator) -->
     <section v-if="!isCreator" class="rounded-md border border-red-200 bg-card p-4 dark:border-red-900">
       <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">Leave group</h2>
+      <Alert v-if="feedback?.section === 'leave'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <p class="mb-3 text-sm text-subtle-foreground">Removes you from this group. Your past expenses, splits, and settlements stay in the ledger.</p>
       <Alert v-if="myNetCents !== 0" tone="info" class="mb-3">
         You have a non-zero balance of <span class="[font-family:var(--font-mono)]">{{ formatMoney(myNetCents, group.default_currency) }}</span> in this group.
@@ -310,6 +332,7 @@ watch(groupId, load);
     <!-- Transfer ownership (creator, >1 member) -->
     <section v-if="isCreator && members.length > 1" class="mb-4 rounded-md border border-border bg-card p-3">
       <h2 class="mb-3 font-medium">Transfer ownership</h2>
+      <Alert v-if="feedback?.section === 'transfer'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <p class="mb-3 text-sm text-subtle-foreground">
         Hand the group to another member. You stay in the group as a regular member, and the new owner takes over creator-only powers.
       </p>
@@ -330,6 +353,7 @@ watch(groupId, load);
     <!-- Delete (creator) -->
     <section v-if="isCreator" class="rounded-md border border-red-200 bg-card p-4 dark:border-red-900">
       <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">Danger zone</h2>
+      <Alert v-if="feedback?.section === 'danger'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <p class="mb-3 text-sm text-subtle-foreground">Deleting the group removes all its expenses, settlements and recurring templates. This cannot be undone.</p>
       <div class="flex justify-end">
         <button type="button" class="btn-danger" @click="deleteConfirm = true">

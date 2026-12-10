@@ -22,6 +22,10 @@ const router = useRouter();
 const { state } = useAuth();
 
 const q = ref(typeof route.query.q === "string" ? route.query.q : "");
+// Focused on mount: the page is reached from the header search button, so the
+// user's next action is typing. (The `autofocus` attribute only fires on a full
+// page load, not on SPA navigation.)
+const queryInput = ref<HTMLInputElement | null>(null);
 const groupFilter = ref(typeof route.query.group_id === "string" ? route.query.group_id : "");
 const categoryFilter = ref(typeof route.query.category_id === "string" ? route.query.category_id : "");
 
@@ -192,6 +196,7 @@ watch(
 );
 
 onMounted(async () => {
+  queryInput.value?.focus();
   filtersOpen.value = Boolean(groupFilter.value || categoryFilter.value);
   const [groupsRes, cats] = await Promise.all([listGroups(), listCategories()]);
   allGroups.value = groupsRes.groups.map((g) => ({
@@ -212,6 +217,7 @@ onMounted(async () => {
     <form class="mb-4 flex flex-col gap-3" @submit.prevent="onSubmit">
       <label class="field">
         <input
+          ref="queryInput"
           v-model="q"
           type="search"
           minlength="2"

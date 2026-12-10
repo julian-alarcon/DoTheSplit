@@ -14,6 +14,11 @@ import (
 type Tx interface {
 	Commit(ctx context.Context) error
 	Rollback(ctx context.Context) error
+	// Savepoint opens a nested savepoint inside this transaction. The returned
+	// Tx works with every ...Tx repo method; its Commit releases the savepoint
+	// and its Rollback undoes only the work done since it was opened, leaving
+	// the outer transaction usable.
+	Savepoint(ctx context.Context) (Tx, error)
 }
 
 // ActivityEventSignal is the minimal, committed-only change signal the SQLite
@@ -230,4 +235,12 @@ type EmailOutboxRepo interface {
 	ClaimDue(ctx context.Context, limit int) ([]OutboxRow, error)
 	MarkSent(ctx context.Context, id uuid.UUID) error
 	MarkFailed(ctx context.Context, id uuid.UUID, lastErr string, retryAfter time.Duration) error
+	// Stats counts unsent rows as pending vs dead-lettered.
+	Stats(ctx context.Context) (OutboxStats, error)
+	// ListFailed returns up to limit dead-lettered rows, newest first. Body and
+	// recipient columns are left empty.
+	ListFailed(ctx context.Context, limit int) ([]OutboxRow, error)
+	// RequeueFailed resets every dead-lettered row to zero attempts, due now.
+	// Returns the number of rows requeued.
+	RequeueFailed(ctx context.Context) (int, error)
 }

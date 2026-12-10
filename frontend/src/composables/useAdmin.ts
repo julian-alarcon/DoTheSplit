@@ -144,6 +144,20 @@ export async function sendSmtpTestEmail(): Promise<{ success: boolean; error?: s
   return { success: data.success, error: data.error };
 }
 
+export type EmailOutboxStatus = components["schemas"]["AdminEmailOutboxStatus"];
+
+// Pending vs dead-lettered outbound email. null when the request fails.
+export async function getEmailOutbox(): Promise<EmailOutboxStatus | null> {
+  const { data, error } = await api.GET("/v1/admin/email-outbox");
+  return error || !data ? null : data;
+}
+
+// Requeue every dead letter for the next worker tick. null on failure.
+export async function retryEmailOutbox(): Promise<number | null> {
+  const { data, error } = await api.POST("/v1/admin/email-outbox/retry");
+  return error || !data ? null : data.requeued;
+}
+
 export async function listAudit(offset: number, action: string) {
   const { data, error } = await api.GET("/v1/admin/audit", {
     params: { query: { limit: PAGE, offset, action: action || undefined } },

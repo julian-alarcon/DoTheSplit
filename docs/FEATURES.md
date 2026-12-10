@@ -41,6 +41,9 @@ user another admin promotes. The `/admin` area exposes:
 - **Groups**: oversight view of every group with member count and creator.
 - **SMTP**: configure outbound mail; the password column is encrypted at rest
   with AES-GCM using `EMAIL_ENC_KEY`.
+- **Email outbox**: pending vs failed counts on the SMTP page. An email that
+  failed 5 times is dead-lettered; admins see its template and last error
+  (never the recipient) and can requeue all failed emails in one click.
 - **Audit**: paginated log of every admin action with actor, IP, UA, target.
 
 Destructive actions (delete user, reset password, toggle admin) require a
@@ -98,7 +101,9 @@ detail page from which any member can bring it back into the balances.
 Templates with daily / weekly / biweekly / monthly / yearly cadence. A
 background worker - an in-process goroutine inside the single server binary, not
 a separate process - materializes a real expense on each cadence tick. Both the
-API and the UI (`/groups/{id}/recurring`) are shipped.
+API and the UI (`/groups/{id}/recurring`) are shipped. Each template is
+materialized in its own savepoint: one that fails is skipped and retried on the
+next tick without blocking the others.
 
 ## Transaction feed
 

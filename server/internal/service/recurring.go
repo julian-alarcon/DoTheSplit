@@ -128,12 +128,14 @@ type notifyPlan struct {
 // Tick materializes every due recurring expense into a regular expense row and
 // advances next_run_at by the cadence. Returns the number of expenses created.
 //
-// All writes for the batch (materialized expenses, their activity events, and
-// the next_run_at advances) happen on the single transaction returned by
-// ClaimDue, so a partial failure rolls the whole tick back instead of
-// materializing expenses whose template still points at the old run time (which
-// would double-materialize on the next tick). Member notifications are
-// dispatched only after the commit succeeds.
+// All writes for the batch happen on the single transaction returned by
+// ClaimDue. Each template runs in its own savepoint, so its expense, activity
+// event and next_run_at advance land together or not at all (no
+// double-materializing). A failing template is rolled back to its savepoint and
+// skipped; it stays due and is retried next tick, and the rest of the batch
+// still commits. Skipped templates are reported via the returned error
+// (alongside a valid count). Member notifications are dispatched only after the
+// commit succeeds.
 func (s *RecurringService) Tick(ctx context.Context) (int, error) {
 	tx, due, err := s.recurring.ClaimDue(ctx, 100)
 	if err != nil {
@@ -143,41 +145,12 @@ func (s *RecurringService) Tick(ctx context.Context) (int, error) {
 
 	created := 0
 	var plans []notifyPlan
-	for _, r := range due {
-		splits := make([]SplitInput, len(r.SplitTemplate))
-		for i, t := range r.SplitTemplate {
-			splits[i] = SplitInput{UserID: t.UserID, Value: t.Value}
-		}
-		shares, err := resolveSplits(SplitMode(r.Mode), r.AmountCents, splits)
-		if err != nil {
-			return 0, fmt.Errorf("resolve splits for recurring %s: %w", r.ID, err)
-		}
-		// The recurring template doesn't track who set it up, so attribute
-		// materialized expenses to the payer. Good enough - it's the same
-		// user the template "belongs to" - and avoids leaving a NULL behind.
-		rID := r.ID
-		e := &repo.Expense{
-			GroupID:            r.GroupID,
-			PayerID:            r.PayerID,
-			CreatedBy:          r.PayerID,
-			CategoryID:         r.CategoryID,
-			AmountCents:        r.AmountCents,
-			Currency:           r.Currency,
-			Description:        r.Description,
-			IncurredAt:         r.NextRunAt,
-			RecurringExpenseID: &rID,
-			Splits:             shares,
-		}
-		// Materialize on the claim tx. On Postgres the tx already holds
-		// FOR NO KEY UPDATE on the recurring row; taking the FK's FOR KEY SHARE
-		// on that same row within the same tx never blocks. On SQLite the single
-		// writer runs everything on this one connection.
-		if err := s.expenses.CreateWithSplitsTx(ctx, tx, e); err != nil {
-			return 0, err
-		}
-		next := advanceCadence(r.NextRunAt, r.Cadence)
-		if err := s.recurring.UpdateNextRunTx(ctx, tx, r.ID, next); err != nil {
-			return 0, err
+	var skipped []error
+	for i := range due {
+		r := &due[i]
+		if err := s.materializeOne(ctx, tx, r); err != nil {
+			skipped = append(skipped, fmt.Errorf("recurring %s: %w", r.ID, err))
+			continue
 		}
 		if s.notifications != nil && s.users != nil {
 			plans = append(plans, notifyPlan{
@@ -209,7 +182,65 @@ func (s *RecurringService) Tick(ctx context.Context) (int, error) {
 				})
 		}
 	}
+	if len(skipped) > 0 {
+		return created, fmt.Errorf("%w: %w", ErrRecurringSkipped, errors.Join(skipped...))
+	}
 	return created, nil
+}
+
+// ErrRecurringSkipped wraps the per-template failures of a Tick. The rest of
+// the batch was still committed.
+var ErrRecurringSkipped = errors.New("recurring templates skipped")
+
+// materializeOne creates the expense for one due template and advances its
+// next_run_at, inside a savepoint of tx so a failure undoes only this template.
+func (s *RecurringService) materializeOne(ctx context.Context, tx repo.Tx, r *repo.RecurringExpense) (err error) {
+	splits := make([]SplitInput, len(r.SplitTemplate))
+	for i, t := range r.SplitTemplate {
+		splits[i] = SplitInput{UserID: t.UserID, Value: t.Value}
+	}
+	shares, err := resolveSplits(SplitMode(r.Mode), r.AmountCents, splits)
+	if err != nil {
+		return fmt.Errorf("resolve splits: %w", err)
+	}
+
+	sp, err := tx.Savepoint(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = sp.Rollback(ctx)
+		}
+	}()
+
+	// The recurring template doesn't track who set it up, so attribute
+	// materialized expenses to the payer. Good enough - it's the same
+	// user the template "belongs to" - and avoids leaving a NULL behind.
+	rID := r.ID
+	e := &repo.Expense{
+		GroupID:            r.GroupID,
+		PayerID:            r.PayerID,
+		CreatedBy:          r.PayerID,
+		CategoryID:         r.CategoryID,
+		AmountCents:        r.AmountCents,
+		Currency:           r.Currency,
+		Description:        r.Description,
+		IncurredAt:         r.NextRunAt,
+		RecurringExpenseID: &rID,
+		Splits:             shares,
+	}
+	// Materialize on the claim tx. On Postgres the tx already holds
+	// FOR NO KEY UPDATE on the recurring row; taking the FK's FOR KEY SHARE
+	// on that same row within the same tx never blocks. On SQLite the single
+	// writer runs everything on this one connection.
+	if err = s.expenses.CreateWithSplitsTx(ctx, sp, e); err != nil {
+		return err
+	}
+	if err = s.recurring.UpdateNextRunTx(ctx, sp, r.ID, advanceCadence(r.NextRunAt, r.Cadence)); err != nil {
+		return err
+	}
+	return sp.Commit(ctx)
 }
 
 func isValidCadence(c string) bool {

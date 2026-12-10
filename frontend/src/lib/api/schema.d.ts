@@ -1173,6 +1173,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/email-outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email outbox health (admin)
+         * @description Counts of pending and dead-lettered outbound emails, plus the most
+         *     recent dead letters (newest first, at most 50). A row is dead-lettered
+         *     once it has failed `max_attempts` times; the worker no longer retries
+         *     it. Recipients are never returned.
+         */
+        get: operations["adminGetEmailOutbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/email-outbox/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Requeue dead-lettered emails (admin)
+         * @description Resets every dead-lettered row to zero attempts, due now, so the next
+         *     worker tick retries it. Audit-logged as `admin_retry_email_outbox`.
+         */
+        post: operations["adminRetryEmailOutbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/audit": {
         parameters: {
             query?: never;
@@ -2065,6 +2109,28 @@ export interface components {
             success: boolean;
             /** @description Short, non-sensitive error code on failure (e.g. "dial_timeout", "auth_failed", "tls_handshake_failed"). */
             error?: string;
+        };
+        AdminEmailOutboxItem: {
+            /** Format: uuid */
+            id: string;
+            /** @description Email template key (e.g. "verify_email", "password_reset"). */
+            template: string;
+            attempts: number;
+            /** @description Last SMTP or encoding error, truncated to 500 characters. */
+            last_error?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AdminEmailOutboxStatus: {
+            /** @description Unsent rows still eligible for (re)delivery. */
+            pending: number;
+            /** @description Dead-lettered rows (attempts reached max_attempts). */
+            failed: number;
+            max_attempts: number;
+            failed_items: components["schemas"]["AdminEmailOutboxItem"][];
+        };
+        AdminEmailOutboxRetryResponse: {
+            requeued: number;
         };
         AdminAuditEntry: {
             /** Format: uuid */
@@ -4088,6 +4154,50 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    adminGetEmailOutbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEmailOutboxStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminRetryEmailOutbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requeued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminEmailOutboxRetryResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     adminListAuditLog: {

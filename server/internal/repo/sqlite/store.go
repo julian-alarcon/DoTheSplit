@@ -9,7 +9,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
@@ -34,9 +36,37 @@ type sqliteTx struct {
 	tx      *sql.Tx
 	store   *Store
 	pending []repo.ActivityEventSignal
+
+	// Savepoint-only fields: parent is the enclosing tx, name the SAVEPOINT
+	// identifier, done guards against a deferred Rollback after Commit.
+	parent *sqliteTx
+	name   string
+	done   bool
+}
+
+// Savepoint opens a SAVEPOINT on the same *sql.Tx. Signals buffered inside it
+// move to the parent on Commit (RELEASE) and are dropped on Rollback.
+func (t *sqliteTx) Savepoint(ctx context.Context) (repo.Tx, error) {
+	name := fmt.Sprintf("sp_%d", t.store.savepointSeq.Add(1))
+	if _, err := t.tx.ExecContext(ctx, "SAVEPOINT "+name); err != nil {
+		return nil, err
+	}
+	return &sqliteTx{tx: t.tx, store: t.store, parent: t, name: name}, nil
 }
 
 func (t *sqliteTx) Commit(ctx context.Context) error {
+	if t.parent != nil {
+		if t.done {
+			return sql.ErrTxDone
+		}
+		if _, err := t.tx.ExecContext(ctx, "RELEASE "+t.name); err != nil {
+			return err
+		}
+		t.done = true
+		t.parent.pending = append(t.parent.pending, t.pending...)
+		t.pending = nil
+		return nil
+	}
 	if err := t.tx.Commit(); err != nil {
 		return err
 	}
@@ -50,6 +80,19 @@ func (t *sqliteTx) Commit(ctx context.Context) error {
 }
 
 func (t *sqliteTx) Rollback(ctx context.Context) error {
+	if t.parent != nil {
+		if t.done {
+			return nil
+		}
+		t.done = true
+		t.pending = nil
+		// ROLLBACK TO keeps the savepoint open; RELEASE then pops it.
+		if _, err := t.tx.ExecContext(ctx, "ROLLBACK TO "+t.name); err != nil {
+			return err
+		}
+		_, err := t.tx.ExecContext(ctx, "RELEASE "+t.name)
+		return err
+	}
 	err := t.tx.Rollback()
 	// A rollback (or a rollback after commit, which is the errcheck-satisfying
 	// deferred call) discards any buffered signals.
@@ -125,6 +168,8 @@ func scanTSPtr(s *string) *time.Time {
 type Store struct {
 	db        *sql.DB
 	publisher repo.ActivityPublisher
+	// savepointSeq makes SAVEPOINT names unique across nested savepoints.
+	savepointSeq atomic.Uint64
 
 	users        *UserRepo
 	refresh      *RefreshTokenRepo

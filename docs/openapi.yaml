@@ -1667,6 +1667,42 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/admin/email-outbox:
+    get:
+      summary: Email outbox health (admin)
+      description: |
+        Counts of pending and dead-lettered outbound emails, plus the most
+        recent dead letters (newest first, at most 50). A row is dead-lettered
+        once it has failed `max_attempts` times; the worker no longer retries
+        it. Recipients are never returned.
+      operationId: adminGetEmailOutbox
+      tags: [admin]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminEmailOutboxStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/admin/email-outbox/retry:
+    post:
+      summary: Requeue dead-lettered emails (admin)
+      description: |
+        Resets every dead-lettered row to zero attempts, due now, so the next
+        worker tick retries it. Audit-logged as `admin_retry_email_outbox`.
+      operationId: adminRetryEmailOutbox
+      tags: [admin]
+      responses:
+        "200":
+          description: Requeued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminEmailOutboxRetryResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /v1/admin/audit:
     get:
       summary: List admin audit entries (admin)
@@ -3036,6 +3072,42 @@ components:
         error:
           type: string
           description: Short, non-sensitive error code on failure (e.g. "dial_timeout", "auth_failed", "tls_handshake_failed").
+
+    AdminEmailOutboxItem:
+      type: object
+      required: [id, template, attempts, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        template:
+          type: string
+          description: Email template key (e.g. "verify_email", "password_reset").
+        attempts: { type: integer }
+        last_error:
+          type: string
+          nullable: true
+          description: Last SMTP or encoding error, truncated to 500 characters.
+        created_at: { type: string, format: date-time }
+
+    AdminEmailOutboxStatus:
+      type: object
+      required: [pending, failed, max_attempts, failed_items]
+      properties:
+        pending:
+          type: integer
+          description: Unsent rows still eligible for (re)delivery.
+        failed:
+          type: integer
+          description: Dead-lettered rows (attempts reached max_attempts).
+        max_attempts: { type: integer }
+        failed_items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminEmailOutboxItem" }
+
+    AdminEmailOutboxRetryResponse:
+      type: object
+      required: [requeued]
+      properties:
+        requeued: { type: integer }
 
     AdminAuditEntry:
       type: object

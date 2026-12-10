@@ -77,3 +77,20 @@ func (s *Store) RecurringNextRun(ctx context.Context, id string) (time.Time, err
 	}
 	return scanTS(raw), nil
 }
+
+// BreakRecurringTemplate points a template's split at a non-existent user so
+// materializing it fails on the splits FK (mid-write, after the expense insert).
+func (s *Store) BreakRecurringTemplate(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE recurring_expenses SET split_template = ? WHERE id = ?`,
+		`[{"user_id":"00000000-0000-0000-0000-00000000dead"}]`, id)
+	return err
+}
+
+// DeadLetterOutbox marks every unsent outbox row as having exhausted its
+// delivery attempts, as a long SMTP outage would.
+func (s *Store) DeadLetterOutbox(ctx context.Context, lastErr string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE email_outbox SET attempts = 5, last_error = ? WHERE sent_at IS NULL`, lastErr)
+	return err
+}

@@ -401,13 +401,16 @@ func (s *AdminService) DeleteGroup(ctx context.Context, actorID, groupID uuid.UU
 	if err := s.groups.Delete(ctx, groupID); err != nil {
 		return err
 	}
+	// The group row is gone, so target_group_id (an FK to groups) can't point
+	// at it; the id goes in metadata instead.
+	meta, _ := json.Marshal(map[string]any{"group_id": groupID.String()})
 	return s.audit.Insert(ctx, nil, &repo.AuditEntry{
-		ActorUserID:   actorID,
-		TargetGroupID: &groupID,
-		Action:        "admin_delete_group",
-		IP:            strPtr(ip),
-		UserAgent:     strPtr(ua),
-		Success:       true,
+		ActorUserID: actorID,
+		Action:      "admin_delete_group",
+		IP:          strPtr(ip),
+		UserAgent:   strPtr(ua),
+		Success:     true,
+		Metadata:    meta,
 	})
 }
 

@@ -18,7 +18,7 @@ import {
 } from "@/composables/useDashboard";
 import { useGroupMembers } from "@/composables/useGroupMembers";
 import { moneyFormatter, formatMoney } from "@/lib/currencies";
-import { monthShortFmt, dayTwoDigitFmt } from "@/lib/dates";
+import { monthShortFmt, dayTwoDigitFmt, todayISO } from "@/lib/dates";
 import { shortName } from "@/lib/short-name";
 import { withMonthHeaders } from "@/lib/transaction-month";
 import AppLayout from "@/components/AppLayout.vue";
@@ -191,7 +191,7 @@ const form = ref({
   amountCents: 0,
   payerId: "",
   categoryId: "",
-  incurredAt: new Date().toISOString().slice(0, 10),
+  incurredAt: todayISO(),
   cadence: "",
   notes: "",
 });
@@ -251,7 +251,7 @@ function resetForm() {
   form.value.categoryId = defaultCategory.value?.id ?? "";
   form.value.cadence = "";
   form.value.notes = "";
-  form.value.incurredAt = new Date().toISOString().slice(0, 10);
+  form.value.incurredAt = todayISO();
   // The editor isn't remounted between expenses, so re-init its mode/state back
   // to the group default - otherwise a one-off percent split sticks as the new
   // baseline for the next expense.

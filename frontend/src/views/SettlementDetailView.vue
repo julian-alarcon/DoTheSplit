@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { localDateOf, utcDateOf } from "@/lib/dates";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuth } from "@/composables/useAuth";
@@ -52,7 +53,7 @@ const deletedAtFmt = computed(() =>
 const settledAtDiffers = computed(() => {
   const s = settlement.value;
   if (!s) return false;
-  return new Date(s.created_at).toISOString().slice(0, 10) !== new Date(s.settled_at).toISOString().slice(0, 10);
+  return localDateOf(s.created_at) !== utcDateOf(s.settled_at);
 });
 
 const form = ref({

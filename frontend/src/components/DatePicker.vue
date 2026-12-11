@@ -8,21 +8,18 @@ import { todayISO } from "@/lib/dates";
 // "Repeat" dropdown (recurring expenses): roving-tabindex keyboard nav,
 // noon-UTC anchoring so the displayed weekday matches what the server stores,
 // no backdrop-close.
-import { computed, ref, watch } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import Icon from "@/components/Icon.vue";
 
-const props = withDefaults(
-  defineProps<{
-    variant?: "default" | "compact";
-    caption?: string;
-    ariaLabel?: string;
-    /** When true, render the Repeat dropdown bound to the cadence model. */
-    showCadence?: boolean;
-    /** 0 = Sunday-first, 1 = Monday-first. */
-    weekStart?: 0 | 1;
-  }>(),
-  { variant: "default", ariaLabel: "Pick date", showCadence: false, weekStart: 1 },
-);
+const { variant = "default", ariaLabel = "Pick date", showCadence = false, weekStart = 1 } = defineProps<{
+  variant?: "default" | "compact";
+  caption?: string;
+  ariaLabel?: string;
+  /** When true, render the Repeat dropdown bound to the cadence model. */
+  showCadence?: boolean;
+  /** 0 = Sunday-first, 1 = Monday-first. */
+  weekStart?: 0 | 1;
+}>();
 
 const value = defineModel<string>({ required: true });
 const cadenceValue = defineModel<string>("cadence", { default: "" });
@@ -86,8 +83,8 @@ function formatLongDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : longDateFmt.format(d);
 }
 
-const dialog = ref<HTMLDialogElement | null>(null);
-const gridEl = ref<HTMLElement | null>(null);
+const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const gridEl = useTemplateRef<HTMLElement>("gridEl");
 
 // pending = what the user is looking at in the modal but hasn't committed;
 // it diverges from `value` between open and Done/Cancel.
@@ -104,7 +101,7 @@ const weekdayHeaders = computed(() => {
   const out: string[] = [];
   for (let i = 0; i < 7; i++) {
     // Anchor: Sunday 2024-01-07 (UTC). Add weekStart to start at Mon.
-    const d = new Date(Date.UTC(2024, 0, 7 + ((i + props.weekStart) % 7)));
+    const d = new Date(Date.UTC(2024, 0, 7 + ((i + weekStart) % 7)));
     out.push(weekdayFmt.format(d).slice(0, 2));
   }
   return out;
@@ -120,7 +117,7 @@ const cells = computed<Cell[]>(() => {
   const y = viewYear.value;
   const m = viewMonth.value;
   const firstWeekday = new Date(y, m, 1).getDay(); // 0 = Sun
-  const leading = (firstWeekday - props.weekStart + 7) % 7;
+  const leading = (firstWeekday - weekStart + 7) % 7;
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   const out: Cell[] = [];
   for (let i = 0; i < leading; i++) out.push({ kind: "blank" });
@@ -241,7 +238,7 @@ function onGridKeydown(e: KeyboardEvent) {
 
 function commit() {
   value.value = pending.value;
-  if (props.showCadence) cadenceValue.value = pendingCadence.value;
+  if (showCadence) cadenceValue.value = pendingCadence.value;
   dialog.value?.close();
 }
 function cancel() {

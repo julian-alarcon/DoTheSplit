@@ -1,25 +1,22 @@
 <script setup lang="ts">
 // Confirmation modal. Controlled via v-model:open. Emits `confirm` when the
 // accept button is pressed; the parent owns the action that runs on confirm.
-import { ref, watch } from "vue";
+import { useTemplateRef, watch } from "vue";
 import Icon from "@/components/Icon.vue";
 
-withDefaults(
-  defineProps<{
-    title: string;
-    message: string;
-    confirmLabel: string;
-    confirmVariant?: "danger" | "primary";
-    cancelLabel?: string;
-    confirmIcon?: string;
-  }>(),
-  { confirmVariant: "danger", cancelLabel: "Cancel" },
-);
+const { confirmVariant = "danger", cancelLabel = "Cancel" } = defineProps<{
+  title: string;
+  message: string;
+  confirmLabel: string;
+  confirmVariant?: "danger" | "primary";
+  cancelLabel?: string;
+  confirmIcon?: string;
+}>();
 
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ confirm: [] }>();
 
-const dialog = ref<HTMLDialogElement | null>(null);
+const dialog = useTemplateRef<HTMLDialogElement>("dialog");
 
 watch(open, (isOpen) => {
   const el = dialog.value;

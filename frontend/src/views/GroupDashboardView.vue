@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuth } from "@/composables/useAuth";
 import { getGroup, type Group } from "@/composables/useGroups";
@@ -198,7 +198,7 @@ const form = ref({
 const split = ref<SplitPayload | null>(null);
 const splitEditor = ref<InstanceType<typeof SplitEditor> | null>(null);
 const submitting = ref(false);
-const categoryDialog = ref<HTMLDialogElement | null>(null);
+const categoryDialog = useTemplateRef<HTMLDialogElement>("categoryDialog");
 
 const selectedCategory = computed(() =>
   categoryByID.value.get(form.value.categoryId),

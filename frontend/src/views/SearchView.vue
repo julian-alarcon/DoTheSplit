@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuth } from "@/composables/useAuth";
 import { listCategories, listGroups } from "@/composables/useGroups";
@@ -25,7 +25,7 @@ const q = ref(typeof route.query.q === "string" ? route.query.q : "");
 // Focused on mount: the page is reached from the header search button, so the
 // user's next action is typing. (The `autofocus` attribute only fires on a full
 // page load, not on SPA navigation.)
-const queryInput = ref<HTMLInputElement | null>(null);
+const queryInput = useTemplateRef<HTMLInputElement>("queryInput");
 const groupFilter = ref(typeof route.query.group_id === "string" ? route.query.group_id : "");
 const categoryFilter = ref(typeof route.query.category_id === "string" ? route.query.category_id : "");
 
@@ -40,8 +40,8 @@ const allGroups = ref<SearchGroupRef[]>([]);
 const categories = ref<Category[]>([]);
 const filtersOpen = ref(false);
 
-const groupDialog = ref<HTMLDialogElement | null>(null);
-const categoryDialog = ref<HTMLDialogElement | null>(null);
+const groupDialog = useTemplateRef<HTMLDialogElement>("groupDialog");
+const categoryDialog = useTemplateRef<HTMLDialogElement>("categoryDialog");
 
 const categoryByID = computed(() => new Map(categories.value.map((c) => [c.id, c])));
 const viewerId = computed(() => state.user?.id ?? "");

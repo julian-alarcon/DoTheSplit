@@ -546,7 +546,10 @@ func (s *AuthService) parseAccessToken(token string) (uuid.UUID, error) {
 			return nil, errors.New("unexpected signing method")
 		}
 		return s.jwtKey, nil
-	}, jwt.WithValidMethods([]string{"HS256"}))
+	}, jwt.WithValidMethods([]string{"HS256"}),
+		// Without these, a token lacking exp would never expire and a
+		// future-dated iat would pass unchecked; ours always set both.
+		jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil {
 		return uuid.Nil, err
 	}

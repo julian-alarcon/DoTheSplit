@@ -3,9 +3,13 @@ package handlers
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
@@ -77,21 +81,46 @@ func writeErr(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, apigen.Error{Code: code, Message: message})
 }
 
-// bindStrictJSON decodes the request body into dst, rejecting unknown fields
-// and any trailing tokens. Matches additionalProperties: false in the spec.
-// On failure it writes a 400 and returns false; callers should return early.
+// bindStrictJSON decodes the request body into dst with encoding/json/v2,
+// matching additionalProperties: false in the spec. Rejected with a 400:
+//   - unknown fields, including case variants ("Email" for "email")
+//   - duplicate keys (no last-one-wins smuggling past other parsers)
+//   - invalid UTF-8 and trailing data after the JSON value
+//
+// Callers should return early when it returns false.
 func bindStrictJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		writeErr(w, http.StatusBadRequest, "bad_request", "invalid JSON body: "+err.Error())
-		return false
-	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		writeErr(w, http.StatusBadRequest, "bad_request", "unexpected trailing JSON")
+	if err := jsonv2.UnmarshalRead(r.Body, dst, jsonv2.RejectUnknownMembers(true)); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "invalid JSON body: "+strictJSONError(err))
 		return false
 	}
 	return true
+}
+
+// strictJSONError turns a json/v2 error into a stable client message that
+// names the offending field or position but never leaks Go type names.
+func strictJSONError(err error) string {
+	if serr, ok := errors.AsType[*jsonv2.SemanticError](err); ok {
+		ptr := serr.JSONPointer
+		if serr.Err == jsonv2.ErrUnknownName {
+			if parent := ptr.Parent(); parent != "" {
+				return fmt.Sprintf("unknown field %q at %q", ptr.LastToken(), parent)
+			}
+			return fmt.Sprintf("unknown field %q", ptr.LastToken())
+		}
+		msg := fmt.Sprintf("invalid value at %q", ptr)
+		if serr.Err != nil {
+			msg += ": " + serr.Err.Error()
+		}
+		return msg
+	}
+	// Checked before SyntacticError, which wraps EOF for an empty body.
+	if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return "empty or truncated body"
+	}
+	if serr, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
+		return strings.TrimPrefix(serr.Error(), "jsontext: ")
+	}
+	return err.Error()
 }
 
 // refreshCookieName is the httpOnly cookie carrying the rotating refresh token

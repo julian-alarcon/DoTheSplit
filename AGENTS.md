@@ -35,7 +35,7 @@ Don't change generated files by hand - re-run `make gen` instead.
 
 - **Spec version**: `3.0.3`. We'd use 3.1 but `oapi-codegen` doesn't fully support it yet - keep it on 3.0.3 until that changes.
 - **API versioning**: all business endpoints live under `/v1/…`. Health probes (`/healthz`, `/readyz`) are _not_ versioned. Breaking changes cut a new `/v2`, run both mounts in parallel during migration, then retire `/v1` when clients are gone.
-- **Request bodies**: must have `additionalProperties: false`. Unknown fields are a 400 - typos should fail loudly, not silently.
+- **Request bodies**: must have `additionalProperties: false`. Handlers bind with `bindStrictJSON` (`encoding/json/v2`), so unknown or wrong-case fields, duplicate keys, invalid UTF-8 and trailing data are a 400 - typos should fail loudly, not silently.
 - **Error responses**: always reference the named `components.responses.{BadRequest,Unauthorized,Forbidden,NotFound,Conflict,TooManyRequests,ServiceUnavailable}` - never inline `schema: { $ref: ".../Error" }` under a status code.
 - **Examples**: add an `example:` to request schemas that anyone would want to try in a docs viewer (create/login flows at minimum).
 - **Tags**: every operation has a tag; every tag has a description at the top of the spec.

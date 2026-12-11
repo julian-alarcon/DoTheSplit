@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/base64"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,9 +23,7 @@ func setEnv(t *testing.T, overrides map[string]string) {
 		"PASSWORD_PEPPER": key,
 		"JWT_SIGNING_KEY": key,
 	}
-	for k, v := range overrides {
-		defaults[k] = v
-	}
+	maps.Copy(defaults, overrides)
 	for k, v := range defaults {
 		if v == "" {
 			t.Setenv(k, "")

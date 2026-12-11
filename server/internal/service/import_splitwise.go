@@ -34,7 +34,7 @@ type ImportSplitwiseMember struct {
 // ImportSplitwisePreviewRow mirrors the OpenAPI shape; the handler converts.
 type ImportSplitwisePreviewRow struct {
 	Description  string
-	IncurredAt   interface{} // time.Time, kept opaque to avoid extra import cycles in callers
+	IncurredAt   any // time.Time, kept opaque to avoid extra import cycles in callers
 	AmountCents  int64
 	Currency     string
 	CategorySlug string
@@ -45,7 +45,7 @@ type ImportSplitwisePreviewRow struct {
 // create from a "Payment" row. Mirrors the OpenAPI shape.
 type ImportSplitwiseSettlementPreview struct {
 	Note        string
-	SettledAt   interface{} // time.Time, opaque to keep the handler's apigen import contained.
+	SettledAt   any // time.Time, opaque to keep the handler's apigen import contained.
 	AmountCents int64
 	Currency    string
 	FromCSVName string

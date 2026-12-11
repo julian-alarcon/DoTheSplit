@@ -103,7 +103,7 @@ func TestEmailVerificationWrongCode(t *testing.T) {
 		"display_name": "Bob",
 	}, nil)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		resp, _ := request(t, "POST", base+"/v1/auth/verify", map[string]any{
 			"email": "bob@test.dev",
 			"code":  "000000",
@@ -236,7 +236,7 @@ func TestPasswordResetWrongCode(t *testing.T) {
 	}, nil)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		resp, _ := request(t, "POST", base+"/v1/auth/password-reset/confirm", map[string]any{
 			"email":        "bob@test.dev",
 			"code":         "000000",

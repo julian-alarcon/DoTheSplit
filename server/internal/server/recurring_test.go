@@ -350,7 +350,7 @@ func TestRecurringCatchUpRunsSendOneEmail(t *testing.T) {
 	// Due 2.5 days ago: runs at -2.5d and -1.5d are catch-ups, -0.5d is latest.
 	create(time.Now().Add(-60 * time.Hour).UTC())
 	total := 0
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		n, err := ts.recurringSvc.Tick(ctx)
 		require.NoError(t, err)
 		total += n

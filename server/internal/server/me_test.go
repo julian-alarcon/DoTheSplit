@@ -20,8 +20,8 @@ func makeClientSizedPNG(t *testing.T, r, g, b uint8) string {
 	t.Helper()
 	n := service.AvatarClientSize
 	img := image.NewRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := range n {
+		for x := range n {
 			img.Set(x, y, color.RGBA{r, g, b, 0xff})
 		}
 	}

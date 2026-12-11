@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"maps"
 	"net/http"
 	"testing"
 
@@ -402,9 +403,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			body := map[string]any{}
-			for k, v := range tc.body {
-				body[k] = v
-			}
+			maps.Copy(body, tc.body)
 			body[tc.extraField] = "smuggled"
 
 			resp, out := request(t, tc.method, base+tc.path, body, tc.auth)

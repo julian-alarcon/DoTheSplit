@@ -47,7 +47,7 @@ func SecurityHeaders(cookieSecure bool) Middleware {
 func CORS(allowedOrigins ...string) Middleware {
 	allowed := map[string]bool{}
 	for _, group := range allowedOrigins {
-		for _, o := range strings.Split(group, ",") {
+		for o := range strings.SplitSeq(group, ",") {
 			o = strings.TrimSpace(o)
 			if o != "" {
 				allowed[o] = true

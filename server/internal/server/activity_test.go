@@ -237,7 +237,7 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 	require.Equal(t, "Rent", ev["description"])
 
 	// Add two manual expenses so there are 3 events to paginate.
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
 			"description":  "Manual",
 			"amount_cents": 500,
@@ -251,7 +251,7 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 	// Paginate one at a time and assert no overlap, draining all 3.
 	seen := map[string]bool{}
 	cursor := ""
-	for page := 0; page < 3; page++ {
+	for page := range 3 {
 		q := "limit=1"
 		if cursor != "" {
 			q += "&cursor=" + cursor

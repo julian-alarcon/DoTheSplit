@@ -350,7 +350,7 @@ func resolveSplits(mode SplitMode, amount int64, in []SplitInput) ([]repo.Split,
 		for i := range out {
 			out[i].ShareCents = base
 		}
-		for i := int64(0); i < rem; i++ {
+		for i := range rem {
 			out[i].ShareCents++
 		}
 	case SplitExact:

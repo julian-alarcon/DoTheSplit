@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -371,7 +372,7 @@ func parseRow(rec []string, n, userColStart int) (Row, bool) {
 	}
 
 	values := make([]int64, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		v, ok := parseDecimalToCents(strings.TrimSpace(rec[userColStart+i]))
 		if !ok {
 			return Row{}, false
@@ -626,12 +627,7 @@ func distributeProportionally(amount int64, values []int64, debtors []int, total
 }
 
 func containsString(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(haystack, needle)
 }
 
 func abs64(v int64) int64 {

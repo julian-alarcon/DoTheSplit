@@ -28,7 +28,7 @@ func generateNumericCode(digits int) (string, error) {
 		return "", errors.New("digits out of range")
 	}
 	max := int64(1)
-	for i := 0; i < digits; i++ {
+	for range digits {
 		max *= 10
 	}
 	n, err := rand.Int(rand.Reader, big.NewInt(max))

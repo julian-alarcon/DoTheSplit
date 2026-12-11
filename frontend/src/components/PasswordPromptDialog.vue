@@ -2,25 +2,22 @@
 // Step-up password modal for destructive actions. Controlled via
 // v-model:open; emits `confirm` with the typed password. The parent owns the
 // action.
-import { ref, watch } from "vue";
+import { ref, useTemplateRef, watch } from "vue";
 import Icon from "@/components/Icon.vue";
 
-withDefaults(
-  defineProps<{
-    title: string;
-    message: string;
-    confirmLabel: string;
-    confirmVariant?: "danger" | "primary";
-    cancelLabel?: string;
-    confirmIcon?: string;
-  }>(),
-  { confirmVariant: "danger", cancelLabel: "Cancel" },
-);
+const { confirmVariant = "danger", cancelLabel = "Cancel" } = defineProps<{
+  title: string;
+  message: string;
+  confirmLabel: string;
+  confirmVariant?: "danger" | "primary";
+  cancelLabel?: string;
+  confirmIcon?: string;
+}>();
 
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ confirm: [password: string] }>();
 
-const dialog = ref<HTMLDialogElement | null>(null);
+const dialog = useTemplateRef<HTMLDialogElement>("dialog");
 const password = ref("");
 const showError = ref(false);
 

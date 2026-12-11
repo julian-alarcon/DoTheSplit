@@ -9,7 +9,7 @@
 // preview tracks the amount/payer live. For edit flows, pass `initialSplits`;
 // an untouched editor leaves the payload null so the parent can omit splits
 // (the backend then keeps/rescales the existing split).
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, useTemplateRef } from "vue";
 import { formatMoney } from "@/lib/currencies";
 import Icon from "@/components/Icon.vue";
 
@@ -32,18 +32,15 @@ export interface SplitPayload {
   splits: Array<{ user_id: string; value?: number }>;
 }
 
-const props = withDefaults(
-  defineProps<{
-    members: Member[];
-    currency?: string;
-    amountCents?: number;
-    payerId?: string;
-    currentUserId?: string;
-    initialSplits?: InitialSplit[];
-    defaultSplit?: DefaultSplitEntry[];
-  }>(),
-  { currency: "EUR", amountCents: 0 },
-);
+const { members, currency = "EUR", amountCents = 0, payerId, currentUserId, initialSplits, defaultSplit } = defineProps<{
+  members: Member[];
+  currency?: string;
+  amountCents?: number;
+  payerId?: string;
+  currentUserId?: string;
+  initialSplits?: InitialSplit[];
+  defaultSplit?: DefaultSplitEntry[];
+}>();
 
 // The committed payload. null until first commit (matters for edit flows: a
 // null payload tells the parent to omit splits_json).
@@ -53,8 +50,8 @@ const payload = defineModel<SplitPayload | null>({ default: null });
 // commit) so the parent form always has the current text.
 const notes = defineModel<string>("notes", { default: "" });
 
-const initial = computed(() => props.initialSplits ?? []);
-const groupDefault = computed(() => props.defaultSplit ?? []);
+const initial = computed(() => initialSplits ?? []);
+const groupDefault = computed(() => defaultSplit ?? []);
 const hasInitial = computed(() => initial.value.length > 0);
 
 function trimZeros(s: string): string {
@@ -78,11 +75,11 @@ const dirty = ref(false);
 // notes-only edit close without committing (and dirtying) the split.
 const splitTouched = ref(false);
 
-const memberByID = computed(() => new Map(props.members.map((m) => [m.user_id, m])));
+const memberByID = computed(() => new Map(members.map((m) => [m.user_id, m])));
 
 function hasUsableDefault(): boolean {
-  if (groupDefault.value.length !== 2 || props.members.length !== 2) return false;
-  const ids = new Set(props.members.map((m) => m.user_id));
+  if (groupDefault.value.length !== 2 || members.length !== 2) return false;
+  const ids = new Set(members.map((m) => m.user_id));
   return groupDefault.value.every((e) => ids.has(e.user_id));
 }
 
@@ -91,23 +88,23 @@ function initState() {
   if (initial.value.length === 0) {
     if (hasUsableDefault()) {
       const byID = new Map(groupDefault.value.map((e) => [e.user_id, e.basis_points]));
-      for (const m of props.members)
+      for (const m of members)
         state.push({ userID: m.user_id, included: true, value: byID.get(m.user_id) ?? 0 });
       mode.value = "percent";
       return;
     }
-    for (const m of props.members) state.push({ userID: m.user_id, included: true, value: 0 });
+    for (const m of members) state.push({ userID: m.user_id, included: true, value: 0 });
     mode.value = "equal";
     return;
   }
   const byID = new Map(initial.value.map((s) => [s.user_id, s.share_cents]));
-  for (const m of props.members)
+  for (const m of members)
     state.push({ userID: m.user_id, included: byID.has(m.user_id), value: byID.get(m.user_id) ?? 0 });
   mode.value = "exact";
 }
 
 function prefillForMode() {
-  const amount = props.amountCents;
+  const amount = amountCents;
   const included = state.filter((s) => s.included);
   if (mode.value === "equal") {
     for (const s of state) s.value = 0;
@@ -168,11 +165,11 @@ function computedShares(amount: number): Map<string, number> {
 function twoPersonLabel(userID: string): string {
   const m = memberByID.value.get(userID);
   const fallback = m?.display_name ?? userID;
-  if (!props.currentUserId || state.length !== 2) return fallback;
-  const payerID = props.payerId ?? "";
+  if (!currentUserId || state.length !== 2) return fallback;
+  const payerID = payerId ?? "";
   if (userID === payerID) return `${fallback} paid`;
-  if (payerID === props.currentUserId) return `${fallback} owes you`;
-  if (userID === props.currentUserId) {
+  if (payerID === currentUserId) return `${fallback} owes you`;
+  if (userID === currentUserId) {
     const other = memberByID.value.get(payerID);
     return other ? `You owe ${other.display_name}` : fallback;
   }
@@ -180,9 +177,9 @@ function twoPersonLabel(userID: string): string {
 }
 
 // Derived view model for the rows.
-const shares = computed(() => computedShares(props.amountCents));
+const shares = computed(() => computedShares(amountCents));
 function rowPreview(s: RowState): string {
-  return s.included ? formatMoney(shares.value.get(s.userID) ?? 0, props.currency) : "-";
+  return s.included ? formatMoney(shares.value.get(s.userID) ?? 0, currency) : "-";
 }
 function rowInputValue(s: RowState): string {
   if (mode.value === "equal" || !s.included) return "";
@@ -191,12 +188,12 @@ function rowInputValue(s: RowState): string {
 }
 
 const totalText = computed(() => {
-  const amount = props.amountCents;
-  if (mode.value === "equal") return formatMoney(amount, props.currency);
+  const amount = amountCents;
+  if (mode.value === "equal") return formatMoney(amount, currency);
   if (mode.value === "exact") {
     let sum = 0;
     for (const s of state) if (s.included) sum += s.value;
-    return `${formatMoney(sum, props.currency)} / ${formatMoney(amount, props.currency)}`;
+    return `${formatMoney(sum, currency)} / ${formatMoney(amount, currency)}`;
   }
   let bps = 0;
   for (const s of state) if (s.included) bps += s.value;
@@ -204,13 +201,13 @@ const totalText = computed(() => {
 });
 
 const remainingText = computed(() => {
-  const amount = props.amountCents;
+  const amount = amountCents;
   if (mode.value === "equal") return "";
   if (mode.value === "exact") {
     let sum = 0;
     for (const s of state) if (s.included) sum += s.value;
     const remaining = amount - sum;
-    return remaining === 0 ? "" : `Remaining: ${formatMoney(remaining, props.currency)}`;
+    return remaining === 0 ? "" : `Remaining: ${formatMoney(remaining, currency)}`;
   }
   let bps = 0;
   for (const s of state) if (s.included) bps += s.value;
@@ -220,12 +217,12 @@ const remainingText = computed(() => {
 
 const errorText = computed(() => {
   if (!state.some((s) => s.included)) return "Select at least one member.";
-  if (props.amountCents <= 0) return "Enter an amount first.";
+  if (amountCents <= 0) return "Enter an amount first.";
   return "";
 });
 
 const valid = computed(() => {
-  const amount = props.amountCents;
+  const amount = amountCents;
   if (errorText.value) return false;
   if (mode.value === "equal") return amount > 0 && state.some((s) => s.included);
   if (mode.value === "exact") {
@@ -245,7 +242,7 @@ const summary = computed(() => {
   for (const s of state) {
     if (!s.included) continue;
     const name = memberByID.value.get(s.userID)?.display_name ?? s.userID;
-    parts.push(`${name}: ${formatMoney(shares.value.get(s.userID) ?? 0, props.currency)}`);
+    parts.push(`${name}: ${formatMoney(shares.value.get(s.userID) ?? 0, currency)}`);
   }
   return parts.join(" · ");
 });
@@ -267,7 +264,7 @@ function commitPayload() {
 }
 
 // Dialog wiring.
-const dialog = ref<HTMLDialogElement | null>(null);
+const dialog = useTemplateRef<HTMLDialogElement>("dialog");
 function open() {
   dialog.value?.showModal();
 }
@@ -299,7 +296,7 @@ function onValueInput(s: RowState, raw: string) {
   s.value = !Number.isFinite(n) || n < 0 ? 0 : Math.round(n * 100);
 }
 
-// Per-row previews are a computed over props.amountCents (see `shares`), so they
+// Per-row previews are a computed over amountCents (see `shares`), so they
 // already track a changing parent amount. We must NOT re-run prefillForMode on
 // amount change: percent values (incl. a pinned group default) and exact cents
 // don't depend on the amount, and prefilling percent would clobber them back to

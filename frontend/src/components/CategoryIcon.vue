@@ -8,19 +8,16 @@ import { computed } from "vue";
 import Icon from "@/components/Icon.vue";
 import { iconForSlug } from "@/lib/category-icons";
 
-const props = withDefaults(
-  defineProps<{
-    slug?: string | null;
-    groupLabel?: string;
-    size?: number;
-  }>(),
-  { size: 20 },
-);
+const { slug, groupLabel, size = 20 } = defineProps<{
+  slug?: string | null;
+  groupLabel?: string;
+  size?: number;
+}>();
 
-const iconName = computed(() => iconForSlug(props.slug));
+const iconName = computed(() => iconForSlug(slug));
 const groupClass = computed(() =>
-  props.groupLabel
-    ? `cat-group-${props.groupLabel
+  groupLabel
+    ? `cat-group-${groupLabel
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "")}`

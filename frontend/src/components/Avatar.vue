@@ -13,16 +13,13 @@
 // renders. (Wired in Phase D.)
 import { computed } from "vue";
 
-const props = withDefaults(
-  defineProps<{
-    displayName: string;
-    /** Resolved blob: URL of the avatar PNG, when fetched. */
-    src?: string | null;
-    size?: 12 | 16 | 18 | 20 | 24 | 32 | 48 | 56 | 64;
-    bordered?: boolean;
-  }>(),
-  { size: 24, bordered: false },
-);
+const { displayName, size = 24, bordered = false } = defineProps<{
+  displayName: string;
+  /** Resolved blob: URL of the avatar PNG, when fetched. */
+  src?: string | null;
+  size?: 12 | 16 | 18 | 20 | 24 | 32 | 48 | 56 | 64;
+  bordered?: boolean;
+}>();
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -32,8 +29,8 @@ function initialsOf(name: string): string {
   return "??";
 }
 
-const initials = computed(() => initialsOf(props.displayName));
-const sizeClass = computed(() => `avatar-${props.size}`);
+const initials = computed(() => initialsOf(displayName));
+const sizeClass = computed(() => `avatar-${size}`);
 </script>
 
 <template>

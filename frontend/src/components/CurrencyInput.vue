@@ -9,15 +9,12 @@
 import { onMounted, ref, useId, watch } from "vue";
 import { moneyFormatter } from "@/lib/currencies";
 
-const props = withDefaults(
-  defineProps<{
-    label: string;
-    currency: string;
-    required?: boolean;
-    error?: string;
-  }>(),
-  { required: false },
-);
+const { currency, required = false } = defineProps<{
+  label: string;
+  currency: string;
+  required?: boolean;
+  error?: string;
+}>();
 
 // Model is integer cents (0 = empty/invalid).
 const cents = defineModel<number>({ default: 0 });
@@ -48,7 +45,7 @@ function parse(raw: string): number | null {
 }
 
 function format(n: number): string {
-  return moneyFormatter(props.currency).format(n);
+  return moneyFormatter(currency).format(n);
 }
 
 function rawForEdit(n: number): string {
@@ -83,7 +80,7 @@ function onBlur() {
 // Re-render formatted when the currency changes (e.g. group switch) or when an
 // external value is injected (edit flows) while not actively editing.
 watch(
-  () => props.currency,
+  () => currency,
   () => {
     if (!focused.value && cents.value > 0) visible.value = format(cents.value / 100);
   },

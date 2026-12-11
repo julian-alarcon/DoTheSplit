@@ -6,22 +6,19 @@ import { toRef } from "vue";
 import Avatar from "@/components/Avatar.vue";
 import { useAvatarUrl } from "@/composables/useAvatarUrl";
 
-const props = withDefaults(
-  defineProps<{
-    userId: string;
-    displayName: string;
-    hasAvatar?: boolean;
-    avatarUpdatedAt?: string | null;
-    size?: 12 | 16 | 18 | 20 | 24 | 32 | 48 | 56 | 64;
-    bordered?: boolean;
-  }>(),
-  { size: 24, bordered: false },
-);
+const { userId, hasAvatar, avatarUpdatedAt, size = 24, bordered = false } = defineProps<{
+  userId: string;
+  displayName: string;
+  hasAvatar?: boolean;
+  avatarUpdatedAt?: string | null;
+  size?: 12 | 16 | 18 | 20 | 24 | 32 | 48 | 56 | 64;
+  bordered?: boolean;
+}>();
 
 const { url } = useAvatarUrl(
-  toRef(props, "userId"),
-  toRef(props, "hasAvatar"),
-  toRef(() => props.avatarUpdatedAt ?? ""),
+  toRef(() => userId),
+  toRef(() => hasAvatar),
+  toRef(() => avatarUpdatedAt ?? ""),
 );
 </script>
 

@@ -18,7 +18,7 @@ export default { inheritAttrs: false };
 //
 // v-model binds the input value. `error` is the user-facing hint shown when
 // the field is invalid; omit it to suppress the sibling error line.
-import { ref, useId } from "vue";
+import { useId, useTemplateRef } from "vue";
 
 defineProps<{
   label: string;
@@ -30,7 +30,7 @@ const inputId = useId();
 
 // Exposed so callers can drive native constraint validation directly, e.g.
 // setCustomValidity for a password-confirmation match (see ResetView).
-const input = ref<HTMLInputElement | null>(null);
+const input = useTemplateRef<HTMLInputElement>("input");
 defineExpose({ input });
 </script>
 

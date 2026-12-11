@@ -6,16 +6,13 @@
 import { computed } from "vue";
 import { ICON_PATHS, ICON_VIEWBOX } from "@/lib/icons";
 
-const props = withDefaults(
-  defineProps<{
-    name: string;
-    size?: number;
-    label?: string;
-  }>(),
-  { size: 16 },
-);
+const { name, size = 16 } = defineProps<{
+  name: string;
+  size?: number;
+  label?: string;
+}>();
 
-const body = computed(() => ICON_PATHS[props.name] ?? ICON_PATHS["meteor"]);
+const body = computed(() => ICON_PATHS[name] ?? ICON_PATHS["meteor"]);
 </script>
 
 <template>

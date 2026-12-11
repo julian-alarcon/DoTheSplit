@@ -6,7 +6,7 @@
 // Layout caps (CLAUDE.md): default single-column at 768px; opt-in `wide`
 // switches to 1152px for the group-dashboard triptych. Below the wide
 // breakpoint everything stacks single-column.
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { useAuth } from "@/composables/useAuth";
 import { useNetworkStatus } from "@/composables/useNetworkStatus";
@@ -15,13 +15,10 @@ import MemberAvatar from "@/components/MemberAvatar.vue";
 import Icon from "@/components/Icon.vue";
 import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 
-withDefaults(
-  defineProps<{
-    wide?: boolean;
-    back?: { to: string; label: string };
-  }>(),
-  { wide: false },
-);
+const { wide = false } = defineProps<{
+  wide?: boolean;
+  back?: { to: string; label: string };
+}>();
 
 const { state, logout } = useAuth();
 const { offline } = useNetworkStatus();
@@ -34,14 +31,16 @@ const buildVersion = import.meta.env.VITE_BUILD_VERSION ?? "dev";
 const isReleasedVersion =
   buildVersion !== "dev" && !buildVersion.includes("-dev");
 
+// Native popover: the browser handles outside-click and Escape dismissal;
+// menuOpen only mirrors its state for aria-expanded and the trigger styling.
 const menuOpen = ref(false);
-const menuRoot = ref<HTMLElement | null>(null);
+const menuPanel = useTemplateRef<HTMLElement>("menuPanel");
 
-function toggleMenu() {
-  menuOpen.value = !menuOpen.value;
+function onMenuToggle(e: ToggleEvent) {
+  menuOpen.value = e.newState === "open";
 }
 function closeMenu() {
-  menuOpen.value = false;
+  menuPanel.value?.hidePopover();
 }
 async function onLogout() {
   closeMenu();
@@ -49,23 +48,6 @@ async function onLogout() {
   router.push("/login");
 }
 
-function onDocClick(e: MouseEvent) {
-  if (menuOpen.value && menuRoot.value && !menuRoot.value.contains(e.target as Node)) {
-    closeMenu();
-  }
-}
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape") closeMenu();
-}
-
-onMounted(() => {
-  document.addEventListener("click", onDocClick);
-  document.addEventListener("keydown", onKeydown);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener("click", onDocClick);
-  document.removeEventListener("keydown", onKeydown);
-});
 </script>
 
 <template>
@@ -93,14 +75,14 @@ onBeforeUnmount(() => {
             <Icon name="magnifying-glass" />
           </RouterLink>
 
-          <div ref="menuRoot" class="user-menu">
+          <div class="user-menu">
             <button
               type="button"
               class="user-menu-trigger"
               aria-haspopup="menu"
               :aria-expanded="menuOpen"
               aria-controls="user-menu-panel"
-              @click="toggleMenu"
+              popovertarget="user-menu-panel"
             >
               <MemberAvatar
                 :user-id="user.id"
@@ -114,11 +96,13 @@ onBeforeUnmount(() => {
               <Icon name="chevron-down" :size="12" />
             </button>
             <div
-              v-show="menuOpen"
               id="user-menu-panel"
+              ref="menuPanel"
+              popover
               class="user-menu-panel"
               role="menu"
               aria-label="Account menu"
+              @beforetoggle="onMenuToggle"
             >
               <RouterLink to="/settings" role="menuitem" class="user-menu-item" @click="closeMenu">
                 <Icon name="gear" />

@@ -1,0 +1,7 @@
+# Local dev tool versions (`mise install`). Mirrors what CI uses, which still
+# reads server/go.mod and frontend/.nvmrc. Renovate updates every copy together
+# (see the "go toolchain", "node" and "golangci-lint" groups in renovate.json).
+[tools]
+go = "1.27.5"
+node = "24.24.0"
+"aqua:golangci/golangci-lint" = "2.15.0"

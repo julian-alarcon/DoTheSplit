@@ -134,7 +134,7 @@ func newPostgresTestStore(t *testing.T) *testEngine {
 	t.Helper()
 	ctx := context.Background()
 	pgc, err := tcpg.Run(ctx,
-		"postgres:18-alpine",
+		"postgres:18.7-alpine", // keep in sync with docker-compose.postgres.yml (Renovate groups them)
 		tcpg.WithDatabase("dts"),
 		tcpg.WithUsername("dts"),
 		tcpg.WithPassword("dts"),

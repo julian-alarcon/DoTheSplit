@@ -9,6 +9,9 @@ How to check, build, test, and deploy DoTheSplit. See [../BLUEPRINT.md](../BLUEP
 - **Node 24+** and **npm 10+** (for local dev and the SPA build / type-check)
 - `make`, `openssl` (for key generation), `curl` and `python3` (used in smoke scripts)
 
+> [!TIP]
+> With [mise](https://mise.jdx.dev), run `mise install` in the repo root to get the exact Go, Node and golangci-lint versions from [mise.toml](../mise.toml). It mirrors what CI uses (`server/go.mod`, `frontend/.nvmrc`, the `Makefile` lint pin) and Renovate updates every copy in the same PR.
+
 ## First-time setup
 
 ```bash

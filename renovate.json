@@ -32,10 +32,34 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Move the go directive and the golang build image together (after the docker base images group so this groupName wins)",
-      "matchDatasources": ["golang-version", "docker"],
-      "matchPackageNames": ["go", "golang"],
+      "description": "Move every Go pin together: go.mod's go directive, the golang build image and mise.toml (after the docker base images group so this groupName wins)",
+      "matchManagers": ["gomod", "dockerfile", "mise"],
+      "matchDepNames": ["go", "golang"],
       "groupName": "go toolchain"
+    },
+    {
+      "description": "Move every Node pin together: frontend/.nvmrc (read by CI), the node build image and mise.toml",
+      "matchManagers": ["nvm", "dockerfile", "mise"],
+      "matchDepNames": ["node"],
+      "groupName": "node"
+    },
+    {
+      "description": "Move the golangci-lint pins together: the Makefile go run call and mise.toml",
+      "matchPackageNames": ["github.com/golangci/golangci-lint/v2", "golangci/golangci-lint"],
+      "groupName": "golangci-lint"
+    },
+    {
+      "description": "Move the Postgres pins together: docker-compose.postgres.yml and the testcontainers image in the Go tests",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["postgres"],
+      "groupName": "postgres"
+    },
+    {
+      "description": "Never auto-propose Postgres majors: the data directory needs pg_upgrade or dump/restore (see AGENTS.md)",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     },
     {
       "matchPackageNames": [
@@ -70,13 +94,12 @@
     },
     {
       "customType": "regex",
-      "description": "Track Node version declared in server/Dockerfile ARG",
-      "managerFilePatterns": ["/server/Dockerfile$/"],
+      "description": "Track the Postgres testcontainers image in the Go tests (a string no built-in manager can see)",
+      "managerFilePatterns": ["/^server/.+_test\\.go$/"],
       "matchStrings": [
-        "ARG NODE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+        "\"(?<depName>postgres):(?<currentValue>\\d+\\.\\d+-alpine)\""
       ],
-      "depNameTemplate": "node",
-      "datasourceTemplate": "node-version"
+      "datasourceTemplate": "docker"
     }
   ]
 }

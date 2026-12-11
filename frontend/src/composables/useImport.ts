@@ -28,6 +28,21 @@ export function csvTooLarge(text: string): boolean {
   return new Blob([text]).size > CSV_MAX;
 }
 
+/**
+ * Read a picked CSV as strict UTF-8. Returns null when the bytes aren't UTF-8
+ * (e.g. a Latin-1 export from Excel): `File.text()` would silently turn every
+ * such character into U+FFFD and import garbled names and descriptions.
+ */
+export async function readCsvText(file: Blob): Promise<string | null> {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+export const CSV_NOT_UTF8 = "File is not UTF-8 encoded. Re-export it (or save it from your spreadsheet) as \"CSV UTF-8\" and try again.";
+
 // The full-group CSV header is
 // `Date,Description,Category,Cost,Currency,[<optional dothesplit cols>,]<u1>,<u2>,...`.
 // The user columns after the fixed prefix (and any optional metadata columns)

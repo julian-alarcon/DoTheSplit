@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
@@ -63,7 +63,7 @@ func expenseEventMeta(ctx context.Context, q dbtx, expenseID uuid.UUID) (map[str
 // zero time for the normal path so the DB default applies.
 func insertSettlementEvent(ctx context.Context, q dbtx, groupID, settlementID, actorID uuid.UUID, action repo.ActivityAction, createdAt time.Time) error {
 	var actor *uuid.UUID
-	if actorID != uuid.Nil {
+	if actorID != uuid.Nil() {
 		actor = &actorID
 	}
 	return insertActivityEvent(ctx, q, repo.ActivityEvent{

@@ -4,3 +4,10 @@ generate:
   models: true
 output-options:
   skip-prune: true
+  # format: uuid uses the Go 1.27 standard library type, not google/uuid.
+  type-mapping:
+    string:
+      formats:
+        uuid:
+          type: uuid.UUID
+          import: uuid

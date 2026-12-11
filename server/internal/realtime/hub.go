@@ -12,8 +12,7 @@ package realtime
 import (
 	"sync"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // Event is the minimal change signal delivered to subscribers. It carries only

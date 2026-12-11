@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
 	"github.com/julian-alarcon/dothesplit/server/internal/csvimport"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
@@ -417,16 +417,16 @@ func (s *SplitwiseImporter) resolveOrStub(ctx context.Context, tx repo.Tx, m Imp
 	hash := s.email.HashEmail(email)
 	enc, err := s.email.Encrypt(email)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	pwd, err := s.auth.ScrambledPasswordHash()
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	display := strings.TrimSpace(m.CSVName) + " (imported)"
 	u, err := s.users.FindOrCreateStub(ctx, tx, hash, enc, display, pwd)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return u.ID, nil
 }

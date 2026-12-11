@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"unicode"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
 	"github.com/julian-alarcon/dothesplit/server/internal/middleware"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
@@ -20,7 +20,7 @@ func parseUUID(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, b
 	id, err := uuid.Parse(r.PathValue(key))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "invalid id")
-		return uuid.Nil, false
+		return uuid.Nil(), false
 	}
 	return id, true
 }

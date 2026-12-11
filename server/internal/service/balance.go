@@ -3,8 +3,8 @@ package service
 import (
 	"context"
 	"sort"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 

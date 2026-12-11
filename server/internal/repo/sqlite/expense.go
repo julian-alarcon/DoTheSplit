@@ -8,8 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
@@ -75,7 +74,7 @@ func (r *ExpenseRepo) CreateWithSplitsTx(ctx context.Context, tx repo.Tx, e *rep
 		meta["recurring_expense_id"] = e.RecurringExpenseID.String()
 	}
 	var actor *uuid.UUID
-	if e.CreatedBy != uuid.Nil {
+	if e.CreatedBy != uuid.Nil() {
 		actor = &e.CreatedBy
 	}
 	eventCreatedAt := e.CreatedAt
@@ -276,7 +275,7 @@ func (r *ExpenseRepo) setDeleted(ctx context.Context, id, actorID uuid.UUID, del
 		return err
 	}
 	var actor *uuid.UUID
-	if actorID != uuid.Nil {
+	if actorID != uuid.Nil() {
 		actor = &actorID
 	}
 	if err := insertActivityEvent(ctx, tx, repo.ActivityEvent{
@@ -447,7 +446,7 @@ func (r *ExpenseRepo) Update(
 		return nil, err
 	}
 	var actor *uuid.UUID
-	if editorID != uuid.Nil {
+	if editorID != uuid.Nil() {
 		actor = &editorID
 	}
 	if err := insertActivityEvent(ctx, tx, repo.ActivityEvent{

@@ -7,8 +7,8 @@ import (
 	"context"
 	jsonv2 "encoding/json/v2"
 	"fmt"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )

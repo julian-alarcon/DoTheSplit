@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
@@ -551,7 +551,7 @@ func (s *AuthService) parseAccessToken(token string) (uuid.UUID, error) {
 		// future-dated iat would pass unchecked; ours always set both.
 		jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return uuid.Parse(claims.Subject)
 }

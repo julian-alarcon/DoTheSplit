@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/csvimport"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
@@ -256,5 +256,5 @@ func (s *GroupExpenseImporter) resolvePayer(name string, actorID uuid.UUID, idx 
 	if id, ok := idx[strings.ToLower(trimmed)]; ok {
 		return id, true
 	}
-	return uuid.Nil, false
+	return uuid.Nil(), false
 }

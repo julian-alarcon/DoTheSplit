@@ -3,8 +3,8 @@ package repo
 import (
 	jsonv2 "encoding/json/v2"
 	"testing"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

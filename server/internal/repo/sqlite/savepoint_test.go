@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"sync"
 	"testing"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"

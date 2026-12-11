@@ -30,6 +30,9 @@ jobs:
       - name: golangci-lint
         run: make lint-go
 
+      - name: vacuum (openapi)
+        run: make lint-openapi
+
   lint-frontend:
     name: lint / frontend
     runs-on: ubuntu-24.04

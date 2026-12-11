@@ -1,4 +1,4 @@
-.PHONY: help gen gen-go gen-ts-frontend migrate-up migrate-down test test-go test-go-postgres test-go-sqlite test-go-both test-frontend test-e2e dev dev-api dev-frontend lint lint-go lint-frontend build build-frontend embed-frontend tidy up licenses sbom compliance
+.PHONY: help gen gen-go gen-ts-frontend migrate-up migrate-down test test-go test-go-postgres test-go-sqlite test-go-both test-frontend test-e2e dev dev-api dev-frontend lint lint-go lint-frontend lint-openapi build build-frontend embed-frontend tidy up licenses sbom compliance
 
 # Where the built Vue SPA is copied so the Go binary can //go:embed it.
 WEBUI_DIST := server/internal/webui/dist
@@ -64,10 +64,13 @@ dev: ## Run api + frontend concurrently (requires two terminals)
 tidy: ## go mod tidy
 	cd server && go mod tidy
 
-lint: lint-go lint-frontend ## Lint everything
+lint: lint-go lint-frontend lint-openapi ## Lint everything
 
 lint-go: ## Lint Go
 	cd server && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+
+lint-openapi: ## Lint docs/openapi.yaml (vacuum, docs/vacuum-ruleset.yaml)
+	cd server && go run github.com/daveshanley/vacuum@v0.43.0 lint --no-banner --ruleset ../docs/vacuum-ruleset.yaml ../docs/openapi.yaml
 
 lint-frontend: ## Lint the Vue SPA (ESLint)
 	cd frontend && npm run lint

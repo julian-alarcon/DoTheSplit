@@ -1,0 +1,33 @@
+# vacuum ruleset for docs/openapi.yaml (`make lint-openapi`). Only errors fail
+# the build; warnings and infos are documentation hints.
+extends:
+  - [vacuum:oas, recommended]
+  - [vacuum:owasp, all]
+
+rules:
+  # The wire format is snake_case.
+  camel-case-properties: off
+  # The step-up password of the destructive DELETEs is a request body.
+  no-request-body: off
+
+  # Only setup and the credential /auth routes are rate-limited (by design);
+  # their RateLimit-* headers and 429 are documented there.
+  owasp-rate-limit: off
+  owasp-define-error-responses-429: off
+  # Setup, register, login, verify and password reset are public by nature
+  # (security: []); they are rate-limited instead.
+  owasp-protection-global-unsafe: off
+  owasp-protection-global-unsafe-strict: off
+  # Operations without parameters or a body can't return 400.
+  owasp-define-error-validation: off
+  # Free-text fields are bounded by maxLength; a pattern adds nothing.
+  owasp-string-restricted: off
+  # HTTP-only LAN deployment; TLS terminates at the reverse proxy when used.
+  owasp-security-hosts-https-oas3: off
+
+  # Request-side bounds are enforced by TestOpenAPIRequestBounds (and at
+  # runtime by the request validator); these also flag response fields.
+  owasp-string-limit: warn
+  owasp-integer-limit: warn
+  owasp-integer-format: warn
+  owasp-array-limit: warn

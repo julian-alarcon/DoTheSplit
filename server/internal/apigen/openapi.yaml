@@ -603,6 +603,7 @@ paths:
       tags: [auth]
       parameters:
         - name: id
+          description: User id.
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -787,6 +788,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/GroupId"
         - name: userId
+          description: "Id of the member to remove (the caller's own id to leave the group)."
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -1490,12 +1492,15 @@ paths:
       tags: [admin]
       parameters:
         - name: limit
+          description: Page size. Defaults to 50.
           in: query
           schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
         - name: offset
+          description: Number of items to skip. Defaults to 0.
           in: query
           schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
         - name: includeDeleted
+          description: Include soft-deleted users. Defaults to false.
           in: query
           schema: { type: boolean, default: false }
       responses:
@@ -1537,6 +1542,7 @@ paths:
       tags: [admin]
       parameters:
         - name: id
+          description: User id.
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -1557,6 +1563,7 @@ paths:
       tags: [admin]
       parameters:
         - name: id
+          description: User id.
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -1588,6 +1595,7 @@ paths:
       tags: [admin]
       parameters:
         - name: id
+          description: User id.
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -1617,6 +1625,7 @@ paths:
       tags: [admin]
       parameters:
         - name: id
+          description: User id.
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -1650,9 +1659,11 @@ paths:
       tags: [admin]
       parameters:
         - name: limit
+          description: Page size. Defaults to 50.
           in: query
           schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
         - name: offset
+          description: Number of items to skip. Defaults to 0.
           in: query
           schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
       responses:
@@ -1673,6 +1684,7 @@ paths:
       tags: [admin]
       parameters:
         - name: id
+          description: Group id.
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -1833,12 +1845,15 @@ paths:
       tags: [admin]
       parameters:
         - name: limit
+          description: Page size. Defaults to 50.
           in: query
           schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
         - name: offset
+          description: Number of items to skip. Defaults to 0.
           in: query
           schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
         - name: action
+          description: "Only entries with this action (e.g. `admin_delete_user`)."
           in: query
           schema: { type: string, maxLength: 64, pattern: "^[a-z_.]+$" }
       responses:
@@ -1868,21 +1883,25 @@ components:
   parameters:
     GroupId:
       name: id
+      description: Group id.
       in: path
       required: true
       schema: { type: string, format: uuid }
     ExpenseId:
       name: id
+      description: Expense id.
       in: path
       required: true
       schema: { type: string, format: uuid }
     RecurringId:
       name: id
+      description: Recurring expense template id.
       in: path
       required: true
       schema: { type: string, format: uuid }
     SettlementId:
       name: id
+      description: Settlement id.
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -2034,6 +2053,9 @@ components:
           format: int32
           enum: [0, 1]
           description: First day of the week. 0 = Sunday, 1 = Monday.
+      example:
+        displayName: Alice Liddell
+        weekStart: 1
 
     ChangePasswordRequest:
       type: object
@@ -2042,6 +2064,9 @@ components:
       properties:
         oldPassword: { type: string, minLength: 1, maxLength: 256 }
         newPassword: { type: string, minLength: 10, maxLength: 256 }
+      example:
+        oldPassword: correct-horse-battery-staple
+        newPassword: tr0ub4dor-and-3-more-words
 
     SetAvatarRequest:
       type: object
@@ -2053,6 +2078,8 @@ components:
           minLength: 1
           maxLength: 1500
           description: Base64-encoded PNG. Decoded size must be <= 1024 bytes and the image exactly 8x8 pixels.
+      example:
+        pngBase64: iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFklEQVR42mP476AARwoJ/+GIYWhJAADB1VvBLHtpiwAAAABJRU5ErkJggg==
 
     RegisterRequest:
       type: object
@@ -2174,6 +2201,10 @@ components:
         notifyGroupAdded:
           type: boolean
           description: Email me when I am added to a new group.
+      example:
+        notifyRecurringRun: true
+        notifySettlement: true
+        notifyGroupAdded: false
 
     SetupStatus:
       type: object
@@ -2193,6 +2224,11 @@ components:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 10, maxLength: 256 }
         displayName: { type: string, minLength: 1, maxLength: 80 }
+      example:
+        token: 7Qm2xK9pLr4vT8sW1nZ6yB3cH5jD0fGa
+        email: admin@example.com
+        password: correct-horse-battery-staple
+        displayName: Admin
 
     LoginRequest:
       type: object
@@ -2214,6 +2250,7 @@ components:
           enum: [Bearer]
         expiresIn:
           type: integer
+          format: int32
           description: Access token lifetime in seconds.
         refreshToken:
           type: string
@@ -2235,6 +2272,8 @@ components:
           description: |
             Refresh token for native clients. Web clients omit this and rely on
             the `dts_refresh` httpOnly cookie instead.
+      example:
+        refreshToken: Zm9vYmFyYmF6cXV4LXJlZnJlc2gtdG9rZW4tZXhhbXBsZQ
 
     Group:
       type: object
@@ -2260,6 +2299,7 @@ components:
         createdAt: { type: string, format: date-time }
         unreadCount:
           type: integer
+          format: int32
           minimum: 0
           description: |
             Number of activity-feed events in this group the caller has not yet
@@ -2344,6 +2384,9 @@ components:
           description: |
             Transfer group ownership to another member. Only the current owner
             may set this; the target must already be a member of the group.
+      example:
+        name: Lisbon 2027
+        defaultCurrency: EUR
 
     AddMemberRequest:
       type: object
@@ -2351,6 +2394,8 @@ components:
       required: [email]
       properties:
         email: { type: string, format: email, maxLength: 254 }
+      example:
+        email: bob@example.com
 
     SplitMode:
       type: string
@@ -2454,6 +2499,10 @@ components:
             When the expense was incurred (independent of when it was recorded).
             Defaults to the creation time if omitted on create, then immutable
             unless explicitly set here.
+      example:
+        description: Hotel (3 nights)
+        amountCents: 36000
+        notes: Booked via the hotel site
 
     Expense:
       type: object
@@ -2592,12 +2641,15 @@ components:
           items: { $ref: "#/components/schemas/ImportSplitwiseMember" }
         expenseCount:
           type: integer
+          format: int32
           description: Number of valid expenses parsed from the CSV.
         settlementCount:
           type: integer
+          format: int32
           description: Number of valid settlements parsed from the CSV (rows whose Splitwise category is "Payment").
         skippedCount:
           type: integer
+          format: int32
           description: Number of rows skipped (malformed, structurally invalid, or the trailing "Total balance" row).
         skipped:
           type: array
@@ -2702,9 +2754,11 @@ components:
       properties:
         expenseCount:
           type: integer
+          format: int32
           description: Number of valid expenses parsed from the CSV.
         skippedCount:
           type: integer
+          format: int32
           description: Number of rows skipped (malformed, unknown payer, empty description, etc.).
         skipped:
           type: array
@@ -2820,6 +2874,10 @@ components:
         amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string, maxLength: 200 }
         settledAt: { type: string, format: date-time }
+      example:
+        toUserId: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
+        amountCents: 10000
+        note: Hotel share
 
     UpdateSettlementRequest:
       type: object
@@ -2831,6 +2889,9 @@ components:
         amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string, maxLength: 200 }
         settledAt: { type: string, format: date-time }
+      example:
+        amountCents: 12000
+        note: Hotel share plus taxi
 
     Settlement:
       type: object
@@ -3058,6 +3119,16 @@ components:
           items: { $ref: "#/components/schemas/SplitInput" }
         cadence: { $ref: "#/components/schemas/Cadence" }
         nextRunAt: { type: string, format: date-time }
+      example:
+        description: Rent
+        amountCents: 120000
+        payerId: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
+        mode: equal
+        splits:
+          - userId: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
+          - userId: 9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24
+        cadence: monthly
+        nextRunAt: "2027-01-01T12:00:00Z"
 
     RecurringExpense:
       type: object
@@ -3103,6 +3174,8 @@ components:
           minLength: 1
           maxLength: 256
           description: The admin's own password, re-entered for the destructive action.
+      example:
+        password: correct-horse-battery-staple
 
     AdminUser:
       type: object
@@ -3135,9 +3208,9 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AdminUser" }
-        total: { type: integer, minimum: 0 }
-        limit: { type: integer, minimum: 1 }
-        offset: { type: integer, minimum: 0 }
+        total: { type: integer, format: int32, minimum: 0 }
+        limit: { type: integer, format: int32, minimum: 1 }
+        offset: { type: integer, format: int32, minimum: 0 }
 
     AdminUserCreateRequest:
       type: object
@@ -3168,6 +3241,9 @@ components:
           minLength: 1
           maxLength: 256
           description: The admin's own password (step-up).
+      example:
+        role: admin
+        password: correct-horse-battery-staple
 
     AdminGroup:
       type: object
@@ -3187,8 +3263,8 @@ components:
         defaultCurrency: { type: string, minLength: 3, maxLength: 3 }
         createdBy: { type: string, format: uuid }
         createdAt: { type: string, format: date-time }
-        memberCount: { type: integer, minimum: 0 }
-        expenseCount: { type: integer, minimum: 0 }
+        memberCount: { type: integer, format: int32, minimum: 0 }
+        expenseCount: { type: integer, format: int32, minimum: 0 }
 
     AdminGroupListResponse:
       type: object
@@ -3197,9 +3273,9 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AdminGroup" }
-        total: { type: integer, minimum: 0 }
-        limit: { type: integer, minimum: 1 }
-        offset: { type: integer, minimum: 0 }
+        total: { type: integer, format: int32, minimum: 0 }
+        limit: { type: integer, format: int32, minimum: 1 }
+        offset: { type: integer, format: int32, minimum: 0 }
 
     SmtpTlsMode:
       type: string
@@ -3247,6 +3323,13 @@ components:
           type: boolean
           default: false
           description: Required when tlsMode='none' and a username/password is provided.
+      example:
+        host: smtp.example.com
+        port: 587
+        username: mailer@example.com
+        fromAddress: dothesplit@example.com
+        tlsMode: starttls
+        smtpPassword: app-specific-password
 
     SmtpPasswordResponse:
       type: object
@@ -3273,7 +3356,7 @@ components:
         template:
           type: string
           description: Email template key (e.g. "verify_email", "password_reset").
-        attempts: { type: integer }
+        attempts: { type: integer, format: int32 }
         lastError:
           type: string
           nullable: true
@@ -3286,11 +3369,13 @@ components:
       properties:
         pending:
           type: integer
+          format: int32
           description: Unsent rows still eligible for (re)delivery.
         failed:
           type: integer
+          format: int32
           description: Dead-lettered rows (attempts reached maxAttempts).
-        maxAttempts: { type: integer }
+        maxAttempts: { type: integer, format: int32 }
         failedItems:
           type: array
           items: { $ref: "#/components/schemas/AdminEmailOutboxItem" }
@@ -3299,7 +3384,7 @@ components:
       type: object
       required: [requeued]
       properties:
-        requeued: { type: integer }
+        requeued: { type: integer, format: int32 }
 
     AdminAuditEntry:
       type: object
@@ -3336,6 +3421,6 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AdminAuditEntry" }
-        total: { type: integer, minimum: 0 }
-        limit: { type: integer, minimum: 1 }
-        offset: { type: integer, minimum: 0 }
+        total: { type: integer, format: int32, minimum: 0 }
+        limit: { type: integer, format: int32, minimum: 1 }
+        offset: { type: integer, format: int32, minimum: 0 }

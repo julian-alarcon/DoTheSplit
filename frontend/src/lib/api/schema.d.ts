@@ -1297,6 +1297,12 @@ export interface components {
              */
             emailVerifiedAt?: string | null;
         };
+        /**
+         * @example {
+         *       "displayName": "Alice Liddell",
+         *       "weekStart": 1
+         *     }
+         */
         UpdateMeRequest: {
             displayName?: string;
             /**
@@ -1306,10 +1312,21 @@ export interface components {
              */
             weekStart?: 0 | 1;
         };
+        /**
+         * @example {
+         *       "oldPassword": "correct-horse-battery-staple",
+         *       "newPassword": "tr0ub4dor-and-3-more-words"
+         *     }
+         */
         ChangePasswordRequest: {
             oldPassword: string;
             newPassword: string;
         };
+        /**
+         * @example {
+         *       "pngBase64": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFklEQVR42mP476AARwoJ/+GIYWhJAADB1VvBLHtpiwAAAABJRU5ErkJggg=="
+         *     }
+         */
         SetAvatarRequest: {
             /** @description Base64-encoded PNG. Decoded size must be <= 1024 bytes and the image exactly 8x8 pixels. */
             pngBase64: string;
@@ -1401,6 +1418,11 @@ export interface components {
          * @description Per-user, per-event email opt-in flags. All default to false (off).
          *     The server only emails when the corresponding flag is true AND SMTP is
          *     configured.
+         * @example {
+         *       "notifyRecurringRun": true,
+         *       "notifySettlement": true,
+         *       "notifyGroupAdded": false
+         *     }
          */
         NotificationPrefs: {
             /** @description Email me when a recurring expense is materialized in one of my groups. */
@@ -1414,6 +1436,14 @@ export interface components {
             /** @description True after the install ceremony has been completed; false while it is still pending. */
             locked: boolean;
         };
+        /**
+         * @example {
+         *       "token": "7Qm2xK9pLr4vT8sW1nZ6yB3cH5jD0fGa",
+         *       "email": "admin@example.com",
+         *       "password": "correct-horse-battery-staple",
+         *       "displayName": "Admin"
+         *     }
+         */
         SetupCompleteRequest: {
             token: string;
             /** Format: email */
@@ -1431,7 +1461,10 @@ export interface components {
             accessToken: string;
             /** @enum {string} */
             tokenType: "Bearer";
-            /** @description Access token lifetime in seconds. */
+            /**
+             * Format: int32
+             * @description Access token lifetime in seconds.
+             */
             expiresIn: number;
             /**
              * @description Rotating refresh token. Only present for native clients (no cookie
@@ -1440,6 +1473,11 @@ export interface components {
              */
             refreshToken?: string;
         };
+        /**
+         * @example {
+         *       "refreshToken": "Zm9vYmFyYmF6cXV4LXJlZnJlc2gtdG9rZW4tZXhhbXBsZQ"
+         *     }
+         */
         RefreshRequest: {
             /**
              * @description Refresh token for native clients. Web clients omit this and rely on
@@ -1458,6 +1496,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /**
+             * Format: int32
              * @description Number of activity-feed events in this group the caller has not yet
              *     seen, excluding the caller's own actions. Computed against the
              *     member's last-read marker; drops to 0 after opening the activity log
@@ -1506,6 +1545,12 @@ export interface components {
             /** @default EUR */
             defaultCurrency: string;
         };
+        /**
+         * @example {
+         *       "name": "Lisbon 2027",
+         *       "defaultCurrency": "EUR"
+         *     }
+         */
         UpdateGroupRequest: {
             name?: string;
             defaultCurrency?: string;
@@ -1521,6 +1566,11 @@ export interface components {
              */
             createdBy?: string;
         };
+        /**
+         * @example {
+         *       "email": "bob@example.com"
+         *     }
+         */
         AddMemberRequest: {
             /** Format: email */
             email: string;
@@ -1575,6 +1625,13 @@ export interface components {
             mode: components["schemas"]["SplitMode"];
             splits: components["schemas"]["SplitInput"][];
         };
+        /**
+         * @example {
+         *       "description": "Hotel (3 nights)",
+         *       "amountCents": 36000,
+         *       "notes": "Booked via the hotel site"
+         *     }
+         */
         UpdateExpenseRequest: {
             description?: string;
             /** Format: int64 */
@@ -1692,11 +1749,20 @@ export interface components {
             groupName: string;
             defaultCurrency: string;
             members: components["schemas"]["ImportSplitwiseMember"][];
-            /** @description Number of valid expenses parsed from the CSV. */
+            /**
+             * Format: int32
+             * @description Number of valid expenses parsed from the CSV.
+             */
             expenseCount: number;
-            /** @description Number of valid settlements parsed from the CSV (rows whose Splitwise category is "Payment"). */
+            /**
+             * Format: int32
+             * @description Number of valid settlements parsed from the CSV (rows whose Splitwise category is "Payment").
+             */
             settlementCount: number;
-            /** @description Number of rows skipped (malformed, structurally invalid, or the trailing "Total balance" row). */
+            /**
+             * Format: int32
+             * @description Number of rows skipped (malformed, structurally invalid, or the trailing "Total balance" row).
+             */
             skippedCount: number;
             /** @description Raw CSV records (rejoined with commas) for rows that were skipped, capped at 50 entries. Useful for surfacing why an import didn't include certain rows. */
             skipped: string[];
@@ -1760,9 +1826,15 @@ export interface components {
             dryRun: boolean;
         };
         ImportGroupExpensesResponse: {
-            /** @description Number of valid expenses parsed from the CSV. */
+            /**
+             * Format: int32
+             * @description Number of valid expenses parsed from the CSV.
+             */
             expenseCount: number;
-            /** @description Number of rows skipped (malformed, unknown payer, empty description, etc.). */
+            /**
+             * Format: int32
+             * @description Number of rows skipped (malformed, unknown payer, empty description, etc.).
+             */
             skippedCount: number;
             /** @description Raw CSV records (rejoined with commas) for skipped rows, capped at 50 entries. */
             skipped: string[];
@@ -1827,6 +1899,13 @@ export interface components {
             net: components["schemas"]["Balance"][];
             simplified: components["schemas"]["SimplifiedDebt"][];
         };
+        /**
+         * @example {
+         *       "toUserId": "7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1",
+         *       "amountCents": 10000,
+         *       "note": "Hotel share"
+         *     }
+         */
         CreateSettlementRequest: {
             /**
              * Format: uuid
@@ -1843,6 +1922,12 @@ export interface components {
             /** Format: date-time */
             settledAt?: string;
         };
+        /**
+         * @example {
+         *       "amountCents": 12000,
+         *       "note": "Hotel share plus taxi"
+         *     }
+         */
         UpdateSettlementRequest: {
             /** Format: uuid */
             fromUserId?: string;
@@ -1983,6 +2068,24 @@ export interface components {
         };
         /** @enum {string} */
         Cadence: "daily" | "weekly" | "biweekly" | "monthly" | "yearly";
+        /**
+         * @example {
+         *       "description": "Rent",
+         *       "amountCents": 120000,
+         *       "payerId": "7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1",
+         *       "mode": "equal",
+         *       "splits": [
+         *         {
+         *           "userId": "7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1"
+         *         },
+         *         {
+         *           "userId": "9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24"
+         *         }
+         *       ],
+         *       "cadence": "monthly",
+         *       "nextRunAt": "2027-01-01T12:00:00Z"
+         *     }
+         */
         CreateRecurringExpenseRequest: {
             description: string;
             /** Format: int64 */
@@ -2023,6 +2126,11 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /**
+         * @example {
+         *       "password": "correct-horse-battery-staple"
+         *     }
+         */
         StepUpRequest: {
             /** @description The admin's own password, re-entered for the destructive action. */
             password: string;
@@ -2054,8 +2162,11 @@ export interface components {
         };
         AdminUserListResponse: {
             items: components["schemas"]["AdminUser"][];
+            /** Format: int32 */
             total: number;
+            /** Format: int32 */
             limit: number;
+            /** Format: int32 */
             offset: number;
         };
         /**
@@ -2075,6 +2186,12 @@ export interface components {
              */
             role: "user" | "admin";
         };
+        /**
+         * @example {
+         *       "role": "admin",
+         *       "password": "correct-horse-battery-staple"
+         *     }
+         */
         AdminSetUserRoleRequest: {
             /** @enum {string} */
             role: "user" | "admin";
@@ -2090,13 +2207,18 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: int32 */
             memberCount: number;
+            /** Format: int32 */
             expenseCount: number;
         };
         AdminGroupListResponse: {
             items: components["schemas"]["AdminGroup"][];
+            /** Format: int32 */
             total: number;
+            /** Format: int32 */
             limit: number;
+            /** Format: int32 */
             offset: number;
         };
         /** @enum {string} */
@@ -2116,6 +2238,16 @@ export interface components {
             /** Format: uuid */
             updatedBy?: string | null;
         };
+        /**
+         * @example {
+         *       "host": "smtp.example.com",
+         *       "port": 587,
+         *       "username": "mailer@example.com",
+         *       "fromAddress": "dothesplit@example.com",
+         *       "tlsMode": "starttls",
+         *       "smtpPassword": "app-specific-password"
+         *     }
+         */
         SmtpConfigUpdateRequest: {
             host: string;
             /** Format: int32 */
@@ -2146,6 +2278,7 @@ export interface components {
             id: string;
             /** @description Email template key (e.g. "verify_email", "password_reset"). */
             template: string;
+            /** Format: int32 */
             attempts: number;
             /** @description Last SMTP or encoding error, truncated to 500 characters. */
             lastError?: string | null;
@@ -2153,14 +2286,22 @@ export interface components {
             createdAt: string;
         };
         AdminEmailOutboxStatus: {
-            /** @description Unsent rows still eligible for (re)delivery. */
+            /**
+             * Format: int32
+             * @description Unsent rows still eligible for (re)delivery.
+             */
             pending: number;
-            /** @description Dead-lettered rows (attempts reached maxAttempts). */
+            /**
+             * Format: int32
+             * @description Dead-lettered rows (attempts reached maxAttempts).
+             */
             failed: number;
+            /** Format: int32 */
             maxAttempts: number;
             failedItems: components["schemas"]["AdminEmailOutboxItem"][];
         };
         AdminEmailOutboxRetryResponse: {
+            /** Format: int32 */
             requeued: number;
         };
         AdminAuditEntry: {
@@ -2184,8 +2325,11 @@ export interface components {
         };
         AdminAuditListResponse: {
             items: components["schemas"]["AdminAuditEntry"][];
+            /** Format: int32 */
             total: number;
+            /** Format: int32 */
             limit: number;
+            /** Format: int32 */
             offset: number;
         };
     };
@@ -2278,9 +2422,13 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Group id. */
         GroupId: string;
+        /** @description Expense id. */
         ExpenseId: string;
+        /** @description Recurring expense template id. */
         RecurringId: string;
+        /** @description Settlement id. */
         SettlementId: string;
         /**
          * @description The caller's current password, re-entered to confirm a destructive
@@ -2980,6 +3128,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description User id. */
                 id: string;
             };
             cookie?: never;
@@ -3056,6 +3205,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3081,6 +3231,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3113,6 +3264,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3140,6 +3292,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3171,7 +3324,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
+                /** @description Id of the member to remove (the caller's own id to leave the group). */
                 userId: string;
             };
             cookie?: never;
@@ -3197,6 +3352,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3223,6 +3379,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3253,6 +3410,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Expense id. */
                 id: components["parameters"]["ExpenseId"];
             };
             cookie?: never;
@@ -3280,6 +3438,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Expense id. */
                 id: components["parameters"]["ExpenseId"];
             };
             cookie?: never;
@@ -3305,6 +3464,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Expense id. */
                 id: components["parameters"]["ExpenseId"];
             };
             cookie?: never;
@@ -3336,6 +3496,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Expense id. */
                 id: components["parameters"]["ExpenseId"];
             };
             cookie?: never;
@@ -3363,6 +3524,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Expense id. */
                 id: components["parameters"]["ExpenseId"];
             };
             cookie?: never;
@@ -3413,6 +3575,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3439,6 +3602,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3465,6 +3629,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3495,6 +3660,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Settlement id. */
                 id: components["parameters"]["SettlementId"];
             };
             cookie?: never;
@@ -3522,6 +3688,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Settlement id. */
                 id: components["parameters"]["SettlementId"];
             };
             cookie?: never;
@@ -3547,6 +3714,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Settlement id. */
                 id: components["parameters"]["SettlementId"];
             };
             cookie?: never;
@@ -3578,6 +3746,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Settlement id. */
                 id: components["parameters"]["SettlementId"];
             };
             cookie?: never;
@@ -3611,6 +3780,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3642,6 +3812,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3668,6 +3839,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3693,6 +3865,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3827,6 +4000,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3867,6 +4041,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3893,6 +4068,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Group id. */
                 id: components["parameters"]["GroupId"];
             };
             cookie?: never;
@@ -3923,6 +4099,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Recurring expense template id. */
                 id: components["parameters"]["RecurringId"];
             };
             cookie?: never;
@@ -3946,8 +4123,11 @@ export interface operations {
     adminListUsers: {
         parameters: {
             query?: {
+                /** @description Page size. Defaults to 50. */
                 limit?: number;
+                /** @description Number of items to skip. Defaults to 0. */
                 offset?: number;
+                /** @description Include soft-deleted users. Defaults to false. */
                 includeDeleted?: boolean;
             };
             header?: never;
@@ -4006,6 +4186,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description User id. */
                 id: string;
             };
             cookie?: never;
@@ -4040,6 +4221,7 @@ export interface operations {
                 "X-Step-Up-Password": components["parameters"]["StepUpPassword"];
             };
             path: {
+                /** @description User id. */
                 id: string;
             };
             cookie?: never;
@@ -4075,6 +4257,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description User id. */
                 id: string;
             };
             cookie?: never;
@@ -4113,6 +4296,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description User id. */
                 id: string;
             };
             cookie?: never;
@@ -4152,7 +4336,9 @@ export interface operations {
     adminListGroups: {
         parameters: {
             query?: {
+                /** @description Page size. Defaults to 50. */
                 limit?: number;
+                /** @description Number of items to skip. Defaults to 0. */
                 offset?: number;
             };
             header?: never;
@@ -4188,6 +4374,7 @@ export interface operations {
                 "X-Step-Up-Password": components["parameters"]["StepUpPassword"];
             };
             path: {
+                /** @description Group id. */
                 id: string;
             };
             cookie?: never;
@@ -4398,8 +4585,11 @@ export interface operations {
     adminListAuditLog: {
         parameters: {
             query?: {
+                /** @description Page size. Defaults to 50. */
                 limit?: number;
+                /** @description Number of items to skip. Defaults to 0. */
                 offset?: number;
+                /** @description Only entries with this action (e.g. `admin_delete_user`). */
                 action?: string;
             };
             header?: never;

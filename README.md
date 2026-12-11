@@ -194,7 +194,7 @@ See [docs/FEATURES.md](docs/FEATURES.md) for the long-form description. In short
 Accounts, First-run setup, Admin, Groups, Expenses, Balances & settle-up,
 Recurring expenses, Transaction feed, Real-time updates, Activity log, Email
 notifications, Themes & PWA, Search, Import & export, Settings & about, dual
-SQLite/PostgreSQL storage, Security, and a contract-first OpenAPI 3.0.3 API.
+SQLite/PostgreSQL storage, Security, and a contract-first OpenAPI 3.1.2 API.
 
 ## Related / similar projects
 

@@ -256,7 +256,7 @@ protected. See [../INSTALL.md](../INSTALL.md) for the install paths.
 
 ## API contract
 
-OpenAPI 3.0.3 at [openapi.yaml](openapi.yaml) is the source of truth. Every
+OpenAPI 3.1.2 at [openapi.yaml](openapi.yaml) is the source of truth. Every
 business endpoint lives under `/v1/...`; health probes (`/healthz`, `/readyz`)
 are the only unversioned routes. Go server types and a Go integration-test
 client are generated via `oapi-codegen`; TypeScript types via

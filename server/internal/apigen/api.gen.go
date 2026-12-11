@@ -368,7 +368,7 @@ type ActivityPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
-// AddMemberRequest defines model for AddMemberRequest.
+// AddMemberRequest Example: {"email":"bob@example.com"}
 type AddMemberRequest struct {
 	Email openapi_types.Email `json:"email"`
 }
@@ -443,7 +443,7 @@ type AdminGroupListResponse struct {
 	Total  int          `json:"total"`
 }
 
-// AdminSetUserRoleRequest defines model for AdminSetUserRoleRequest.
+// AdminSetUserRoleRequest Example: {"password":"correct-horse-battery-staple","role":"admin"}
 type AdminSetUserRoleRequest struct {
 	// Password The admin's own password (step-up).
 	Password string                      `json:"password"`
@@ -532,7 +532,7 @@ type ChangeEmailRequest struct {
 	Password string `json:"password"`
 }
 
-// ChangePasswordRequest defines model for ChangePasswordRequest.
+// ChangePasswordRequest Example: {"newPassword":"tr0ub4dor-and-3-more-words","oldPassword":"correct-horse-battery-staple"}
 type ChangePasswordRequest struct {
 	NewPassword string `json:"newPassword"`
 	OldPassword string `json:"oldPassword"`
@@ -569,7 +569,7 @@ type CreateGroupRequest struct {
 	Name            string  `json:"name"`
 }
 
-// CreateRecurringExpenseRequest defines model for CreateRecurringExpenseRequest.
+// CreateRecurringExpenseRequest Example: {"amountCents":120000,"cadence":"monthly","description":"Rent","mode":"equal","nextRunAt":"2027-01-01T12:00:00Z","payerId":"7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1","splits":[{"userId":"7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1"},{"userId":"9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24"}]}
 type CreateRecurringExpenseRequest struct {
 	AmountCents int64   `json:"amountCents"`
 	Cadence     Cadence `json:"cadence"`
@@ -586,7 +586,7 @@ type CreateRecurringExpenseRequest struct {
 	Splits      []SplitInput `json:"splits"`
 }
 
-// CreateSettlementRequest defines model for CreateSettlementRequest.
+// CreateSettlementRequest Example: {"amountCents":10000,"note":"Hotel share","toUserId":"7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1"}
 type CreateSettlementRequest struct {
 	AmountCents int64 `json:"amountCents"`
 
@@ -825,6 +825,8 @@ type LoginRequest struct {
 // NotificationPrefs Per-user, per-event email opt-in flags. All default to false (off).
 // The server only emails when the corresponding flag is true AND SMTP is
 // configured.
+//
+// Example: {"notifyGroupAdded":false,"notifyRecurringRun":true,"notifySettlement":true}
 type NotificationPrefs struct {
 	// NotifyGroupAdded Email me when I am added to a new group.
 	NotifyGroupAdded *bool `json:"notifyGroupAdded,omitempty"`
@@ -865,7 +867,7 @@ type RecurringExpense struct {
 	Splits      []SplitInput `json:"splits"`
 }
 
-// RefreshRequest defines model for RefreshRequest.
+// RefreshRequest Example: {"refreshToken":"Zm9vYmFyYmF6cXV4LXJlZnJlc2gtdG9rZW4tZXhhbXBsZQ"}
 type RefreshRequest struct {
 	// RefreshToken Refresh token for native clients. Web clients omit this and rely on
 	// the `dts_refresh` httpOnly cookie instead.
@@ -920,7 +922,7 @@ type SearchResponse struct {
 	Query                string            `json:"query"`
 }
 
-// SetAvatarRequest defines model for SetAvatarRequest.
+// SetAvatarRequest Example: {"pngBase64":"iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFklEQVR42mP476AARwoJ/+GIYWhJAADB1VvBLHtpiwAAAABJRU5ErkJggg=="}
 type SetAvatarRequest struct {
 	// PngBase64 Base64-encoded PNG. Decoded size must be <= 1024 bytes and the image exactly 8x8 pixels.
 	PngBase64 string `json:"pngBase64"`
@@ -941,7 +943,7 @@ type Settlement struct {
 	ToUserId   uuid.UUID  `json:"toUserId"`
 }
 
-// SetupCompleteRequest defines model for SetupCompleteRequest.
+// SetupCompleteRequest Example: {"displayName":"Admin","email":"admin@example.com","password":"correct-horse-battery-staple","token":"7Qm2xK9pLr4vT8sW1nZ6yB3cH5jD0fGa"}
 type SetupCompleteRequest struct {
 	DisplayName string              `json:"displayName"`
 	Email       openapi_types.Email `json:"email"`
@@ -976,7 +978,7 @@ type SmtpConfig struct {
 	Username    *string     `json:"username"`
 }
 
-// SmtpConfigUpdateRequest defines model for SmtpConfigUpdateRequest.
+// SmtpConfigUpdateRequest Example: {"fromAddress":"dothesplit@example.com","host":"smtp.example.com","port":587,"smtpPassword":"app-specific-password","tlsMode":"starttls","username":"mailer@example.com"}
 type SmtpConfigUpdateRequest struct {
 	// AllowPlaintextCredentials Required when tlsMode='none' and a username/password is provided.
 	AllowPlaintextCredentials *bool               `json:"allowPlaintextCredentials,omitempty"`
@@ -1021,7 +1023,7 @@ type SplitInput struct {
 // SplitMode defines model for SplitMode.
 type SplitMode string
 
-// StepUpRequest defines model for StepUpRequest.
+// StepUpRequest Example: {"password":"correct-horse-battery-staple"}
 type StepUpRequest struct {
 	// Password The admin's own password, re-entered for the destructive action.
 	Password string `json:"password"`
@@ -1084,7 +1086,7 @@ type TransactionPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
-// UpdateExpenseRequest defines model for UpdateExpenseRequest.
+// UpdateExpenseRequest Example: {"amountCents":36000,"description":"Hotel (3 nights)","notes":"Booked via the hotel site"}
 type UpdateExpenseRequest struct {
 	AmountCents *int64     `json:"amountCents,omitempty"`
 	CategoryId  *uuid.UUID `json:"categoryId,omitempty"`
@@ -1110,7 +1112,7 @@ type UpdateExpenseRequest struct {
 	Splits *[]SplitInput `json:"splits,omitempty"`
 }
 
-// UpdateGroupRequest defines model for UpdateGroupRequest.
+// UpdateGroupRequest Example: {"defaultCurrency":"EUR","name":"Lisbon 2027"}
 type UpdateGroupRequest struct {
 	// CreatedBy Transfer group ownership to another member. Only the current owner
 	// may set this; the target must already be a member of the group.
@@ -1123,7 +1125,7 @@ type UpdateGroupRequest struct {
 	Name         *string              `json:"name,omitempty"`
 }
 
-// UpdateMeRequest defines model for UpdateMeRequest.
+// UpdateMeRequest Example: {"displayName":"Alice Liddell","weekStart":1}
 type UpdateMeRequest struct {
 	DisplayName *string `json:"displayName,omitempty"`
 
@@ -1134,7 +1136,7 @@ type UpdateMeRequest struct {
 // UpdateMeRequestWeekStart First day of the week. 0 = Sunday, 1 = Monday.
 type UpdateMeRequestWeekStart int
 
-// UpdateSettlementRequest defines model for UpdateSettlementRequest.
+// UpdateSettlementRequest Example: {"amountCents":12000,"note":"Hotel share plus taxi"}
 type UpdateSettlementRequest struct {
 	AmountCents *int64     `json:"amountCents,omitempty"`
 	FromUserId  *uuid.UUID `json:"fromUserId,omitempty"`
@@ -1225,14 +1227,22 @@ type Unauthorized = Error
 
 // AdminListAuditLogParams defines parameters for AdminListAuditLog.
 type AdminListAuditLogParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+	// Limit Page size. Defaults to 50.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of items to skip. Defaults to 0.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Action Only entries with this action (e.g. `admin_delete_user`).
 	Action *string `form:"action,omitempty" json:"action,omitempty"`
 }
 
 // AdminListGroupsParams defines parameters for AdminListGroups.
 type AdminListGroupsParams struct {
-	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Limit Page size. Defaults to 50.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of items to skip. Defaults to 0.
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
@@ -1246,8 +1256,13 @@ type AdminDeleteGroupParams struct {
 
 // AdminListUsersParams defines parameters for AdminListUsers.
 type AdminListUsersParams struct {
-	Limit          *int  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset         *int  `form:"offset,omitempty" json:"offset,omitempty"`
+	// Limit Page size. Defaults to 50.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of items to skip. Defaults to 0.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// IncludeDeleted Include soft-deleted users. Defaults to false.
 	IncludeDeleted *bool `form:"includeDeleted,omitempty" json:"includeDeleted,omitempty"`
 }
 

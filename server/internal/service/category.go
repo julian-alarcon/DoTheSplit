@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -83,7 +83,7 @@ func (s *CategoryService) Resolve(ctx context.Context, id *uuid.UUID) (repo.Cate
 // DefaultID returns the UUID of the default ("other") category.
 func (s *CategoryService) DefaultID(ctx context.Context) (uuid.UUID, error) {
 	if err := s.load(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil(), err
 	}
 	return s.bySlug[DefaultCategorySlug].ID, nil
 }

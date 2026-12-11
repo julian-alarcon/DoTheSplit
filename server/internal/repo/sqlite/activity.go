@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
@@ -76,7 +75,7 @@ func expenseEventMeta(ctx context.Context, q dbtx, expenseID uuid.UUID) (map[str
 // zero time for the normal path so the current time applies.
 func insertSettlementEvent(ctx context.Context, tx repo.Tx, groupID, settlementID, actorID uuid.UUID, action repo.ActivityAction, createdAt time.Time) error {
 	var actor *uuid.UUID
-	if actorID != uuid.Nil {
+	if actorID != uuid.Nil() {
 		actor = &actorID
 	}
 	return insertActivityEvent(ctx, tx, repo.ActivityEvent{

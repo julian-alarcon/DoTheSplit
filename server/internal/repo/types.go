@@ -4,8 +4,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // User is the persisted account row. NotificationPrefs is the raw JSON blob;

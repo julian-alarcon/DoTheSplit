@@ -5,6 +5,7 @@ package apigen
 
 import (
 	"time"
+	"uuid"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -311,10 +312,10 @@ func (e UserWeekStart) Valid() bool {
 
 // ActivityActor The member who performed the action. Omitted for system/recurring rows.
 type ActivityActor struct {
-	AvatarUpdatedAt *time.Time         `json:"avatar_updated_at,omitempty"`
-	DisplayName     string             `json:"display_name"`
-	HasAvatar       bool               `json:"has_avatar"`
-	UserId          openapi_types.UUID `json:"user_id"`
+	AvatarUpdatedAt *time.Time `json:"avatar_updated_at,omitempty"`
+	DisplayName     string     `json:"display_name"`
+	HasAvatar       bool       `json:"has_avatar"`
+	UserId          uuid.UUID  `json:"user_id"`
 }
 
 // ActivityItem defines model for ActivityItem.
@@ -336,21 +337,21 @@ type ActivityItem struct {
 	Description string `json:"description"`
 
 	// FromUserId Settlements only: the member who paid. Lets the client render "X paid Y".
-	FromUserId *openapi_types.UUID `json:"from_user_id,omitempty"`
+	FromUserId *uuid.UUID `json:"from_user_id,omitempty"`
 
 	// Id Activity event id; also the cursor tiebreaker.
-	Id openapi_types.UUID `json:"id"`
+	Id uuid.UUID `json:"id"`
 
 	// OccurredAt When the action happened (the event timestamp, not the expense/settlement date).
 	OccurredAt time.Time `json:"occurred_at"`
 
 	// Recurring True when the expense was generated from a recurring template; the client prefixes "New recurring expense:".
 	Recurring  bool                   `json:"recurring"`
-	TargetId   openapi_types.UUID     `json:"target_id"`
+	TargetId   uuid.UUID              `json:"target_id"`
 	TargetKind ActivityItemTargetKind `json:"target_kind"`
 
 	// ToUserId Settlements only: the member who was paid.
-	ToUserId *openapi_types.UUID `json:"to_user_id,omitempty"`
+	ToUserId *uuid.UUID `json:"to_user_id,omitempty"`
 }
 
 // ActivityItemAction defines model for ActivityItem.Action.
@@ -374,16 +375,16 @@ type AddMemberRequest struct {
 
 // AdminAuditEntry defines model for AdminAuditEntry.
 type AdminAuditEntry struct {
-	Action        string              `json:"action"`
-	ActorUserId   openapi_types.UUID  `json:"actor_user_id"`
-	CreatedAt     time.Time           `json:"created_at"`
-	Id            openapi_types.UUID  `json:"id"`
-	Ip            *string             `json:"ip"`
-	Metadata      *map[string]any     `json:"metadata"`
-	Success       bool                `json:"success"`
-	TargetGroupId *openapi_types.UUID `json:"target_group_id"`
-	TargetUserId  *openapi_types.UUID `json:"target_user_id"`
-	UserAgent     *string             `json:"user_agent"`
+	Action        string          `json:"action"`
+	ActorUserId   uuid.UUID       `json:"actor_user_id"`
+	CreatedAt     time.Time       `json:"created_at"`
+	Id            uuid.UUID       `json:"id"`
+	Ip            *string         `json:"ip"`
+	Metadata      *map[string]any `json:"metadata"`
+	Success       bool            `json:"success"`
+	TargetGroupId *uuid.UUID      `json:"target_group_id"`
+	TargetUserId  *uuid.UUID      `json:"target_user_id"`
+	UserAgent     *string         `json:"user_agent"`
 }
 
 // AdminAuditListResponse defines model for AdminAuditListResponse.
@@ -396,9 +397,9 @@ type AdminAuditListResponse struct {
 
 // AdminEmailOutboxItem defines model for AdminEmailOutboxItem.
 type AdminEmailOutboxItem struct {
-	Attempts  int                `json:"attempts"`
-	CreatedAt time.Time          `json:"created_at"`
-	Id        openapi_types.UUID `json:"id"`
+	Attempts  int       `json:"attempts"`
+	CreatedAt time.Time `json:"created_at"`
+	Id        uuid.UUID `json:"id"`
 
 	// LastError Last SMTP or encoding error, truncated to 500 characters.
 	LastError *string `json:"last_error"`
@@ -425,13 +426,13 @@ type AdminEmailOutboxStatus struct {
 
 // AdminGroup defines model for AdminGroup.
 type AdminGroup struct {
-	CreatedAt       time.Time          `json:"created_at"`
-	CreatedBy       openapi_types.UUID `json:"created_by"`
-	DefaultCurrency string             `json:"default_currency"`
-	ExpenseCount    int                `json:"expense_count"`
-	Id              openapi_types.UUID `json:"id"`
-	MemberCount     int                `json:"member_count"`
-	Name            string             `json:"name"`
+	CreatedAt       time.Time `json:"created_at"`
+	CreatedBy       uuid.UUID `json:"created_by"`
+	DefaultCurrency string    `json:"default_currency"`
+	ExpenseCount    int       `json:"expense_count"`
+	Id              uuid.UUID `json:"id"`
+	MemberCount     int       `json:"member_count"`
+	Name            string    `json:"name"`
 }
 
 // AdminGroupListResponse defines model for AdminGroupListResponse.
@@ -463,7 +464,7 @@ type AdminUser struct {
 	// Email Decrypted email. Null for soft-deleted users (their encrypted email is scrambled at delete time).
 	Email     *openapi_types.Email `json:"email"`
 	HasAvatar bool                 `json:"has_avatar"`
-	Id        openapi_types.UUID   `json:"id"`
+	Id        uuid.UUID            `json:"id"`
 	Role      AdminUserRole        `json:"role"`
 	WeekStart AdminUserWeekStart   `json:"week_start"`
 }
@@ -497,8 +498,8 @@ type Balance struct {
 	DisplayName string `json:"display_name"`
 
 	// NetCents positive = owed to user; negative = user owes
-	NetCents int64              `json:"net_cents"`
-	UserId   openapi_types.UUID `json:"user_id"`
+	NetCents int64     `json:"net_cents"`
+	UserId   uuid.UUID `json:"user_id"`
 }
 
 // BalancesResponse defines model for BalancesResponse.
@@ -513,8 +514,8 @@ type Cadence string
 // Category defines model for Category.
 type Category struct {
 	// GroupLabel Section header for the picker (e.g. `Entertainment`, `No category`).
-	GroupLabel string             `json:"group_label"`
-	Id         openapi_types.UUID `json:"id"`
+	GroupLabel string    `json:"group_label"`
+	Id         uuid.UUID `json:"id"`
 
 	// Label Human-readable name.
 	Label string `json:"label"`
@@ -548,7 +549,7 @@ type CreateExpenseRequest struct {
 	AmountCents int64 `json:"amount_cents"`
 
 	// CategoryId Defaults to the `other` category when omitted.
-	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	CategoryId *uuid.UUID `json:"category_id,omitempty"`
 
 	// Currency Defaults to group.default_currency if omitted
 	Currency    *string    `json:"currency,omitempty"`
@@ -557,9 +558,9 @@ type CreateExpenseRequest struct {
 	Mode        SplitMode  `json:"mode"`
 
 	// Notes Optional free-form notes about the expense.
-	Notes   *string            `json:"notes,omitempty"`
-	PayerId openapi_types.UUID `json:"payer_id"`
-	Splits  []SplitInput       `json:"splits"`
+	Notes   *string      `json:"notes,omitempty"`
+	PayerId uuid.UUID    `json:"payer_id"`
+	Splits  []SplitInput `json:"splits"`
 }
 
 // CreateGroupRequest Example: {"default_currency":"EUR","name":"Trip to Lisbon"}
@@ -574,15 +575,15 @@ type CreateRecurringExpenseRequest struct {
 	Cadence     Cadence `json:"cadence"`
 
 	// CategoryId Defaults to the `other` category when omitted.
-	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	CategoryId *uuid.UUID `json:"category_id,omitempty"`
 
 	// Currency Defaults to group.default_currency if omitted
-	Currency    *string            `json:"currency,omitempty"`
-	Description string             `json:"description"`
-	Mode        SplitMode          `json:"mode"`
-	NextRunAt   time.Time          `json:"next_run_at"`
-	PayerId     openapi_types.UUID `json:"payer_id"`
-	Splits      []SplitInput       `json:"splits"`
+	Currency    *string      `json:"currency,omitempty"`
+	Description string       `json:"description"`
+	Mode        SplitMode    `json:"mode"`
+	NextRunAt   time.Time    `json:"next_run_at"`
+	PayerId     uuid.UUID    `json:"payer_id"`
+	Splits      []SplitInput `json:"splits"`
 }
 
 // CreateSettlementRequest defines model for CreateSettlementRequest.
@@ -592,17 +593,17 @@ type CreateSettlementRequest struct {
 	// FromUserId Member who is paying. Optional, defaults to the authenticated user
 	// when omitted. Must be a current group member, and must differ from
 	// `to_user_id`.
-	FromUserId *openapi_types.UUID `json:"from_user_id,omitempty"`
-	Note       *string             `json:"note,omitempty"`
-	SettledAt  *time.Time          `json:"settled_at,omitempty"`
-	ToUserId   openapi_types.UUID  `json:"to_user_id"`
+	FromUserId *uuid.UUID `json:"from_user_id,omitempty"`
+	Note       *string    `json:"note,omitempty"`
+	SettledAt  *time.Time `json:"settled_at,omitempty"`
+	ToUserId   uuid.UUID  `json:"to_user_id"`
 }
 
 // DefaultSplitEntry defines model for DefaultSplitEntry.
 type DefaultSplitEntry struct {
 	// BasisPoints 0..10000; the two entries must sum to exactly 10000.
-	BasisPoints int                `json:"basis_points"`
-	UserId      openapi_types.UUID `json:"user_id"`
+	BasisPoints int       `json:"basis_points"`
+	UserId      uuid.UUID `json:"user_id"`
 }
 
 // Error defines model for Error.
@@ -613,36 +614,36 @@ type Error struct {
 
 // Expense defines model for Expense.
 type Expense struct {
-	AmountCents int64              `json:"amount_cents"`
-	CategoryId  openapi_types.UUID `json:"category_id"`
-	CreatedAt   time.Time          `json:"created_at"`
+	AmountCents int64     `json:"amount_cents"`
+	CategoryId  uuid.UUID `json:"category_id"`
+	CreatedAt   time.Time `json:"created_at"`
 
 	// CreatedBy User who recorded the expense. Distinct from `payer_id` (who fronted
 	// the money) - any group member may create an expense on behalf of any
 	// other member, and the history attributes the action to this user.
-	CreatedBy openapi_types.UUID `json:"created_by"`
-	Currency  string             `json:"currency"`
+	CreatedBy uuid.UUID `json:"created_by"`
+	Currency  string    `json:"currency"`
 
 	// DeletedAt When the expense was soft-deleted; null/absent when active.
-	DeletedAt   *time.Time         `json:"deleted_at"`
-	Description string             `json:"description"`
-	GroupId     openapi_types.UUID `json:"group_id"`
-	Id          openapi_types.UUID `json:"id"`
-	IncurredAt  time.Time          `json:"incurred_at"`
-	Notes       string             `json:"notes"`
-	PayerId     openapi_types.UUID `json:"payer_id"`
-	Splits      []Split            `json:"splits"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+	Description string     `json:"description"`
+	GroupId     uuid.UUID  `json:"group_id"`
+	Id          uuid.UUID  `json:"id"`
+	IncurredAt  time.Time  `json:"incurred_at"`
+	Notes       string     `json:"notes"`
+	PayerId     uuid.UUID  `json:"payer_id"`
+	Splits      []Split    `json:"splits"`
 }
 
 // ExpenseRevision defines model for ExpenseRevision.
 type ExpenseRevision struct {
-	EditedAt  time.Time          `json:"edited_at"`
-	EditedBy  openapi_types.UUID `json:"edited_by"`
-	ExpenseId openapi_types.UUID `json:"expense_id"`
+	EditedAt  time.Time `json:"edited_at"`
+	EditedBy  uuid.UUID `json:"edited_by"`
+	ExpenseId uuid.UUID `json:"expense_id"`
 
 	// Field Which field was changed.
 	Field ExpenseRevisionField `json:"field"`
-	Id    openapi_types.UUID   `json:"id"`
+	Id    uuid.UUID            `json:"id"`
 
 	// NewValue New value, stringified.
 	NewValue string `json:"new_value"`
@@ -656,8 +657,8 @@ type ExpenseRevisionField string
 
 // Group defines model for Group.
 type Group struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy uuid.UUID `json:"created_by"`
 
 	// DefaultCurrency ISO-4217 code used when expenses omit currency
 	DefaultCurrency string `json:"default_currency"`
@@ -665,7 +666,7 @@ type Group struct {
 	// DefaultSplit Optional 2-member percentage split that prefills the create-expense form.
 	// Automatically cleared by the server when the group grows past 2 members.
 	DefaultSplit *[]DefaultSplitEntry `json:"default_split,omitempty"`
-	Id           openapi_types.UUID   `json:"id"`
+	Id           uuid.UUID            `json:"id"`
 	Members      []GroupMember        `json:"members"`
 	Name         string               `json:"name"`
 
@@ -681,11 +682,11 @@ type GroupMember struct {
 	AvatarUpdatedAt *time.Time `json:"avatar_updated_at,omitempty"`
 
 	// DeletedAt Set when the user has soft-deleted their account; `display_name` is a tombstone.
-	DeletedAt   *time.Time         `json:"deleted_at,omitempty"`
-	DisplayName string             `json:"display_name"`
-	HasAvatar   bool               `json:"has_avatar"`
-	JoinedAt    time.Time          `json:"joined_at"`
-	UserId      openapi_types.UUID `json:"user_id"`
+	DeletedAt   *time.Time `json:"deleted_at,omitempty"`
+	DisplayName string     `json:"display_name"`
+	HasAvatar   bool       `json:"has_avatar"`
+	JoinedAt    time.Time  `json:"joined_at"`
+	UserId      uuid.UUID  `json:"user_id"`
 }
 
 // ImportGroupExpensesPreviewRow defines model for ImportGroupExpensesPreviewRow.
@@ -785,7 +786,7 @@ type ImportSplitwiseResponse struct {
 	ExpenseCount int `json:"expense_count"`
 
 	// GroupId Set only when the import was committed (`dry_run: false`).
-	GroupId   *openapi_types.UUID         `json:"group_id,omitempty"`
+	GroupId   *uuid.UUID                  `json:"group_id,omitempty"`
 	GroupName string                      `json:"group_name"`
 	Members   []ImportSplitwiseMember     `json:"members"`
 	Preview   []ImportSplitwisePreviewRow `json:"preview"`
@@ -850,18 +851,18 @@ type PasswordResetRequest struct {
 
 // RecurringExpense defines model for RecurringExpense.
 type RecurringExpense struct {
-	AmountCents int64              `json:"amount_cents"`
-	Cadence     Cadence            `json:"cadence"`
-	CategoryId  openapi_types.UUID `json:"category_id"`
-	CreatedAt   time.Time          `json:"created_at"`
-	Currency    string             `json:"currency"`
-	Description string             `json:"description"`
-	GroupId     openapi_types.UUID `json:"group_id"`
-	Id          openapi_types.UUID `json:"id"`
-	Mode        SplitMode          `json:"mode"`
-	NextRunAt   time.Time          `json:"next_run_at"`
-	PayerId     openapi_types.UUID `json:"payer_id"`
-	Splits      []SplitInput       `json:"splits"`
+	AmountCents int64        `json:"amount_cents"`
+	Cadence     Cadence      `json:"cadence"`
+	CategoryId  uuid.UUID    `json:"category_id"`
+	CreatedAt   time.Time    `json:"created_at"`
+	Currency    string       `json:"currency"`
+	Description string       `json:"description"`
+	GroupId     uuid.UUID    `json:"group_id"`
+	Id          uuid.UUID    `json:"id"`
+	Mode        SplitMode    `json:"mode"`
+	NextRunAt   time.Time    `json:"next_run_at"`
+	PayerId     uuid.UUID    `json:"payer_id"`
+	Splits      []SplitInput `json:"splits"`
 }
 
 // RefreshRequest defines model for RefreshRequest.
@@ -895,10 +896,10 @@ type ResendVerificationRequest struct {
 // render the "GroupA" section heading, payer/recipient avatars, and the
 // per-group filter without a follow-up `/v1/groups` round-trip.
 type SearchGroupRef struct {
-	DefaultCurrency string             `json:"default_currency"`
-	Id              openapi_types.UUID `json:"id"`
-	Members         []GroupMember      `json:"members"`
-	Name            string             `json:"name"`
+	DefaultCurrency string        `json:"default_currency"`
+	Id              uuid.UUID     `json:"id"`
+	Members         []GroupMember `json:"members"`
+	Name            string        `json:"name"`
 }
 
 // SearchResponse Flat list of matching expenses and settlements, newest first across
@@ -913,10 +914,10 @@ type SearchGroupRef struct {
 type SearchResponse struct {
 	// AvailableCategoryIds Distinct expense categories matching `q` + `group_id`, ignoring
 	// the active `category_id` filter. Empty when no expenses match.
-	AvailableCategoryIds []openapi_types.UUID `json:"available_category_ids"`
-	Groups               []SearchGroupRef     `json:"groups"`
-	Items                []TransactionItem    `json:"items"`
-	Query                string               `json:"query"`
+	AvailableCategoryIds []uuid.UUID       `json:"available_category_ids"`
+	Groups               []SearchGroupRef  `json:"groups"`
+	Items                []TransactionItem `json:"items"`
+	Query                string            `json:"query"`
 }
 
 // SetAvatarRequest defines model for SetAvatarRequest.
@@ -931,13 +932,13 @@ type Settlement struct {
 	CreatedAt   time.Time `json:"created_at"`
 
 	// DeletedAt When the settlement was soft-deleted; null/absent when active.
-	DeletedAt  *time.Time         `json:"deleted_at"`
-	FromUserId openapi_types.UUID `json:"from_user_id"`
-	GroupId    openapi_types.UUID `json:"group_id"`
-	Id         openapi_types.UUID `json:"id"`
-	Note       *string            `json:"note,omitempty"`
-	SettledAt  time.Time          `json:"settled_at"`
-	ToUserId   openapi_types.UUID `json:"to_user_id"`
+	DeletedAt  *time.Time `json:"deleted_at"`
+	FromUserId uuid.UUID  `json:"from_user_id"`
+	GroupId    uuid.UUID  `json:"group_id"`
+	Id         uuid.UUID  `json:"id"`
+	Note       *string    `json:"note,omitempty"`
+	SettledAt  time.Time  `json:"settled_at"`
+	ToUserId   uuid.UUID  `json:"to_user_id"`
 }
 
 // SetupCompleteRequest defines model for SetupCompleteRequest.
@@ -956,9 +957,9 @@ type SetupStatus struct {
 
 // SimplifiedDebt defines model for SimplifiedDebt.
 type SimplifiedDebt struct {
-	AmountCents int64              `json:"amount_cents"`
-	FromUserId  openapi_types.UUID `json:"from_user_id"`
-	ToUserId    openapi_types.UUID `json:"to_user_id"`
+	AmountCents int64     `json:"amount_cents"`
+	FromUserId  uuid.UUID `json:"from_user_id"`
+	ToUserId    uuid.UUID `json:"to_user_id"`
 }
 
 // SmtpConfig defines model for SmtpConfig.
@@ -967,12 +968,12 @@ type SmtpConfig struct {
 	Host        string              `json:"host"`
 
 	// PasswordSet True when an encrypted password is stored. The cleartext is never returned.
-	PasswordSet bool                `json:"password_set"`
-	Port        int                 `json:"port"`
-	TlsMode     SmtpTlsMode         `json:"tls_mode"`
-	UpdatedAt   *time.Time          `json:"updated_at,omitempty"`
-	UpdatedBy   *openapi_types.UUID `json:"updated_by"`
-	Username    *string             `json:"username"`
+	PasswordSet bool        `json:"password_set"`
+	Port        int         `json:"port"`
+	TlsMode     SmtpTlsMode `json:"tls_mode"`
+	UpdatedAt   *time.Time  `json:"updated_at,omitempty"`
+	UpdatedBy   *uuid.UUID  `json:"updated_by"`
+	Username    *string     `json:"username"`
 }
 
 // SmtpConfigUpdateRequest defines model for SmtpConfigUpdateRequest.
@@ -1007,14 +1008,14 @@ type SmtpTlsMode string
 
 // Split defines model for Split.
 type Split struct {
-	ShareCents int64              `json:"share_cents"`
-	UserId     openapi_types.UUID `json:"user_id"`
+	ShareCents int64     `json:"share_cents"`
+	UserId     uuid.UUID `json:"user_id"`
 }
 
 // SplitInput defines model for SplitInput.
 type SplitInput struct {
-	UserId openapi_types.UUID `json:"user_id"`
-	Value  *int64             `json:"value,omitempty"`
+	UserId uuid.UUID `json:"user_id"`
+	Value  *int64    `json:"value,omitempty"`
 }
 
 // SplitMode defines model for SplitMode.
@@ -1071,9 +1072,9 @@ type TransactionPage struct {
 
 // UpdateExpenseRequest defines model for UpdateExpenseRequest.
 type UpdateExpenseRequest struct {
-	AmountCents *int64              `json:"amount_cents,omitempty"`
-	CategoryId  *openapi_types.UUID `json:"category_id,omitempty"`
-	Description *string             `json:"description,omitempty"`
+	AmountCents *int64     `json:"amount_cents,omitempty"`
+	CategoryId  *uuid.UUID `json:"category_id,omitempty"`
+	Description *string    `json:"description,omitempty"`
 
 	// IncurredAt When the expense was incurred (independent of when it was recorded).
 	// Defaults to the creation time if omitted on create, then immutable
@@ -1089,7 +1090,7 @@ type UpdateExpenseRequest struct {
 	Notes *string `json:"notes,omitempty"`
 
 	// PayerId New payer; must be a current group member.
-	PayerId *openapi_types.UUID `json:"payer_id,omitempty"`
+	PayerId *uuid.UUID `json:"payer_id,omitempty"`
 
 	// Splits Must be supplied together with `mode`.
 	Splits *[]SplitInput `json:"splits,omitempty"`
@@ -1099,8 +1100,8 @@ type UpdateExpenseRequest struct {
 type UpdateGroupRequest struct {
 	// CreatedBy Transfer group ownership to another member. Only the current owner
 	// may set this; the target must already be a member of the group.
-	CreatedBy       *openapi_types.UUID `json:"created_by,omitempty"`
-	DefaultCurrency *string             `json:"default_currency,omitempty"`
+	CreatedBy       *uuid.UUID `json:"created_by,omitempty"`
+	DefaultCurrency *string    `json:"default_currency,omitempty"`
 
 	// DefaultSplit Set the default 2-member split. Pass an empty array (or null) to clear it.
 	// Only valid when the group has exactly 2 members.
@@ -1121,11 +1122,11 @@ type UpdateMeRequestWeekStart int
 
 // UpdateSettlementRequest defines model for UpdateSettlementRequest.
 type UpdateSettlementRequest struct {
-	AmountCents *int64              `json:"amount_cents,omitempty"`
-	FromUserId  *openapi_types.UUID `json:"from_user_id,omitempty"`
-	Note        *string             `json:"note,omitempty"`
-	SettledAt   *time.Time          `json:"settled_at,omitempty"`
-	ToUserId    *openapi_types.UUID `json:"to_user_id,omitempty"`
+	AmountCents *int64     `json:"amount_cents,omitempty"`
+	FromUserId  *uuid.UUID `json:"from_user_id,omitempty"`
+	Note        *string    `json:"note,omitempty"`
+	SettledAt   *time.Time `json:"settled_at,omitempty"`
+	ToUserId    *uuid.UUID `json:"to_user_id,omitempty"`
 }
 
 // User defines model for User.
@@ -1143,8 +1144,8 @@ type User struct {
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 
 	// HasAvatar True when the user has uploaded a pixel avatar. Fetch it at `/v1/users/{id}/avatar`.
-	HasAvatar bool               `json:"has_avatar"`
-	Id        openapi_types.UUID `json:"id"`
+	HasAvatar bool      `json:"has_avatar"`
+	Id        uuid.UUID `json:"id"`
 
 	// IsAdmin True when the user has the admin role. Read-only; promotion only happens via the bootstrap path or an admin endpoint.
 	IsAdmin *bool `json:"is_admin,omitempty"`
@@ -1164,16 +1165,16 @@ type VerifyEmailRequest struct {
 }
 
 // ExpenseId defines model for ExpenseId.
-type ExpenseId = openapi_types.UUID
+type ExpenseId = uuid.UUID
 
 // GroupId defines model for GroupId.
-type GroupId = openapi_types.UUID
+type GroupId = uuid.UUID
 
 // RecurringId defines model for RecurringId.
-type RecurringId = openapi_types.UUID
+type RecurringId = uuid.UUID
 
 // SettlementId defines model for SettlementId.
-type SettlementId = openapi_types.UUID
+type SettlementId = uuid.UUID
 
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
@@ -1243,11 +1244,11 @@ type SearchParams struct {
 	Q string `form:"q" json:"q"`
 
 	// GroupId Repeat to filter to one or more groups. Omit to search all groups the caller belongs to.
-	GroupId *[]openapi_types.UUID `form:"group_id,omitempty" json:"group_id,omitempty"`
+	GroupId *[]uuid.UUID `form:"group_id,omitempty" json:"group_id,omitempty"`
 
 	// CategoryId Narrow results to a single category. When set, settlements are
 	// excluded from the response. Unknown id silently yields zero matches.
-	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+	CategoryId *uuid.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
 
 	// Limit Max items returned. Defaults to 100.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`

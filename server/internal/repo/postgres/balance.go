@@ -2,8 +2,8 @@ package postgres
 
 import (
 	"context"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"

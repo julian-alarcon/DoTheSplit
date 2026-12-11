@@ -3,8 +3,7 @@ package repo
 import (
 	"context"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // Tx is an engine-neutral handle to an open transaction. Services that span

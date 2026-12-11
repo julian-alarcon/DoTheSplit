@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
 	"github.com/julian-alarcon/dothesplit/server/internal/middleware"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"

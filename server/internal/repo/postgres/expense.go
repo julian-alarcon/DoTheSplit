@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"time"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -72,7 +72,7 @@ func (r *ExpenseRepo) createWithSplits(ctx context.Context, q dbtx, e *repo.Expe
 		meta["recurring_expense_id"] = e.RecurringExpenseID.String()
 	}
 	var actor *uuid.UUID
-	if e.CreatedBy != uuid.Nil {
+	if e.CreatedBy != uuid.Nil() {
 		actor = &e.CreatedBy
 	}
 	if e.RecurringExpenseID != nil {
@@ -279,7 +279,7 @@ func (r *ExpenseRepo) setDeleted(ctx context.Context, id, actorID uuid.UUID, del
 		return err
 	}
 	var actor *uuid.UUID
-	if actorID != uuid.Nil {
+	if actorID != uuid.Nil() {
 		actor = &actorID
 	}
 	if err := insertActivityEvent(ctx, tx, repo.ActivityEvent{
@@ -445,7 +445,7 @@ func (r *ExpenseRepo) Update(
 		return nil, err
 	}
 	var actor *uuid.UUID
-	if editorID != uuid.Nil {
+	if editorID != uuid.Nil() {
 		actor = &editorID
 	}
 	if err := insertActivityEvent(ctx, tx, repo.ActivityEvent{

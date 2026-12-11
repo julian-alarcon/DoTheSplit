@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"testing"
 	"time"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 

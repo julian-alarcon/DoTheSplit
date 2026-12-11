@@ -3,8 +3,7 @@ package sqlite
 import (
 	"context"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )

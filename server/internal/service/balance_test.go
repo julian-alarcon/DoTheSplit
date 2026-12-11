@@ -2,8 +2,8 @@ package service
 
 import (
 	"testing"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 	"github.com/stretchr/testify/require"
 )

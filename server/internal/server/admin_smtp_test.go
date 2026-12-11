@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"uuid"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
 
@@ -110,7 +110,7 @@ func TestAdminGetUserDetail(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, out)
 	require.Equal(t, "admin", out["role"])
 
-	resp, out = request(t, "GET", base+"/v1/admin/users/"+uuid.NewString(), nil, admin)
+	resp, out = request(t, "GET", base+"/v1/admin/users/"+uuid.New().String(), nil, admin)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode, out)
 
 	resp, _ = request(t, "GET", base+"/v1/admin/users/not-a-uuid", nil, admin)

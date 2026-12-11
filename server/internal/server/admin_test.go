@@ -346,6 +346,11 @@ func TestAdminAuthzNegativeDestructive(t *testing.T) {
 	admin, _ := registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 	_, userCookie := registerUser(t, base, "user@test.dev", "passwordpassword", "User")
 	adminID := admin["id"].(string)
+	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
+		"name": "Kept", "default_currency": "EUR",
+	}, userCookie)
+	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	groupID := group["id"].(string)
 
 	for _, ep := range []struct {
 		method, path string
@@ -356,6 +361,7 @@ func TestAdminAuthzNegativeDestructive(t *testing.T) {
 		{"POST", "/v1/admin/users"},
 		{"PUT", "/v1/admin/smtp"},
 		{"GET", "/v1/admin/smtp/password"},
+		{"DELETE", "/v1/admin/groups/" + groupID},
 	} {
 		resp, _ := request(t, ep.method, base+ep.path, map[string]any{
 			"role":     "admin",
@@ -435,4 +441,49 @@ func TestAdminEmailOutboxDeadLetters(t *testing.T) {
 	resp, body = request(t, "GET", base+"/v1/admin/audit?action=admin_retry_email_outbox", nil, adminCookie)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.EqualValues(t, 1, body["total"])
+}
+
+// TestAdminDeleteGroup covers the step-up gate (wrong password keeps the
+// group), the hard delete, the audit row, and 404 for an unknown group.
+func TestAdminDeleteGroup(t *testing.T) {
+	ts := setup(t)
+	base := ts.srv.URL
+
+	_, adminCookie := registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
+	_, ownerCookie := registerUser(t, base, "owner@test.dev", "passwordpassword", "Owner")
+	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
+		"name": "Doomed", "default_currency": "EUR",
+	}, ownerCookie)
+	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	groupID := group["id"].(string)
+
+	resp, out := request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
+		"password": "WRONG",
+	}, adminCookie)
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode, out)
+	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, ownerCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, "a failed step-up must not delete the group")
+
+	resp, out = request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
+		"password": "passwordpassword",
+	}, adminCookie)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode, out)
+	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, ownerCookie)
+	require.NotEqual(t, http.StatusOK, resp.StatusCode, "group must be gone after admin delete")
+	resp, groups := requestList(t, "GET", base+"/v1/groups", nil, ownerCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Empty(t, groups)
+
+	resp, body := request(t, "GET", base+"/v1/admin/audit?action=admin_delete_group", nil, adminCookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	require.EqualValues(t, 1, body["total"])
+	entry := body["items"].([]any)[0].(map[string]any)
+	require.Nil(t, entry["target_group_id"], "FK to a deleted group can't be set")
+	require.Equal(t, groupID, entry["metadata"].(map[string]any)["group_id"])
+	require.Equal(t, true, entry["success"])
+
+	resp, out = request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
+		"password": "passwordpassword",
+	}, adminCookie)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode, out)
 }

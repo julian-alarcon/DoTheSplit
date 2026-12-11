@@ -29,14 +29,16 @@ DoTheSplit - a expense-sharing app.
 6. Update the worker only if the recurring flow is affected - it reuses services, so most changes propagate for free.
 7. Build, test, rebuild the container (the SPA is embedded in the image, so a frontend change still means rebuilding the `dothesplit` image).
 
-Don't change generated files by hand - re-run `make gen` instead.
+Don't change generated files by hand - re-run `make gen` instead. That includes [server/internal/apigen/openapi.yaml](server/internal/apigen/), a copy of the spec embedded in the binary for the request validator.
 
 ### OpenAPI conventions we enforce
 
 - **Spec version**: `3.0.3`. We'd use 3.1 but `oapi-codegen` doesn't fully support it yet - keep it on 3.0.3 until that changes.
 - **API versioning**: all business endpoints live under `/v1/…`. Health probes (`/healthz`, `/readyz`) are _not_ versioned. Breaking changes cut a new `/v2`, run both mounts in parallel during migration, then retire `/v1` when clients are gone.
 - **Request bodies**: must have `additionalProperties: false`. Handlers bind with `bindStrictJSON` (`encoding/json/v2`), so unknown or wrong-case fields, duplicate keys, invalid UTF-8 and trailing data are a 400 - typos should fail loudly, not silently.
-- **Error responses**: always reference the named `components.responses.{BadRequest,Unauthorized,Forbidden,NotFound,Conflict,TooManyRequests,ServiceUnavailable}` - never inline `schema: { $ref: ".../Error" }` under a status code.
+- **Error responses**: always reference the named `components.responses.{BadRequest,Unauthorized,Forbidden,NotFound,Conflict,TooManyRequests,InternalServerError,ServiceUnavailable}` - never inline `schema: { $ref: ".../Error" }` under a status code. Document every status an operation can return: `401` on authenticated operations, `400` when there are parameters or a body, `429` on rate-limited routes, `500` everywhere. The contract tests fail on any undocumented status.
+- **Input bounds**: every request parameter and body field is bounded (strings `maxLength`/enum/fixed format, integers `format` + `minimum`/`maximum`, arrays `maxItems`); `TestOpenAPIRequestBounds` gates it. The bounds are enforced at runtime by `mw.RequestValidator` (libopenapi-validator), which runs innermost on every route, so handlers don't re-check them. `format: int32` maps to Go `int` (`type-mapping` in [config.yaml](server/internal/apigen/config.yaml)).
+- **Lint**: `make lint-openapi` runs vacuum with [docs/vacuum-ruleset.yaml](docs/vacuum-ruleset.yaml) (recommended + OWASP rules, each disabled rule says why); errors fail CI.
 - **Examples**: add an `example:` to request schemas that anyone would want to try in a docs viewer (create/login flows at minimum).
 - **Tags**: every operation has a tag; every tag has a description at the top of the spec.
 - **`operationId`**: camelCase verb-object (`createGroup`, `listExpenses`); drives the generated function name in both Go and TS clients.
@@ -142,7 +144,7 @@ The only cookie the API sets is the rotating refresh token, `dts_refresh`: httpO
 
 - Passwords: Argon2id only, `golang.org/x/crypto/argon2`. Never accept reversibly-encrypted passwords.
 - Emails: `email_hash = HMAC-SHA256(normalize(email), EMAIL_HMAC_KEY)` for lookups; `email_encrypted = key_id ‖ nonce ‖ AES-GCM(EMAIL_ENC_KEY, …)` for display. Keys are 32-byte base64 from env; fail fast if missing.
-- `/auth/token`, `/auth/register`, and the other credential-bearing `/auth/*` endpoints (verify, password-reset) are rate-limited; keep them on the `authG` group in the router.
+- `/auth/token`, `/auth/register`, and the other credential-bearing `/auth/*` endpoints (verify, password-reset) are rate-limited; keep them behind `authLimit` in the router. Limited routes send `RateLimit-Limit`/`-Remaining`/`-Reset` on every response and `Retry-After` on `429`.
 - Security headers middleware emits HSTS only when `COOKIE_SECURE=true`.
 - Never log `email`, `password`, or session tokens. The access logger ([server/internal/middleware/logger.go](server/internal/middleware/logger.go)) logs only method, path, status, duration, client IP, and request id - never request bodies. Don't add body/field logging there; if you ever do, redact sensitive fields first.
 
@@ -157,6 +159,7 @@ Three layers, all run in CI on every PR:
 
 Invariants for adding tests:
 
+- **Contract tests**: `testHTTPClient` validates every exchange against the spec ([contract_test.go](server/internal/server/contract_test.go), libopenapi-validator in strict mode): responses always, requests when the server returned 2xx. So every integration test is also a contract test, on both engines; a violation fails the request with a readable diff.
 - **When adding endpoints**, extend the integration suite with at least one positive case AND one authz-negative case. The strict-JSON matrix test ([server/internal/server/strict_json_test.go](server/internal/server/strict_json_test.go)) and the group authz matrix ([server/internal/server/group_authz_test.go](server/internal/server/group_authz_test.go)) are parameterized - add your new endpoint there too.
 - **Don't mock the DB.** We want real SQL behavior, including FK cascades, partial unique indexes, and `FOR UPDATE` semantics.
 - **Don't mock the mailer outbox** in tests that assert a user receives a code - the outbox is part of the contract.
@@ -164,7 +167,7 @@ Invariants for adding tests:
 
 Run everything with `make test`. Go alone: `make test-go` (Postgres). Both engines: `make test-go-both` (or `make test-go-sqlite` / `make test-go-postgres` individually) - CI runs the Go suite once per engine. SPA unit alone: `make test-frontend`. E2E alone: boot a stack (`docker compose up -d --build` for SQLite, or `docker compose -f docker-compose.postgres.yml up -d --build` for Postgres), scrape the token from the api logs, then `SETUP_TOKEN=... make test-e2e`. CI runs the e2e suite against both engines.
 
-Linting also gates CI on every PR: `make lint` runs golangci-lint (Go, pinned in the `lint-go` target) and eslint (SPA). Run it before pushing.
+Linting also gates CI on every PR: `make lint` runs golangci-lint (Go, pinned in the `lint-go` target), vacuum (OpenAPI, `lint-openapi`) and eslint (SPA). Run it before pushing.
 
 ## Running the app
 

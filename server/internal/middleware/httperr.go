@@ -1,8 +1,9 @@
 package middleware
 
 import (
-	"encoding/json"
 	"net/http"
+
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 )
 
 // writeJSONError emits the same {code,message} error envelope the handlers use.
@@ -11,7 +12,7 @@ import (
 func writeJSONError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(struct {
+	_ = jsonx.MarshalWrite(w, struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	}{Code: code, Message: message})

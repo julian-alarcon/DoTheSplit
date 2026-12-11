@@ -3,12 +3,12 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -137,8 +137,8 @@ func (r *GroupRepo) Update(ctx context.Context, id uuid.UUID, in repo.UpdateInpu
 		return r.FindByID(ctx, id)
 	}
 
-	// Pre-marshal the JSON payload so we can pass nil for "leave alone" or a
-	// json.RawMessage for "set value". A separate flag tells SQL whether to
+	// Pre-marshal the JSON payload so we can pass nil for "leave alone" or
+	// the marshaled JSON for "set value". A separate flag tells SQL whether to
 	// overwrite or COALESCE.
 	var splitJSON any
 	splitProvided := in.DefaultSplit != nil
@@ -146,7 +146,7 @@ func (r *GroupRepo) Update(ctx context.Context, id uuid.UUID, in repo.UpdateInpu
 		if len(*in.DefaultSplit) == 0 {
 			splitJSON = nil // SQL NULL → clears the column
 		} else {
-			b, err := json.Marshal(*in.DefaultSplit)
+			b, err := jsonx.Marshal(*in.DefaultSplit)
 			if err != nil {
 				return nil, err
 			}

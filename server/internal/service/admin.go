@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -130,7 +130,7 @@ func (s *AdminService) SetUserRole(ctx context.Context, actorID, targetID uuid.U
 	if err := s.users.SetRole(ctx, targetID, newRole); err != nil {
 		return nil, err
 	}
-	meta, _ := json.Marshal(map[string]any{
+	meta, _ := jsonx.Marshal(map[string]any{
 		"from": target.Role,
 		"to":   newRole,
 	})
@@ -235,7 +235,7 @@ func (s *AdminService) CreateUser(ctx context.Context, actorID uuid.UUID, email,
 		// row gets rolled back along with the deferred Rollback above.
 		return nil, err
 	}
-	meta, _ := json.Marshal(map[string]any{"role": role})
+	meta, _ := jsonx.Marshal(map[string]any{"role": role})
 	if err := s.audit.Insert(ctx, tx, &repo.AuditEntry{
 		ActorUserID:  actorID,
 		TargetUserID: &u.ID,
@@ -403,7 +403,7 @@ func (s *AdminService) DeleteGroup(ctx context.Context, actorID, groupID uuid.UU
 	}
 	// The group row is gone, so target_group_id (an FK to groups) can't point
 	// at it; the id goes in metadata instead.
-	meta, _ := json.Marshal(map[string]any{"group_id": groupID.String()})
+	meta, _ := jsonx.Marshal(map[string]any{"group_id": groupID.String()})
 	return s.audit.Insert(ctx, nil, &repo.AuditEntry{
 		ActorUserID: actorID,
 		Action:      "admin_delete_group",
@@ -418,7 +418,7 @@ func (s *AdminService) DeleteGroup(ctx context.Context, actorID, groupID uuid.UU
 // fails, so failed attempts are recorded against the actor with the action
 // they were trying to perform.
 func (s *AdminService) LogStepUpFailure(ctx context.Context, actorID uuid.UUID, action string, target *uuid.UUID, group *uuid.UUID, ip, ua string) {
-	meta, _ := json.Marshal(map[string]any{"attempted_action": action})
+	meta, _ := jsonx.Marshal(map[string]any{"attempted_action": action})
 	_ = s.audit.Insert(ctx, nil, &repo.AuditEntry{
 		ActorUserID:   actorID,
 		TargetUserID:  target,

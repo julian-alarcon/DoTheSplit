@@ -2,7 +2,7 @@ package sqlite
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"time"
 
 	"github.com/google/uuid"
@@ -65,7 +65,7 @@ func (r *AuditRepo) List(ctx context.Context, f repo.AuditFilter, limit, offset 
 			return nil, 0, err
 		}
 		if meta != nil && *meta != "" {
-			e.Metadata = json.RawMessage(*meta)
+			e.Metadata = jsontext.Value(*meta)
 		}
 		e.CreatedAt = scanTS(created)
 		out = append(out, e)

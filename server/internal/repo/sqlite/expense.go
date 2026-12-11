@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"sort"
 	"strconv"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -506,7 +506,7 @@ func marshalSplitsForRevision(splits []repo.Split) (string, error) {
 		rows[i] = row{UserID: s.UserID.String(), ShareCents: s.ShareCents}
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].UserID < rows[j].UserID })
-	b, err := json.Marshal(rows)
+	b, err := jsonx.Marshal(rows)
 	if err != nil {
 		return "", err
 	}

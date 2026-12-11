@@ -2,7 +2,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
 	"github.com/julian-alarcon/dothesplit/server/internal/config"
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/middleware"
 	"github.com/julian-alarcon/dothesplit/server/internal/realtime"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
@@ -74,7 +74,7 @@ func (s *Server) clientIP(r *http.Request) string {
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	_ = jsonx.MarshalWrite(w, v)
 }
 
 func writeErr(w http.ResponseWriter, status int, code, message string) {

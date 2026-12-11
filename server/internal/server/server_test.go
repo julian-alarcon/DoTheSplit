@@ -3,7 +3,7 @@ package server_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
 	"log/slog"
@@ -376,7 +376,7 @@ func request(t *testing.T, method, url string, body any, cred *http.Cookie) (*ht
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, json.NewEncoder(&buf).Encode(body))
+		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
 	}
 	req, err := http.NewRequest(method, url, &buf)
 	require.NoError(t, err)
@@ -387,7 +387,7 @@ func request(t *testing.T, method, url string, body any, cred *http.Cookie) (*ht
 	var out map[string]any
 	if resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
-		_ = json.NewDecoder(resp.Body).Decode(&out)
+		_ = jsonv2.UnmarshalRead(resp.Body, &out)
 	}
 	return resp, out
 }
@@ -399,7 +399,7 @@ func rawRequest(t *testing.T, method, url string, body any, cred *http.Cookie) (
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, json.NewEncoder(&buf).Encode(body))
+		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
 	}
 	req, err := http.NewRequest(method, url, &buf)
 	require.NoError(t, err)
@@ -420,7 +420,7 @@ func requestList(t *testing.T, method, url string, body any, cred *http.Cookie) 
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, json.NewEncoder(&buf).Encode(body))
+		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
 	}
 	req, err := http.NewRequest(method, url, &buf)
 	require.NoError(t, err)
@@ -431,7 +431,7 @@ func requestList(t *testing.T, method, url string, body any, cred *http.Cookie) 
 	var out []map[string]any
 	if resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
-		_ = json.NewDecoder(resp.Body).Decode(&out)
+		_ = jsonv2.UnmarshalRead(resp.Body, &out)
 	}
 	return resp, out
 }
@@ -838,7 +838,7 @@ func TestGoldenPath(t *testing.T) {
 		if rv["field"] == "splits" {
 			foundSplits = true
 			var parsed []map[string]any
-			require.NoError(t, json.Unmarshal([]byte(rv["new_value"].(string)), &parsed))
+			require.NoError(t, jsonv2.Unmarshal([]byte(rv["new_value"].(string)), &parsed))
 			require.Len(t, parsed, 2)
 		}
 	}

@@ -1,13 +1,13 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/middleware"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 	"github.com/julian-alarcon/dothesplit/server/internal/service"
@@ -433,7 +433,7 @@ func (s *Server) AdminRetryEmailOutbox(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "internal", "requeue email outbox failed")
 		return
 	}
-	meta, _ := json.Marshal(map[string]any{"requeued": n})
+	meta, _ := jsonx.Marshal(map[string]any{"requeued": n})
 	_ = s.Audit.Insert(r.Context(), nil, &repo.AuditEntry{
 		ActorUserID: actor.ID,
 		Action:      "admin_retry_email_outbox",
@@ -510,7 +510,7 @@ func toAPIAuditEntry(e repo.AuditEntry) apigen.AdminAuditEntry {
 	}
 	if len(e.Metadata) > 0 {
 		var m map[string]any
-		_ = json.Unmarshal(e.Metadata, &m)
+		_ = jsonx.Unmarshal(e.Metadata, &m)
 		if m != nil {
 			out.Metadata = &m
 		}

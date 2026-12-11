@@ -2,13 +2,13 @@ package sqlite
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -23,7 +23,7 @@ func insertActivityEvent(ctx context.Context, tx repo.Tx, ev repo.ActivityEvent)
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	b, err := json.Marshal(meta)
+	b, err := jsonx.Marshal(meta)
 	if err != nil {
 		return err
 	}

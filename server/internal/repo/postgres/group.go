@@ -2,13 +2,13 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -132,7 +132,7 @@ func (r *GroupRepo) Update(ctx context.Context, id uuid.UUID, in repo.UpdateInpu
 	}
 
 	// Pre-marshal the JSONB payload so we can pass nil for "leave alone" or
-	// a json.RawMessage for "set value". A separate flag column tells SQL
+	// the marshaled JSON for "set value". A separate flag column tells SQL
 	// whether to overwrite or COALESCE.
 	var splitJSON any
 	splitProvided := in.DefaultSplit != nil
@@ -140,7 +140,7 @@ func (r *GroupRepo) Update(ctx context.Context, id uuid.UUID, in repo.UpdateInpu
 		if len(*in.DefaultSplit) == 0 {
 			splitJSON = nil // SQL NULL → clears the column
 		} else {
-			b, err := json.Marshal(*in.DefaultSplit)
+			b, err := jsonx.Marshal(*in.DefaultSplit)
 			if err != nil {
 				return nil, err
 			}

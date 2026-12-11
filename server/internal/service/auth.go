@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -204,7 +204,7 @@ func (s *AuthService) Register(ctx context.Context, email, password, displayName
 		if err := s.users.MarkEmailVerified(ctx, tx, out.ID); err != nil {
 			return nil, err
 		}
-		meta, _ := json.Marshal(map[string]any{"reason": "smtp_unconfigured"})
+		meta, _ := jsonx.Marshal(map[string]any{"reason": "smtp_unconfigured"})
 		_ = s.audit.Insert(ctx, tx, &repo.AuditEntry{
 			ActorUserID:  out.ID,
 			TargetUserID: &out.ID,
@@ -309,7 +309,7 @@ func (s *AuthService) RegisterTx(ctx context.Context, tx repo.Tx, email, passwor
 		return nil, nil, err
 	}
 	if role == "admin" {
-		meta, _ := json.Marshal(map[string]any{"reason": "first_user"})
+		meta, _ := jsonx.Marshal(map[string]any{"reason": "first_user"})
 		if err := s.audit.Insert(ctx, tx, &repo.AuditEntry{
 			ActorUserID: u.ID,
 			Action:      "bootstrap_admin",

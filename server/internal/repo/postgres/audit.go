@@ -2,7 +2,7 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -62,7 +62,7 @@ func (r *AuditRepo) List(ctx context.Context, f repo.AuditFilter, limit, offset 
 			return nil, 0, err
 		}
 		if len(meta) > 0 {
-			e.Metadata = json.RawMessage(meta)
+			e.Metadata = jsontext.Value(meta)
 		}
 		out = append(out, e)
 	}

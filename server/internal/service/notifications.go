@@ -5,20 +5,20 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
+	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
 // NotificationPrefs is the typed projection of users.notification_prefs.
 // All fields default to false ("off"); absent JSONB keys mean off too.
 type NotificationPrefs struct {
-	NotifyRecurringRun bool `json:"notify_recurring_run,omitempty"`
-	NotifySettlement   bool `json:"notify_settlement,omitempty"`
-	NotifyGroupAdded   bool `json:"notify_group_added,omitempty"`
+	NotifyRecurringRun bool `json:"notify_recurring_run,omitzero"`
+	NotifySettlement   bool `json:"notify_settlement,omitzero"`
+	NotifyGroupAdded   bool `json:"notify_group_added,omitzero"`
 }
 
 // Pref keys recognised by the service. Anything outside this set is rejected
@@ -53,7 +53,7 @@ func (n *NotificationService) UpdatePrefs(ctx context.Context, userID uuid.UUID,
 	if p == nil {
 		p = &NotificationPrefs{}
 	}
-	blob, err := json.Marshal(p)
+	blob, err := jsonx.Marshal(p)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func parsePrefs(blob []byte) *NotificationPrefs {
 	if len(blob) == 0 {
 		return p
 	}
-	_ = json.Unmarshal(blob, p)
+	_ = jsonx.Unmarshal(blob, p)
 	return p
 }
 

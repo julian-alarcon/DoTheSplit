@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { todayISO } from "@/lib/dates";
 // Date picker. Replaces <input type="date"> (whose native popup sizes
 // inconsistently across browsers). A calendar-icon trigger opens a <dialog>
 // with a custom month grid; the chosen day is committed only on "Done".
@@ -62,9 +63,6 @@ const cadenceOptions = [
 
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);
-}
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 function isoFromYMD(y: number, m: number, d: number): string {
   return `${y}-${pad2(m + 1)}-${pad2(d)}`;

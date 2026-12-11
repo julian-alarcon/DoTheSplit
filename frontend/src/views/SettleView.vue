@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { todayISO } from "@/lib/dates";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuth } from "@/composables/useAuth";
@@ -33,7 +34,7 @@ const form = ref({
   toUserId: "",
   amountCents: 0,
   note: "",
-  settledAt: new Date().toISOString().slice(0, 10),
+  settledAt: todayISO(),
 });
 const weekStart = computed<0 | 1>(() => (state.user?.week_start === 0 ? 0 : 1));
 

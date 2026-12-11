@@ -3,11 +3,11 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"reflect"
 	"sync"
 	"testing"
 	"uuid"
-
-	"github.com/stretchr/testify/require"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
@@ -48,35 +48,65 @@ func TestSavepointSignalsPublishedOnlyAfterOuterCommit(t *testing.T) {
 	store, pub := newSavepointStore(t)
 
 	tx, err := store.Begin(ctx)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	recordSignal(tx, signal("outer"))
 
 	kept, err := tx.Savepoint(ctx)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	recordSignal(kept, signal("kept"))
-	require.NoError(t, kept.Commit(ctx))
-	require.NoError(t, kept.Rollback(ctx), "deferred rollback after release is a no-op")
-	require.Empty(t, pub.actions(), "released savepoint must not publish before the outer commit")
+	if err := kept.Commit(ctx); err != nil {
+		t.Fatalf("kept.Commit(ctx): %v", err)
+	}
+	if err := kept.Rollback(ctx); err != nil {
+		t.Fatalf("deferred rollback after release is a no-op: kept.Rollback(ctx): %v", err)
+	}
+	if got := pub.actions(); len(got) != 0 {
+		t.Fatalf("released savepoint must not publish before the outer commit: pub.actions() = %v, want empty", got)
+	}
 
 	dropped, err := tx.Savepoint(ctx)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	recordSignal(dropped, signal("dropped"))
-	require.NoError(t, dropped.Rollback(ctx))
-	require.ErrorIs(t, dropped.Commit(ctx), sql.ErrTxDone)
+	if err := dropped.Rollback(ctx); err != nil {
+		t.Fatalf("dropped.Rollback(ctx): %v", err)
+	}
+	if err := dropped.Commit(ctx); !errors.Is(err, sql.ErrTxDone) {
+		t.Fatalf("error = %v, want %v", err, sql.ErrTxDone)
+	}
 
 	// Nested: inner released into a middle savepoint that is then rolled back.
 	middle, err := tx.Savepoint(ctx)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	inner, err := middle.Savepoint(ctx)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	recordSignal(inner, signal("nested-dropped"))
-	require.NoError(t, inner.Commit(ctx))
-	require.NoError(t, middle.Rollback(ctx))
+	if err := inner.Commit(ctx); err != nil {
+		t.Fatalf("inner.Commit(ctx): %v", err)
+	}
+	if err := middle.Rollback(ctx); err != nil {
+		t.Fatalf("middle.Rollback(ctx): %v", err)
+	}
 
-	require.Empty(t, pub.actions())
-	require.NoError(t, tx.Commit(ctx))
-	require.Equal(t, []string{"outer", "kept"}, pub.actions())
+	if got := pub.actions(); len(got) != 0 {
+		t.Fatalf("pub.actions() = %v, want empty", got)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("tx.Commit(ctx): %v", err)
+	}
+	if got, want := pub.actions(), []string{"outer", "kept"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("pub.actions() = %v, want %v", got, want)
+	}
 }
 
 // TestSavepointSignalsDroppedOnOuterRollback: a released savepoint's signals
@@ -86,11 +116,21 @@ func TestSavepointSignalsDroppedOnOuterRollback(t *testing.T) {
 	store, pub := newSavepointStore(t)
 
 	tx, err := store.Begin(ctx)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	sp, err := tx.Savepoint(ctx)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	recordSignal(sp, signal("released"))
-	require.NoError(t, sp.Commit(ctx))
-	require.NoError(t, tx.Rollback(ctx))
-	require.Empty(t, pub.actions())
+	if err := sp.Commit(ctx); err != nil {
+		t.Fatalf("sp.Commit(ctx): %v", err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatalf("tx.Rollback(ctx): %v", err)
+	}
+	if got := pub.actions(); len(got) != 0 {
+		t.Fatalf("pub.actions() = %v, want empty", got)
+	}
 }

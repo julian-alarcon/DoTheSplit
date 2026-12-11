@@ -2,10 +2,9 @@ package server_test
 
 import (
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 )
 
 const dothesplitHeader = "Date,Description,Category,Cost,Currency,Time,Payer,Notes,Created,CreatedBy,Alice,Bob\n"
@@ -32,20 +31,34 @@ func TestImportDoTheSplit_DryRunAndCommit(t *testing.T) {
 	}
 
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.EqualValues(t, 2, out["expense_count"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := out["expense_count"].(float64); !ok || got != 2 {
+		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 2)
+	}
 	preview, _ := out["preview"].([]any)
-	require.Len(t, preview, 2)
+	if len(preview) != 2 {
+		t.Fatalf("len(preview) = %d, want %d", len(preview), 2)
+	}
 
 	body["dry_run"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	gid, _ := out["group_id"].(string)
-	require.NotEmpty(t, gid)
+	if gid == "" {
+		t.Fatalf("gid is empty, want non-empty")
+	}
 
 	resp, exps := requestList(t, "GET", base+"/v1/groups/"+gid+"/expenses", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, exps, 2)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(exps) != 2 {
+		t.Fatalf("len(exps) = %d, want %d", len(exps), 2)
+	}
 
 	// Find the Coffee expense and assert that:
 	//  - notes round-trip from the CSV column,
@@ -61,12 +74,20 @@ func TestImportDoTheSplit_DryRunAndCommit(t *testing.T) {
 			coffee = e
 		}
 	}
-	require.NotNil(t, coffee)
-	require.Equal(t, "extra shot", coffee["notes"])
+	if coffee == nil {
+		t.Fatalf("coffee = nil, want non-nil")
+	}
+	if coffee["notes"] != "extra shot" {
+		t.Fatalf(`coffee["notes"] = %v, want %v`, coffee["notes"], "extra shot")
+	}
 	incurredStr, _ := coffee["incurred_at"].(string)
 	parsed, err := time.Parse(time.RFC3339, incurredStr)
-	require.NoError(t, err, "incurred_at = %q", incurredStr)
-	require.Equal(t, time.Date(2024, 1, 1, 18, 42, 0, 0, time.UTC), parsed.UTC())
+	if err != nil {
+		t.Fatalf("incurred_at = %q: unexpected error: %v", incurredStr, err)
+	}
+	if got, want := parsed.UTC(), time.Date(2024, 1, 1, 18, 42, 0, 0, time.UTC); !reflect.DeepEqual(got, want) {
+		t.Fatalf("parsed.UTC() = %v, want %v", got, want)
+	}
 }
 
 func TestImportDoTheSplit_AcceptsBareSplitwiseFile(t *testing.T) {
@@ -89,8 +110,12 @@ func TestImportDoTheSplit_AcceptsBareSplitwiseFile(t *testing.T) {
 		"dry_run": true,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.EqualValues(t, 1, out["expense_count"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := out["expense_count"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 1)
+	}
 }
 
 func TestImportDoTheSplit_RoundTripFromExport(t *testing.T) {
@@ -102,11 +127,15 @@ func TestImportDoTheSplit_RoundTripFromExport(t *testing.T) {
 	userB, _ := registerUser(t, base, "bob@example.com", "passwordpassword", "Bob")
 	resp, group := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "Trip"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	gid := group["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/members",
 		map[string]any{"email": "bob@example.com"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
 		"description":  "Hotel",
 		"amount_cents": 20000,
@@ -117,7 +146,9 @@ func TestImportDoTheSplit_RoundTripFromExport(t *testing.T) {
 			{"user_id": userA["id"]}, {"user_id": userB["id"]},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
 		"description":  "Coffee",
 		"amount_cents": 600,
@@ -127,18 +158,24 @@ func TestImportDoTheSplit_RoundTripFromExport(t *testing.T) {
 			{"user_id": userA["id"]}, {"user_id": userB["id"]},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/settlements", map[string]any{
 		"from_user_id": userB["id"],
 		"to_user_id":   userA["id"],
 		"amount_cents": 5000,
 		"note":         "partial",
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Capture source balances for comparison.
 	resp, srcBal := request(t, "GET", base+"/v1/groups/"+gid+"/balances", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	srcNet := netMap(srcBal)
 
 	// Export.
@@ -156,28 +193,44 @@ func TestImportDoTheSplit_RoundTripFromExport(t *testing.T) {
 		"dry_run": false,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	newGID, _ := out["group_id"].(string)
-	require.NotEmpty(t, newGID)
+	if newGID == "" {
+		t.Fatalf("newGID is empty, want non-empty")
+	}
 
 	// Assert the new group's balances match the source group's.
 	resp, dstBal := request(t, "GET", base+"/v1/groups/"+newGID+"/balances", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	dstNet := netMap(dstBal)
-	require.Equal(t, srcNet[userA["id"].(string)], dstNet[userA["id"].(string)])
-	require.Equal(t, srcNet[userB["id"].(string)], dstNet[userB["id"].(string)])
+	if dstNet[userA["id"].(string)] != srcNet[userA["id"].(string)] {
+		t.Fatalf(`dstNet[userA["id"].(string)] = %v, want %v`, dstNet[userA["id"].(string)], srcNet[userA["id"].(string)])
+	}
+	if dstNet[userB["id"].(string)] != srcNet[userB["id"].(string)] {
+		t.Fatalf(`dstNet[userB["id"].(string)] = %v, want %v`, dstNet[userB["id"].(string)], srcNet[userB["id"].(string)])
+	}
 
 	// And: the Hotel expense's notes survived round-trip.
 	resp, exps := requestList(t, "GET", base+"/v1/groups/"+newGID+"/expenses", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	var hotel map[string]any
 	for _, e := range exps {
 		if e["description"] == "Hotel" {
 			hotel = e
 		}
 	}
-	require.NotNil(t, hotel)
-	require.Equal(t, "good view", hotel["notes"])
+	if hotel == nil {
+		t.Fatalf("hotel = nil, want non-nil")
+	}
+	if hotel["notes"] != "good view" {
+		t.Fatalf(`hotel["notes"] = %v, want %v`, hotel["notes"], "good view")
+	}
 }
 
 // TestImportDoTheSplit_RestoresCreatorAndTimestamp verifies that a re-import
@@ -193,11 +246,15 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 	userB, cookieB := registerUser(t, base, "bob@example.com", "passwordpassword", "Bob")
 	resp, group := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "Trip", "default_currency": "EUR"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	gid := group["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/members",
 		map[string]any{"email": "bob@example.com"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
 		"description":  "Hotel",
@@ -206,14 +263,18 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 		"mode":         "equal",
 		"splits":       []map[string]any{{"user_id": userA["id"]}, {"user_id": userB["id"]}},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	// Bob records a settlement (Bob pays Alice), so Bob is the creator/actor.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/settlements", map[string]any{
 		"to_user_id":   userA["id"],
 		"amount_cents": 5000,
 		"note":         "partial",
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Capture the source feed timestamps keyed by action.
 	srcItems, _ := activityItems(t, base, gid, "", cookieA)
@@ -242,9 +303,13 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 		"dry_run": false,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieC)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	newGID, _ := out["group_id"].(string)
-	require.NotEmpty(t, newGID)
+	if newGID == "" {
+		t.Fatalf("newGID is empty, want non-empty")
+	}
 
 	// The restored feed must attribute events to the original creators and keep
 	// the original timestamps, not Carol/now.
@@ -256,20 +321,28 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 	}
 
 	expCreated := dstByAction["expense.created"]
-	require.NotNil(t, expCreated, "expected an expense.created event in the restored group")
-	require.Equal(t, "Alice", expCreated["actor"].(map[string]any)["display_name"],
-		"restored expense must be authored by the original creator, not the operator")
+	if expCreated == nil {
+		t.Fatalf("expected an expense.created event in the restored group: expCreated = nil, want non-nil")
+	}
+	if expCreated["actor"].(map[string]any)["display_name"] != "Alice" {
+		t.Fatalf(`restored expense must be authored by the original creator, not the operator: expCreated["actor"].(map[string]any)["display_name"] = %v, want %v`, expCreated["actor"].(map[string]any)["display_name"], "Alice")
+	}
 	// The export truncates Created to second precision (time.RFC3339), so
 	// compare at second granularity rather than exact string equality.
-	require.Equal(t, truncSecond(t, srcExpAt), truncSecond(t, expCreated["occurred_at"].(string)),
-		"restored expense event must keep the original created_at")
+	if got, want := truncSecond(t, expCreated["occurred_at"].(string)), truncSecond(t, srcExpAt); !reflect.DeepEqual(got, want) {
+		t.Fatalf(`restored expense event must keep the original created_at: truncSecond(t, expCreated["occurred_at"].(string)) = %v, want %v`, got, want)
+	}
 
 	setCreated := dstByAction["settlement.created"]
-	require.NotNil(t, setCreated, "expected a settlement.created event in the restored group")
-	require.Equal(t, "Bob", setCreated["actor"].(map[string]any)["display_name"],
-		"restored settlement must be authored by the original creator")
-	require.Equal(t, truncSecond(t, srcSetAt), truncSecond(t, setCreated["occurred_at"].(string)),
-		"restored settlement event must keep the original created_at")
+	if setCreated == nil {
+		t.Fatalf("expected a settlement.created event in the restored group: setCreated = nil, want non-nil")
+	}
+	if setCreated["actor"].(map[string]any)["display_name"] != "Bob" {
+		t.Fatalf(`restored settlement must be authored by the original creator: setCreated["actor"].(map[string]any)["display_name"] = %v, want %v`, setCreated["actor"].(map[string]any)["display_name"], "Bob")
+	}
+	if got, want := truncSecond(t, setCreated["occurred_at"].(string)), truncSecond(t, srcSetAt); !reflect.DeepEqual(got, want) {
+		t.Fatalf(`restored settlement event must keep the original created_at: truncSecond(t, setCreated["occurred_at"].(string)) = %v, want %v`, got, want)
+	}
 }
 
 // truncSecond parses an RFC3339 timestamp and truncates to second precision in
@@ -278,7 +351,9 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 func truncSecond(t *testing.T, ts string) time.Time {
 	t.Helper()
 	parsed, err := time.Parse(time.RFC3339, ts)
-	require.NoError(t, err, "parse timestamp %q", ts)
+	if err != nil {
+		t.Fatalf("parse timestamp %q: unexpected error: %v", ts, err)
+	}
 	return parsed.UTC().Truncate(time.Second)
 }
 
@@ -305,14 +380,23 @@ func TestImportDoTheSplit_FallsBackWhenCreatorColumnsAbsent(t *testing.T) {
 		"dry_run": false,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	newGID, _ := out["group_id"].(string)
-	require.NotEmpty(t, newGID)
+	if newGID == "" {
+		t.Fatalf("newGID is empty, want non-empty")
+	}
 
 	items, _ := activityItems(t, base, newGID, "", cookieA)
-	require.Len(t, items, 1)
+	if len(items) != 1 {
+		t.Fatalf("len(items) = %d, want %d", len(items), 1)
+	}
 	ev := items[0].(map[string]any)
-	require.Equal(t, "expense.created", ev["action"])
-	require.Equal(t, "Alice", ev["actor"].(map[string]any)["display_name"],
-		"without a CreatedBy column the importing actor is the creator")
+	if ev["action"] != "expense.created" {
+		t.Fatalf(`ev["action"] = %v, want %v`, ev["action"], "expense.created")
+	}
+	if ev["actor"].(map[string]any)["display_name"] != "Alice" {
+		t.Fatalf(`without a CreatedBy column the importing actor is the creator: ev["actor"].(map[string]any)["display_name"] = %v, want %v`, ev["actor"].(map[string]any)["display_name"], "Alice")
+	}
 }

@@ -4,9 +4,8 @@ import (
 	"bytes"
 	jsonv2 "encoding/json/v2"
 	"net/http"
+	"reflect"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // bearerRequest issues an authenticated call using an Authorization: Bearer
@@ -15,16 +14,22 @@ func bearerRequest(t *testing.T, method, url, accessToken string, body any) (*ht
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
+		if err := jsonv2.MarshalWrite(&buf, body); err != nil {
+			t.Fatalf("jsonv2.MarshalWrite(&buf, body): %v", err)
+		}
 	}
 	req, err := http.NewRequest(method, url, &buf)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	if accessToken != "" {
 		req.Header.Set("Authorization", "Bearer "+accessToken)
 	}
 	resp, err := testHTTPClient.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	var out map[string]any
 	if resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
@@ -59,36 +64,64 @@ func TestTokenAuthGoldenPath(t *testing.T) {
 	resp, tok := request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "ada@test.dev", "password": "passwordpassword",
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode, tok)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tok, resp.StatusCode, http.StatusOK)
+	}
 	access, _ := tok["access_token"].(string)
-	require.NotEmpty(t, access)
-	require.Equal(t, "Bearer", tok["token_type"])
-	require.NotZero(t, tok["expires_in"])
+	if access == "" {
+		t.Fatalf("access is empty, want non-empty")
+	}
+	if tok["token_type"] != "Bearer" {
+		t.Fatalf(`tok["token_type"] = %v, want %v`, tok["token_type"], "Bearer")
+	}
+	if got, _ := tok["expires_in"].(float64); got == 0 {
+		t.Fatalf(`tok["expires_in"] = %v, want non-zero`, tok["expires_in"])
+	}
 	rc := refreshCookie(resp)
-	require.NotNil(t, rc, "refresh cookie must be set")
-	require.True(t, rc.HttpOnly)
+	if rc == nil {
+		t.Fatalf("refresh cookie must be set: rc = nil, want non-nil")
+	}
+	if !rc.HttpOnly {
+		t.Fatalf("rc.HttpOnly = false, want true")
+	}
 
 	// Bearer token authenticates /me.
 	resp, me := bearerRequest(t, "GET", base+"/v1/me", access, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode, me)
-	require.Equal(t, user["id"], me["id"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", me, resp.StatusCode, http.StatusOK)
+	}
+	if !reflect.DeepEqual(me["id"], user["id"]) {
+		t.Fatalf(`me["id"] = %v, want %v`, me["id"], user["id"])
+	}
 
 	// A garbage bearer token is rejected as unauthenticated.
 	resp, _ = bearerRequest(t, "GET", base+"/v1/me", "not-a-jwt", nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	// Refresh via the cookie rotates and returns a new access token.
 	resp2, refreshed := request(t, "POST", base+"/v1/auth/refresh", nil, rc)
-	require.Equal(t, http.StatusOK, resp2.StatusCode, refreshed)
+	if resp2.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp2.StatusCode = %v, want %v", refreshed, resp2.StatusCode, http.StatusOK)
+	}
 	access2, _ := refreshed["access_token"].(string)
-	require.NotEmpty(t, access2)
+	if access2 == "" {
+		t.Fatalf("access2 is empty, want non-empty")
+	}
 	rc2 := refreshCookie(resp2)
-	require.NotNil(t, rc2)
-	require.NotEqual(t, rc.Value, rc2.Value, "refresh token must rotate")
+	if rc2 == nil {
+		t.Fatalf("rc2 = nil, want non-nil")
+	}
+	if rc2.Value == rc.Value {
+		t.Fatalf("refresh token must rotate: rc2.Value = %q, want anything else", rc2.Value)
+	}
 
 	// The new access token still works.
 	resp, _ = bearerRequest(t, "GET", base+"/v1/me", access2, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 }
 
 // TestRefreshReuseRevokesChain asserts that presenting an already-rotated
@@ -105,23 +138,35 @@ func TestRefreshReuseRevokesChain(t *testing.T) {
 	resp, _ := request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "eve@test.dev", "password": "passwordpassword",
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	rc := refreshCookie(resp)
-	require.NotNil(t, rc)
+	if rc == nil {
+		t.Fatalf("rc = nil, want non-nil")
+	}
 
 	// First refresh rotates rc -> rc2.
 	resp2, _ := request(t, "POST", base+"/v1/auth/refresh", nil, rc)
-	require.Equal(t, http.StatusOK, resp2.StatusCode)
+	if resp2.StatusCode != http.StatusOK {
+		t.Fatalf("resp2.StatusCode = %v, want %v", resp2.StatusCode, http.StatusOK)
+	}
 	rc2 := refreshCookie(resp2)
-	require.NotNil(t, rc2)
+	if rc2 == nil {
+		t.Fatalf("rc2 = nil, want non-nil")
+	}
 
 	// Replaying the original (now-rotated) rc is reuse -> 401 and chain kill.
 	resp3, _ := request(t, "POST", base+"/v1/auth/refresh", nil, rc)
-	require.Equal(t, http.StatusUnauthorized, resp3.StatusCode)
+	if resp3.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp3.StatusCode = %v, want %v", resp3.StatusCode, http.StatusUnauthorized)
+	}
 
 	// The legitimate successor rc2 is now revoked as collateral.
 	resp4, _ := request(t, "POST", base+"/v1/auth/refresh", nil, rc2)
-	require.Equal(t, http.StatusUnauthorized, resp4.StatusCode)
+	if resp4.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp4.StatusCode = %v, want %v", resp4.StatusCode, http.StatusUnauthorized)
+	}
 }
 
 // TestRevokeToken logs a token client out: the refresh token stops working.
@@ -136,15 +181,23 @@ func TestRevokeToken(t *testing.T) {
 	resp, _ := request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "mal@test.dev", "password": "passwordpassword",
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	rc := refreshCookie(resp)
-	require.NotNil(t, rc)
+	if rc == nil {
+		t.Fatalf("rc = nil, want non-nil")
+	}
 
 	resp2, _ := request(t, "POST", base+"/v1/auth/token/revoke", nil, rc)
-	require.Equal(t, http.StatusNoContent, resp2.StatusCode)
+	if resp2.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp2.StatusCode = %v, want %v", resp2.StatusCode, http.StatusNoContent)
+	}
 
 	resp3, _ := request(t, "POST", base+"/v1/auth/refresh", nil, rc)
-	require.Equal(t, http.StatusUnauthorized, resp3.StatusCode)
+	if resp3.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp3.StatusCode = %v, want %v", resp3.StatusCode, http.StatusUnauthorized)
+	}
 }
 
 // TestTokenWrongPassword rejects bad credentials at the token endpoint.
@@ -159,5 +212,7 @@ func TestTokenWrongPassword(t *testing.T) {
 	resp, _ := request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "ada@test.dev", "password": "wrongwrongwrong",
 	}, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 }

@@ -3,8 +3,6 @@ package service
 import (
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestBackoffSchedule pins the outbox retry schedule: 1m, 5m, 15m, 1h, then
@@ -22,6 +20,8 @@ func TestBackoffSchedule(t *testing.T) {
 		{6, 6 * time.Hour},
 	}
 	for _, tc := range cases {
-		require.Equal(t, tc.want, backoff(tc.attempts), "attempts=%d", tc.attempts)
+		if got := backoff(tc.attempts); got != tc.want {
+			t.Fatalf("attempts=%d: backoff(tc.attempts) = %v, want %v", tc.attempts, got, tc.want)
+		}
 	}
 }

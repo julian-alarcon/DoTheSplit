@@ -3,8 +3,6 @@ package server_test
 import (
 	"net/http"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestSetupHappyPath exercises the install ceremony from a fresh DB:
@@ -17,8 +15,12 @@ func TestSetupHappyPath(t *testing.T) {
 
 	// Pre-setup: status is unlocked.
 	resp, body := request(t, "GET", base+"/v1/setup/status", nil, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, false, body["locked"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if body["locked"] != false {
+		t.Fatalf(`body["locked"] = %v, want %v`, body["locked"], false)
+	}
 
 	// Wrong token → 401.
 	resp, _ = request(t, "POST", base+"/v1/setup/admin", map[string]any{
@@ -27,7 +29,9 @@ func TestSetupHappyPath(t *testing.T) {
 		"password":     "passwordpassword",
 		"display_name": "Admin",
 	}, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	// Right token → 201, role=admin.
 	resp, body = request(t, "POST", base+"/v1/setup/admin", map[string]any{
@@ -36,21 +40,33 @@ func TestSetupHappyPath(t *testing.T) {
 		"password":     "passwordpassword",
 		"display_name": "Admin",
 	}, nil)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, body)
-	require.Equal(t, true, body["is_admin"])
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
+	}
+	if body["is_admin"] != true {
+		t.Fatalf(`body["is_admin"] = %v, want %v`, body["is_admin"], true)
+	}
 
 	// The SPA follows setup with a token login; do the same for a bearer cred.
 	cred := tokenLogin(t, base, "admin@test.dev", "passwordpassword")
 
 	// /v1/me confirms the admin role.
 	resp, body = request(t, "GET", base+"/v1/me", nil, cred)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, true, body["is_admin"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if body["is_admin"] != true {
+		t.Fatalf(`body["is_admin"] = %v, want %v`, body["is_admin"], true)
+	}
 
 	// Status now locked.
 	resp, body = request(t, "GET", base+"/v1/setup/status", nil, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, true, body["locked"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if body["locked"] != true {
+		t.Fatalf(`body["locked"] = %v, want %v`, body["locked"], true)
+	}
 
 	// Replaying the ceremony returns 410 even with the original token.
 	resp, _ = request(t, "POST", base+"/v1/setup/admin", map[string]any{
@@ -59,7 +75,9 @@ func TestSetupHappyPath(t *testing.T) {
 		"password":     "passwordpassword",
 		"display_name": "Second",
 	}, nil)
-	require.Equal(t, http.StatusGone, resp.StatusCode)
+	if resp.StatusCode != http.StatusGone {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusGone)
+	}
 }
 
 // TestRegisterBlockedDuringSetup asserts that /v1/auth/register is closed
@@ -74,8 +92,12 @@ func TestRegisterBlockedDuringSetup(t *testing.T) {
 		"password":     "passwordpassword",
 		"display_name": "Early",
 	}, nil)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
-	require.Equal(t, "setup_required", body["code"])
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
+	if body["code"] != "setup_required" {
+		t.Fatalf(`body["code"] = %v, want %v`, body["code"], "setup_required")
+	}
 
 	// Consume setup via the proper path.
 	resp, _ = request(t, "POST", base+"/v1/setup/admin", map[string]any{
@@ -84,7 +106,9 @@ func TestRegisterBlockedDuringSetup(t *testing.T) {
 		"password":     "passwordpassword",
 		"display_name": "Admin",
 	}, nil)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Post-setup: register works and the new user is NOT admin.
 	resp, body = request(t, "POST", base+"/v1/auth/register", map[string]any{
@@ -92,8 +116,12 @@ func TestRegisterBlockedDuringSetup(t *testing.T) {
 		"password":     "passwordpassword",
 		"display_name": "Second",
 	}, nil)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, body)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
+	}
 	if v, ok := body["is_admin"]; ok {
-		require.Equal(t, false, v, "second user must not be admin")
+		if v != false {
+			t.Fatalf("second user must not be admin: v = %v, want %v", v, false)
+		}
 	}
 }

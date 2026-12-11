@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestEmptyCurrencyUsesGroupDefault pins the AGENTS.md rule: currency is
@@ -27,13 +25,19 @@ func TestEmptyCurrencyUsesGroupDefault(t *testing.T) {
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
 		"name": "Tokyo", "default_currency": "JPY",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
-	require.Equal(t, "JPY", group["default_currency"])
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
+	if group["default_currency"] != "JPY" {
+		t.Fatalf(`group["default_currency"] = %v, want %v`, group["default_currency"], "JPY")
+	}
 	groupID := group["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members", map[string]any{
 		"email": "bob@test.dev",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	splits := []map[string]any{{"user_id": alice["id"]}, {"user_id": bob["id"]}}
 
@@ -42,12 +46,20 @@ func TestEmptyCurrencyUsesGroupDefault(t *testing.T) {
 		"description": "Ramen", "amount_cents": 2400, "payer_id": alice["id"],
 		"mode": "equal", "splits": splits,
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, exp)
-	require.Equal(t, "JPY", exp["currency"])
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", exp, resp.StatusCode, http.StatusCreated)
+	}
+	if exp["currency"] != "JPY" {
+		t.Fatalf(`exp["currency"] = %v, want %v`, exp["currency"], "JPY")
+	}
 
 	resp, got := request(t, "GET", base+"/v1/expenses/"+exp["id"].(string), nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, got)
-	require.Equal(t, "JPY", got["currency"], "stored currency must be the group default")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", got, resp.StatusCode, http.StatusOK)
+	}
+	if got["currency"] != "JPY" {
+		t.Fatalf(`stored currency must be the group default: got["currency"] = %v, want %v`, got["currency"], "JPY")
+	}
 
 	// Recurring template without currency, and the expense it materializes.
 	resp, tmpl := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
@@ -55,17 +67,31 @@ func TestEmptyCurrencyUsesGroupDefault(t *testing.T) {
 		"mode": "equal", "splits": splits, "cadence": "monthly",
 		"next_run_at": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339),
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, tmpl)
-	require.Equal(t, "JPY", tmpl["currency"])
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tmpl, resp.StatusCode, http.StatusCreated)
+	}
+	if tmpl["currency"] != "JPY" {
+		t.Fatalf(`tmpl["currency"] = %v, want %v`, tmpl["currency"], "JPY")
+	}
 
 	created, err := ts.recurringSvc.Tick(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, 1, created)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if created != 1 {
+		t.Fatalf("created = %v, want %v", created, 1)
+	}
 
 	resp, items := requestList(t, "GET", base+"/v1/groups/"+groupID+"/expenses", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, items, 2)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(items) != 2 {
+		t.Fatalf("len(items) = %d, want %d", len(items), 2)
+	}
 	for _, it := range items {
-		require.Equal(t, "JPY", it["currency"], "expense %v", it["description"])
+		if it["currency"] != "JPY" {
+			t.Fatalf(`expense %v: it["currency"] = %v, want %v`, it["description"], it["currency"], "JPY")
+		}
 	}
 }

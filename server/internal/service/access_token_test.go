@@ -6,7 +6,6 @@ import (
 	"uuid"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/stretchr/testify/require"
 )
 
 // TestParseAccessTokenClaims pins that a correctly signed token is still
@@ -18,15 +17,23 @@ func TestParseAccessTokenClaims(t *testing.T) {
 	now := time.Now()
 	sign := func(c jwt.RegisteredClaims) string {
 		tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(key)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		return tok
 	}
 
 	good, err := s.signAccessToken(uid)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	got, err := s.parseAccessToken(good)
-	require.NoError(t, err)
-	require.Equal(t, uid, got)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != uid {
+		t.Fatalf("got = %v, want %v", got, uid)
+	}
 
 	for name, c := range map[string]jwt.RegisteredClaims{
 		"no exp":     {Subject: uid.String(), IssuedAt: jwt.NewNumericDate(now)},
@@ -34,6 +41,8 @@ func TestParseAccessTokenClaims(t *testing.T) {
 		"expired":    {Subject: uid.String(), IssuedAt: jwt.NewNumericDate(now.Add(-time.Hour)), ExpiresAt: jwt.NewNumericDate(now.Add(-time.Minute))},
 	} {
 		_, err := s.parseAccessToken(sign(c))
-		require.Error(t, err, name)
+		if err == nil {
+			t.Fatalf("%s: err: expected an error, got nil", name)
+		}
 	}
 }

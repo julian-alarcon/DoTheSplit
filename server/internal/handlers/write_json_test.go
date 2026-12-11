@@ -2,9 +2,8 @@ package handlers
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestWriteJSONPolicy pins the response encoding: nil slices are [] (the spec
@@ -18,10 +17,16 @@ func TestWriteJSONPolicy(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 	writeJSON(rec, 200, resp{Meta: map[string]int{"z": 1, "a": 2, "m": 3}, Name: "<b>&</b>"})
-	require.Equal(t, `{"items":[],"meta":{"a":2,"m":3,"z":1},"name":"<b>&</b>"}`, rec.Body.String())
-	require.Equal(t, "application/json; charset=utf-8", rec.Header().Get("Content-Type"))
+	if got := rec.Body.String(); got != `{"items":[],"meta":{"a":2,"m":3,"z":1},"name":"<b>&</b>"}` {
+		t.Fatalf("rec.Body.String() = %q, want %q", got, `{"items":[],"meta":{"a":2,"m":3,"z":1},"name":"<b>&</b>"}`)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
+		t.Fatalf(`rec.Header().Get("Content-Type") = %q, want %q`, got, "application/json; charset=utf-8")
+	}
 
 	rec = httptest.NewRecorder()
 	writeJSON(rec, 200, resp{Name: "caf\xe9"})
-	require.Contains(t, rec.Body.String(), `"name":"caf�"`)
+	if got := rec.Body.String(); !strings.Contains(got, `"name":"caf�"`) {
+		t.Fatalf("rec.Body.String() = %q, want it to contain %v", got, `"name":"caf�"`)
+	}
 }

@@ -5,8 +5,6 @@ import (
 	"crypto/sha256"
 	"net/http"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // pinChangeEmailCode rewrites the newest active change_email token so the test
@@ -15,8 +13,12 @@ func pinChangeEmailCode(t *testing.T, ts *testStack, known string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(known))
 	n, err := ts.raw().PinLatestCodeHash(context.Background(), "change_email", sum[:])
-	require.NoError(t, err)
-	require.Equal(t, int64(1), n, "expected exactly one pending change_email token")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n != int64(1) {
+		t.Fatalf("expected exactly one pending change_email token: n = %v, want %v", n, int64(1))
+	}
 }
 
 // loginWithRefresh exchanges credentials and returns both the bearer carrier
@@ -26,9 +28,13 @@ func loginWithRefresh(t *testing.T, base, email, pw string) (*http.Cookie, *http
 	resp, out := request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": email, "password": pw,
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
 	rc := refreshCookie(resp)
-	require.NotNil(t, rc)
+	if rc == nil {
+		t.Fatalf("rc = nil, want non-nil")
+	}
 	return bearerCred(out["access_token"].(string)), rc
 }
 
@@ -47,40 +53,62 @@ func TestEmailChangeHappyPath(t *testing.T) {
 	resp, out := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
 		"new_email": "alice.new@test.dev", "password": "passwordpassword",
 	}, bearer)
-	require.Equal(t, http.StatusAccepted, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusAccepted)
+	}
 	bodies, err := ts.raw().OutboxBodies(ctx, "verify_change_email")
-	require.NoError(t, err)
-	require.Len(t, bodies, 1, "the code goes to the new address")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(bodies) != 1 {
+		t.Fatalf("the code goes to the new address: len(bodies) = %d, want %d", len(bodies), 1)
+	}
 
 	pinChangeEmailCode(t, ts, "424242")
 	resp, out = request(t, "POST", base+"/v1/me/email/change-confirm", map[string]any{
 		"code": "424242",
 	}, bearer)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, "alice.new@test.dev", out["email"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["email"] != "alice.new@test.dev" {
+		t.Fatalf(`out["email"] = %v, want %v`, out["email"], "alice.new@test.dev")
+	}
 	newRefresh := refreshCookie(resp)
-	require.NotNil(t, newRefresh, "confirm must rotate the refresh cookie")
-	require.NotEqual(t, oldRefresh.Value, newRefresh.Value)
+	if newRefresh == nil {
+		t.Fatalf("confirm must rotate the refresh cookie: newRefresh = nil, want non-nil")
+	}
+	if newRefresh.Value == oldRefresh.Value {
+		t.Fatalf("newRefresh.Value = %q, want anything else", newRefresh.Value)
+	}
 
 	// The freshly minted chain survives and pre-change chains are revoked.
 	// Order matters: presenting a revoked token is reuse detection, which
 	// kills every chain for the user, so check the new cookie first.
 	resp, _ = request(t, "POST", base+"/v1/auth/refresh", nil, newRefresh)
-	require.Equal(t, http.StatusOK, resp.StatusCode, "the rotated cookie keeps this browser logged in")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("the rotated cookie keeps this browser logged in: resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	resp, _ = request(t, "POST", base+"/v1/auth/refresh", nil, oldRefresh)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode, "old refresh chain must be revoked")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("old refresh chain must be revoked: resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	resp, _ = request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "alice@test.dev", "password": "passwordpassword",
 	}, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode, "old email must no longer log in")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("old email must no longer log in: resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 	tokenLogin(t, base, "alice.new@test.dev", "passwordpassword")
 
 	// The code is single-use.
 	resp, _ = request(t, "POST", base+"/v1/me/email/change-confirm", map[string]any{
 		"code": "424242",
 	}, bearer)
-	require.Equal(t, http.StatusGone, resp.StatusCode)
+	if resp.StatusCode != http.StatusGone {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusGone)
+	}
 }
 
 // TestEmailChangeRequestErrors pins the request-side rejections; none of them
@@ -96,23 +124,37 @@ func TestEmailChangeRequestErrors(t *testing.T) {
 	resp, out := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
 		"new_email": "alice.new@test.dev", "password": "WRONG",
 	}, alice)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode, out)
-	require.Equal(t, "invalid_credentials", out["code"])
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusUnauthorized)
+	}
+	if out["code"] != "invalid_credentials" {
+		t.Fatalf(`out["code"] = %v, want %v`, out["code"], "invalid_credentials")
+	}
 
 	resp, out = request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
 		"new_email": "admin@test.dev", "password": "passwordpassword",
 	}, alice)
-	require.Equal(t, http.StatusConflict, resp.StatusCode, out)
-	require.Equal(t, "email_taken", out["code"])
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusConflict)
+	}
+	if out["code"] != "email_taken" {
+		t.Fatalf(`out["code"] = %v, want %v`, out["code"], "email_taken")
+	}
 
 	resp, _ = request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
 		"new_email": "alice.new@test.dev", "password": "passwordpassword",
 	}, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	n, err := ts.raw().CountVerificationTokens(context.Background(), "change_email", "", false)
-	require.NoError(t, err)
-	require.Zero(t, n, "rejected requests must not create change_email tokens")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("rejected requests must not create change_email tokens: n = %v, want empty", n)
+	}
 }
 
 // TestEmailChangeConfirmErrors pins wrong code (400), expired code (410) and
@@ -128,25 +170,41 @@ func TestEmailChangeConfirmErrors(t *testing.T) {
 	resp, _ := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
 		"new_email": "alice.new@test.dev", "password": "passwordpassword",
 	}, alice)
-	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusAccepted)
+	}
 	pinChangeEmailCode(t, ts, "111111")
 
 	resp, out := request(t, "POST", base+"/v1/me/email/change-confirm", map[string]any{
 		"code": "999999",
 	}, alice)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode, out)
-	require.Equal(t, "invalid_code", out["code"])
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusBadRequest)
+	}
+	if out["code"] != "invalid_code" {
+		t.Fatalf(`out["code"] = %v, want %v`, out["code"], "invalid_code")
+	}
 
-	require.NoError(t, ts.raw().ExpireActiveTokens(context.Background(), "change_email"))
+	if err := ts.raw().ExpireActiveTokens(context.Background(), "change_email"); err != nil {
+		t.Fatalf("ts.raw(...).ExpireActiveTokens: %v", err)
+	}
 	resp, out = request(t, "POST", base+"/v1/me/email/change-confirm", map[string]any{
 		"code": "111111",
 	}, alice)
-	require.Equal(t, http.StatusGone, resp.StatusCode, out)
-	require.Equal(t, "code_expired", out["code"])
+	if resp.StatusCode != http.StatusGone {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusGone)
+	}
+	if out["code"] != "code_expired" {
+		t.Fatalf(`out["code"] = %v, want %v`, out["code"], "code_expired")
+	}
 
 	resp, me := request(t, "GET", base+"/v1/me", nil, alice)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, "alice@test.dev", me["email"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if me["email"] != "alice@test.dev" {
+		t.Fatalf(`me["email"] = %v, want %v`, me["email"], "alice@test.dev")
+	}
 	tokenLogin(t, base, "alice@test.dev", "passwordpassword")
 }
 
@@ -164,21 +222,31 @@ func TestEmailChangeConfirmRace(t *testing.T) {
 	resp, _ := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
 		"new_email": "shared@test.dev", "password": "passwordpassword",
 	}, alice)
-	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusAccepted)
+	}
 	pinChangeEmailCode(t, ts, "121212")
 
 	resp, _ = request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
 		"new_email": "shared@test.dev", "password": "passwordpassword",
 	}, bob)
-	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusAccepted)
+	}
 	pinChangeEmailCode(t, ts, "343434")
 
 	resp, _ = request(t, "POST", base+"/v1/me/email/change-confirm", map[string]any{"code": "343434"}, bob)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	resp, out := request(t, "POST", base+"/v1/me/email/change-confirm", map[string]any{"code": "121212"}, alice)
-	require.Equal(t, http.StatusConflict, resp.StatusCode, out)
-	require.Equal(t, "email_taken", out["code"])
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusConflict)
+	}
+	if out["code"] != "email_taken" {
+		t.Fatalf(`out["code"] = %v, want %v`, out["code"], "email_taken")
+	}
 }
 
 // TestResendVerification pins that a resend invalidates the previous code and
@@ -194,39 +262,61 @@ func TestResendVerification(t *testing.T) {
 	resp, out := request(t, "POST", base+"/v1/auth/register", map[string]any{
 		"email": "dan@test.dev", "password": "passwordpassword", "display_name": "Dan",
 	}, nil)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	danID := out["user"].(map[string]any)["id"].(string)
 	pinVerificationCode(t, ts, "555555")
 
 	resp, _ = request(t, "POST", base+"/v1/auth/verify/resend", map[string]any{"email": "dan@test.dev"}, nil)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	active, err := ts.raw().CountVerificationTokens(ctx, "register", danID, true)
-	require.NoError(t, err)
-	require.Equal(t, 1, active, "resend must leave exactly one active code")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if active != 1 {
+		t.Fatalf("resend must leave exactly one active code: active = %v, want %v", active, 1)
+	}
 	bodies, err := ts.raw().OutboxBodies(ctx, "verify_register")
-	require.NoError(t, err)
-	require.Len(t, bodies, 2, "register + resend")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("register + resend: len(bodies) = %d, want %d", len(bodies), 2)
+	}
 
 	// The pre-resend code is dead.
 	resp, _ = request(t, "POST", base+"/v1/auth/verify", map[string]any{
 		"email": "dan@test.dev", "code": "555555",
 	}, nil)
-	require.NotEqual(t, http.StatusOK, resp.StatusCode, "old code must not verify after a resend")
+	if resp.StatusCode == http.StatusOK {
+		t.Fatalf("old code must not verify after a resend: resp.StatusCode = %v, want anything else", resp.StatusCode)
+	}
 
 	// The new code works.
 	pinVerificationCode(t, ts, "666666")
 	resp, _ = request(t, "POST", base+"/v1/auth/verify", map[string]any{
 		"email": "dan@test.dev", "code": "666666",
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// Unknown and already-verified emails: same 204, nothing enqueued.
 	for _, email := range []string{"ghost@test.dev", "dan@test.dev", "admin@test.dev"} {
 		resp, _ = request(t, "POST", base+"/v1/auth/verify/resend", map[string]any{"email": email}, nil)
-		require.Equal(t, http.StatusNoContent, resp.StatusCode, email)
+		if resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("%s: resp.StatusCode = %v, want %v", email, resp.StatusCode, http.StatusNoContent)
+		}
 	}
 	bodies, err = ts.raw().OutboxBodies(ctx, "verify_register")
-	require.NoError(t, err)
-	require.Len(t, bodies, 2, "no-op resends must not enqueue mail")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("no-op resends must not enqueue mail: len(bodies) = %d, want %d", len(bodies), 2)
+	}
 }

@@ -4,12 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/stretchr/testify/require"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo/sqlite"
 )
@@ -43,17 +43,27 @@ func TestSchemaParity(t *testing.T) {
 	pool, _ := startPG(ctx, t)
 	for _, q := range readMigrationsFiltered(t, ".up.sql", false) {
 		_, err := pool.Exec(ctx, q)
-		require.NoError(t, err, "applying postgres up migration")
+		if err != nil {
+			t.Fatalf("applying postgres up migration: unexpected error: %v", err)
+		}
 	}
 	pg := pgShape(ctx, t, pool)
 	lite := sqliteShape(ctx, t)
 	// Guard against a vacuous pass (e.g. an introspection query matching nothing).
-	require.Greater(t, len(pg.columns), 10, "postgres introspection found too few tables")
-	require.NotEmpty(t, pg.indexes, "postgres introspection found no indexes")
-	require.NotEmpty(t, pg.uniques, "postgres introspection found no unique constraints")
+	if got := len(pg.columns); got <= 10 {
+		t.Fatalf("postgres introspection found too few tables: len(pg.columns) = %v, want > %v", got, 10)
+	}
+	if len(pg.indexes) == 0 {
+		t.Fatalf("postgres introspection found no indexes: pg.indexes is empty, want non-empty")
+	}
+	if len(pg.uniques) == 0 {
+		t.Fatalf("postgres introspection found no unique constraints: pg.uniques is empty, want non-empty")
+	}
 
 	t.Run("tables", func(t *testing.T) {
-		require.Equal(t, sortedKeys(pg.columns), sortedKeys(lite.columns))
+		if got, want := sortedKeys(lite.columns), sortedKeys(pg.columns); !reflect.DeepEqual(got, want) {
+			t.Fatalf("sortedKeys(lite.columns) = %v, want %v", got, want)
+		}
 	})
 
 	t.Run("columns", func(t *testing.T) {
@@ -81,15 +91,21 @@ func TestSchemaParity(t *testing.T) {
 	})
 
 	t.Run("primary_keys", func(t *testing.T) {
-		require.Equal(t, pg.pks, lite.pks)
+		if !reflect.DeepEqual(lite.pks, pg.pks) {
+			t.Fatalf("lite.pks = %v, want %v", lite.pks, pg.pks)
+		}
 	})
 
 	t.Run("unique_constraints", func(t *testing.T) {
-		require.Equal(t, pg.uniques, lite.uniques)
+		if !reflect.DeepEqual(lite.uniques, pg.uniques) {
+			t.Fatalf("lite.uniques = %v, want %v", lite.uniques, pg.uniques)
+		}
 	})
 
 	t.Run("index_names", func(t *testing.T) {
-		require.Equal(t, pg.indexes, lite.indexes)
+		if !reflect.DeepEqual(lite.indexes, pg.indexes) {
+			t.Fatalf("lite.indexes = %v, want %v", lite.indexes, pg.indexes)
+		}
 	})
 }
 
@@ -104,14 +120,20 @@ func pgShape(ctx context.Context, t *testing.T, pool *pgxpool.Pool) schemaShape 
 		  ON t.table_schema = c.table_schema AND t.table_name = c.table_name
 		WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
 		  AND c.table_name <> 'schema_migrations'`)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	for rows.Next() {
 		var tbl, col string
 		var notNull bool
-		require.NoError(t, rows.Scan(&tbl, &col, &notNull))
+		if err := rows.Scan(&tbl, &col, &notNull); err != nil {
+			t.Fatalf("rows.Scan(&tbl, &col, &notNull): %v", err)
+		}
 		addCol(s.columns, tbl, col, notNull)
 	}
-	require.NoError(t, rows.Err())
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows.Err(): %v", err)
+	}
 
 	// Primary key and unique constraints, columns sorted per constraint.
 	rows, err = pool.Query(ctx, `
@@ -124,17 +146,23 @@ func pgShape(ctx context.Context, t *testing.T, pool *pgxpool.Pool) schemaShape 
 		WHERE ns.nspname = 'public' AND con.contype IN ('p', 'u')
 		  AND rel.relname <> 'schema_migrations'
 		GROUP BY rel.relname, con.conname, con.contype`)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	for rows.Next() {
 		var tbl, typ, cols string
-		require.NoError(t, rows.Scan(&tbl, &typ, &cols))
+		if err := rows.Scan(&tbl, &typ, &cols); err != nil {
+			t.Fatalf("rows.Scan(&tbl, &typ, &cols): %v", err)
+		}
 		if typ == "p" {
 			s.pks[tbl] = cols
 		} else {
 			s.uniques[tbl] = append(s.uniques[tbl], cols)
 		}
 	}
-	require.NoError(t, rows.Err())
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows.Err(): %v", err)
+	}
 	sortUniques(s.uniques)
 
 	// Explicit indexes: exclude those backing PK/UNIQUE constraints.
@@ -146,13 +174,19 @@ func pgShape(ctx context.Context, t *testing.T, pool *pgxpool.Pool) schemaShape 
 		    JOIN pg_class ic ON ic.oid = con.conindid
 		    WHERE ic.relname = i.indexname AND con.contype IN ('p', 'u'))
 		ORDER BY 1`)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	for rows.Next() {
 		var name string
-		require.NoError(t, rows.Scan(&name))
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("rows.Scan(&name): %v", err)
+		}
 		s.indexes = append(s.indexes, name)
 	}
-	require.NoError(t, rows.Err())
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows.Err(): %v", err)
+	}
 	return s
 }
 
@@ -162,10 +196,14 @@ func sqliteShape(ctx context.Context, t *testing.T) schemaShape {
 	// same file through the driver it registers.
 	dsn := "file:" + filepath.Join(t.TempDir(), "parity.db")
 	store, err := sqlite.Open(ctx, dsn, nil)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	t.Cleanup(store.Close)
 	db, err := sql.Open("sqlite", dsn)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	t.Cleanup(func() { _ = db.Close() })
 
 	s := schemaShape{columns: map[string]map[string]bool{}, pks: map[string]string{}, uniques: map[string][]string{}}
@@ -176,11 +214,15 @@ func sqliteShape(ctx context.Context, t *testing.T) schemaShape {
 		SELECT m.name, p.name, p."notnull", p.pk
 		FROM sqlite_master m, pragma_table_info(m.name) p
 		WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'`)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	for rows.Next() {
 		var tbl, col string
 		var notNull, pk int
-		require.NoError(t, rows.Scan(&tbl, &col, &notNull, &pk))
+		if err := rows.Scan(&tbl, &col, &notNull, &pk); err != nil {
+			t.Fatalf("rows.Scan(&tbl, &col, &notNull, &pk): %v", err)
+		}
 		// PK columns count as NOT NULL (implicit on Postgres). Note: SQLite still
 		// accepts NULL in a TEXT PK not declared NOT NULL (legacy quirk).
 		addCol(s.columns, tbl, col, notNull == 1 || pk > 0)
@@ -188,7 +230,9 @@ func sqliteShape(ctx context.Context, t *testing.T) schemaShape {
 			pkCols[tbl] = append(pkCols[tbl], col)
 		}
 	}
-	require.NoError(t, rows.Err())
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows.Err(): %v", err)
+	}
 	for tbl, cols := range pkCols {
 		sort.Strings(cols)
 		s.pks[tbl] = strings.Join(cols, ",")
@@ -202,28 +246,40 @@ func sqliteShape(ctx context.Context, t *testing.T) schemaShape {
 		     pragma_index_info(il.name) ii
 		WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND il.origin = 'u'
 		GROUP BY m.name, il.name`)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	for rows.Next() {
 		var tbl, cols string
-		require.NoError(t, rows.Scan(&tbl, &cols))
+		if err := rows.Scan(&tbl, &cols); err != nil {
+			t.Fatalf("rows.Scan(&tbl, &cols): %v", err)
+		}
 		parts := strings.Split(cols, ",")
 		sort.Strings(parts)
 		s.uniques[tbl] = append(s.uniques[tbl], strings.Join(parts, ","))
 	}
-	require.NoError(t, rows.Err())
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows.Err(): %v", err)
+	}
 	sortUniques(s.uniques)
 
 	// Explicit indexes have SQL; autoindexes (PK/UNIQUE) have NULL sql.
 	rows, err = db.QueryContext(ctx, `
 		SELECT name FROM sqlite_master
 		WHERE type = 'index' AND sql IS NOT NULL ORDER BY 1`)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	for rows.Next() {
 		var name string
-		require.NoError(t, rows.Scan(&name))
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("rows.Scan(&name): %v", err)
+		}
 		s.indexes = append(s.indexes, name)
 	}
-	require.NoError(t, rows.Err())
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows.Err(): %v", err)
+	}
 	return s
 }
 

@@ -5,7 +5,6 @@ import (
 	"uuid"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSimplifyTwoWay(t *testing.T) {
@@ -15,10 +14,18 @@ func TestSimplifyTwoWay(t *testing.T) {
 		{UserID: a, NetCents: 100},
 		{UserID: b, NetCents: -100},
 	})
-	require.Len(t, debts, 1)
-	require.Equal(t, b, debts[0].FromUserID)
-	require.Equal(t, a, debts[0].ToUserID)
-	require.EqualValues(t, 100, debts[0].AmountCents)
+	if len(debts) != 1 {
+		t.Fatalf("len(debts) = %d, want %d", len(debts), 1)
+	}
+	if debts[0].FromUserID != b {
+		t.Fatalf("debts[0].FromUserID = %v, want %v", debts[0].FromUserID, b)
+	}
+	if debts[0].ToUserID != a {
+		t.Fatalf("debts[0].ToUserID = %v, want %v", debts[0].ToUserID, a)
+	}
+	if debts[0].AmountCents != 100 {
+		t.Fatalf("debts[0].AmountCents = %v, want %v", debts[0].AmountCents, 100)
+	}
 }
 
 func TestSimplifyChain(t *testing.T) {
@@ -32,18 +39,26 @@ func TestSimplifyChain(t *testing.T) {
 		{UserID: c, NetCents: -150},
 	})
 	// Expect two transfers from C: one to A for 100 and one to B for 50.
-	require.Len(t, debts, 2)
+	if len(debts) != 2 {
+		t.Fatalf("len(debts) = %d, want %d", len(debts), 2)
+	}
 	var total int64
 	for _, d := range debts {
-		require.Equal(t, c, d.FromUserID)
+		if d.FromUserID != c {
+			t.Fatalf("d.FromUserID = %v, want %v", d.FromUserID, c)
+		}
 		total += d.AmountCents
 	}
-	require.EqualValues(t, 150, total)
+	if total != 150 {
+		t.Fatalf("total = %v, want %v", total, 150)
+	}
 }
 
 func TestSimplifyAllSettled(t *testing.T) {
-	require.Empty(t, Simplify([]repo.NetBalance{
+	if got := Simplify([]repo.NetBalance{
 		{UserID: uuid.New(), NetCents: 0},
 		{UserID: uuid.New(), NetCents: 0},
-	}))
+	}); len(got) != 0 {
+		t.Fatalf("Simplify([]repo.NetBalance{ {UserID: uuid.New(), NetCents: 0}, {UserID: uuid.New(), NetCents: 0}, }) = %v, want empty", got)
+	}
 }

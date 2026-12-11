@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // postRaw sends body bytes verbatim, so tests can build JSON that a normal
@@ -14,11 +12,15 @@ import (
 func postRaw(t *testing.T, method, url, body string, cred *http.Cookie) (int, map[string]any) {
 	t.Helper()
 	req, err := http.NewRequest(method, url, strings.NewReader(body))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	applyAuth(req, cred)
 	resp, err := testHTTPClient.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	defer func() { _ = resp.Body.Close() }()
 	var out map[string]any
 	_ = jsonv2.UnmarshalRead(resp.Body, &out)
@@ -60,17 +62,29 @@ func TestStrictJSONBodyShape(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status, out := postRaw(t, tc.method, tc.url, tc.body, tc.cred)
-			require.Equal(t, http.StatusBadRequest, status, out)
-			require.Equal(t, "bad_request", out["code"])
+			if status != http.StatusBadRequest {
+				t.Fatalf("%+v: status = %v, want %v", out, status, http.StatusBadRequest)
+			}
+			if out["code"] != "bad_request" {
+				t.Fatalf(`out["code"] = %v, want %v`, out["code"], "bad_request")
+			}
 			msg, _ := out["message"].(string)
-			require.Contains(t, msg, tc.want)
-			require.NotContains(t, msg, "apigen.", "must not leak Go type names")
-			require.NotContains(t, msg, "Go ", "must not leak Go type names")
+			if !strings.Contains(msg, tc.want) {
+				t.Fatalf("msg = %q, want it to contain %v", msg, tc.want)
+			}
+			if strings.Contains(msg, "apigen.") {
+				t.Fatalf("must not leak Go type names: msg = %q, want it not to contain %v", msg, "apigen.")
+			}
+			if strings.Contains(msg, "Go ") {
+				t.Fatalf("must not leak Go type names: msg = %q, want it not to contain %v", msg, "Go ")
+			}
 		})
 	}
 
 	// Sanity: the same endpoint still accepts a well-formed body.
 	status, out := postRaw(t, "POST", base+"/v1/auth/token",
 		`{"email":"alice@test.dev","password":"passwordpassword"}`, nil)
-	require.Equal(t, http.StatusOK, status, out)
+	if status != http.StatusOK {
+		t.Fatalf("%+v: status = %v, want %v", out, status, http.StatusOK)
+	}
 }

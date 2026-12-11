@@ -2,18 +2,19 @@ package server_test
 
 import (
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"uuid"
-
-	"github.com/stretchr/testify/require"
 )
 
 // putSMTP configures SMTP through the admin API and returns the response.
 func putSMTP(t *testing.T, base string, admin *http.Cookie, body map[string]any) map[string]any {
 	t.Helper()
 	resp, out := request(t, "PUT", base+"/v1/admin/smtp", body, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
 	return out
 }
 
@@ -28,9 +29,13 @@ func TestAdminSmtpTestEndpoints(t *testing.T) {
 
 	// Not configured: both 404.
 	resp, out := request(t, "POST", base+"/v1/admin/smtp/test", nil, admin)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNotFound)
+	}
 	resp, out = request(t, "POST", base+"/v1/admin/smtp/send-test", nil, admin)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNotFound)
+	}
 
 	smtpSrv := startFakeSMTP(t)
 	putSMTP(t, base, admin, map[string]any{
@@ -41,32 +46,60 @@ func TestAdminSmtpTestEndpoints(t *testing.T) {
 	// Authz: a regular user is forbidden, anonymous is unauthorized.
 	for _, path := range []string{"/v1/admin/smtp/test", "/v1/admin/smtp/send-test"} {
 		resp, _ = request(t, "POST", base+path, nil, user)
-		require.Equal(t, http.StatusForbidden, resp.StatusCode, path)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("%s: resp.StatusCode = %v, want %v", path, resp.StatusCode, http.StatusForbidden)
+		}
 		resp, _ = request(t, "POST", base+path, nil, nil)
-		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, path)
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("%s: resp.StatusCode = %v, want %v", path, resp.StatusCode, http.StatusUnauthorized)
+		}
 	}
-	require.Empty(t, smtpSrv.messages(), "denied callers must not trigger a send")
+	if got := smtpSrv.messages(); len(got) != 0 {
+		t.Fatalf("denied callers must not trigger a send: smtpSrv.messages() = %v, want empty", got)
+	}
 
 	// Healthy server.
 	resp, out = request(t, "POST", base+"/v1/admin/smtp/test", nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, true, out["success"], out)
-	require.Nil(t, out["error"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["success"] != true {
+		t.Fatalf(`%+v: out["success"] = %v, want %v`, out, out["success"], true)
+	}
+	if out["error"] != nil {
+		t.Fatalf(`out["error"] = %v, want nil`, out["error"])
+	}
 
 	resp, out = request(t, "POST", base+"/v1/admin/smtp/send-test", nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, true, out["success"], out)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["success"] != true {
+		t.Fatalf(`%+v: out["success"] = %v, want %v`, out, out["success"], true)
+	}
 	msgs := smtpSrv.messages()
-	require.Len(t, msgs, 1)
-	require.Equal(t, []string{"admin@test.dev"}, msgs[0].To, "test email goes to the admin's own address")
+	if len(msgs) != 1 {
+		t.Fatalf("len(msgs) = %d, want %d", len(msgs), 1)
+	}
+	if want := []string{"admin@test.dev"}; !reflect.DeepEqual(msgs[0].To, want) {
+		t.Fatalf("test email goes to the admin's own address: msgs[0].To = %v, want %v", msgs[0].To, want)
+	}
 
 	// Rejecting server: the NOOP probe still passes, the real send reports the 5xx.
 	smtpSrv.setReject(true)
 	resp, out = request(t, "POST", base+"/v1/admin/smtp/send-test", nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, false, out["success"], out)
-	require.Contains(t, out["error"], "550")
-	require.Len(t, smtpSrv.messages(), 1)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["success"] != false {
+		t.Fatalf(`%+v: out["success"] = %v, want %v`, out, out["success"], false)
+	}
+	if got, _ := out["error"].(string); !strings.Contains(got, "550") {
+		t.Fatalf(`out["error"] = %q, want it to contain %v`, got, "550")
+	}
+	if got := smtpSrv.messages(); len(got) != 1 {
+		t.Fatalf("len(smtpSrv.messages()) = %d, want %d", len(got), 1)
+	}
 
 	// Unreachable host: both report failure with a short code.
 	putSMTP(t, base, admin, map[string]any{
@@ -74,14 +107,26 @@ func TestAdminSmtpTestEndpoints(t *testing.T) {
 		"from_address": "noreply@example.test", "tls_mode": "none",
 	})
 	resp, out = request(t, "POST", base+"/v1/admin/smtp/test", nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, false, out["success"], out)
-	require.Equal(t, "dial_timeout", out["error"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["success"] != false {
+		t.Fatalf(`%+v: out["success"] = %v, want %v`, out, out["success"], false)
+	}
+	if out["error"] != "dial_timeout" {
+		t.Fatalf(`out["error"] = %v, want %v`, out["error"], "dial_timeout")
+	}
 
 	resp, out = request(t, "POST", base+"/v1/admin/smtp/send-test", nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, false, out["success"], out)
-	require.Contains(t, out["error"], "dial")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["success"] != false {
+		t.Fatalf(`%+v: out["success"] = %v, want %v`, out, out["success"], false)
+	}
+	if got, _ := out["error"].(string); !strings.Contains(got, "dial") {
+		t.Fatalf(`out["error"] = %q, want it to contain %v`, got, "dial")
+	}
 }
 
 // TestAdminGetUserDetail asserts GET /v1/admin/users/{id} returns the user's
@@ -93,31 +138,61 @@ func TestAdminGetUserDetail(t *testing.T) {
 	bob, bobCookie := registerUser(t, base, "bob@test.dev", "passwordpassword", "Bob")
 
 	resp, out := request(t, "GET", base+"/v1/admin/users/"+bob["id"].(string), nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, bob["id"], out["id"])
-	require.Equal(t, "bob@test.dev", out["email"])
-	require.Equal(t, "Bob", out["display_name"])
-	require.Equal(t, "user", out["role"])
-	require.Equal(t, false, out["has_avatar"])
-	require.EqualValues(t, 1, out["week_start"])
-	require.NotEmpty(t, out["created_at"])
-	require.Nil(t, out["deleted_at"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if !reflect.DeepEqual(out["id"], bob["id"]) {
+		t.Fatalf(`out["id"] = %v, want %v`, out["id"], bob["id"])
+	}
+	if out["email"] != "bob@test.dev" {
+		t.Fatalf(`out["email"] = %v, want %v`, out["email"], "bob@test.dev")
+	}
+	if out["display_name"] != "Bob" {
+		t.Fatalf(`out["display_name"] = %v, want %v`, out["display_name"], "Bob")
+	}
+	if out["role"] != "user" {
+		t.Fatalf(`out["role"] = %v, want %v`, out["role"], "user")
+	}
+	if out["has_avatar"] != false {
+		t.Fatalf(`out["has_avatar"] = %v, want %v`, out["has_avatar"], false)
+	}
+	if got, ok := out["week_start"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["week_start"] = %v, want %v`, out["week_start"], 1)
+	}
+	if got, _ := out["created_at"].(string); got == "" {
+		t.Fatalf(`out["created_at"] = %v, want a non-empty string`, out["created_at"])
+	}
+	if out["deleted_at"] != nil {
+		t.Fatalf(`out["deleted_at"] = %v, want nil`, out["deleted_at"])
+	}
 	for _, k := range []string{"password", "password_hash", "email_hash", "email_encrypted"} {
-		require.NotContains(t, out, k)
+		if _, ok := out[k]; ok {
+			t.Fatalf("out = %v, want it not to contain %v", out, k)
+		}
 	}
 
 	resp, out = request(t, "GET", base+"/v1/admin/users/"+adminUser["id"].(string), nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, "admin", out["role"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["role"] != "admin" {
+		t.Fatalf(`out["role"] = %v, want %v`, out["role"], "admin")
+	}
 
 	resp, out = request(t, "GET", base+"/v1/admin/users/"+uuid.New().String(), nil, admin)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNotFound)
+	}
 
 	resp, _ = request(t, "GET", base+"/v1/admin/users/not-a-uuid", nil, admin)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	resp, _ = request(t, "GET", base+"/v1/admin/users/"+bob["id"].(string), nil, bobCookie)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 }
 
 // TestAdminGetSmtp asserts GET /v1/admin/smtp is 404 until configured, then
@@ -129,7 +204,9 @@ func TestAdminGetSmtp(t *testing.T) {
 	_, user := registerUser(t, base, "user@test.dev", "passwordpassword", "User")
 
 	resp, out := request(t, "GET", base+"/v1/admin/smtp", nil, admin)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNotFound)
+	}
 
 	const secret = "sup3r-s3cret-smtp-pass"
 	put := putSMTP(t, base, admin, map[string]any{
@@ -137,24 +214,52 @@ func TestAdminGetSmtp(t *testing.T) {
 		"from_address": "noreply@example.test", "tls_mode": "none",
 		"smtp_password": secret, "allow_plaintext_credentials": true,
 	})
-	require.Equal(t, true, put["password_set"])
+	if put["password_set"] != true {
+		t.Fatalf(`put["password_set"] = %v, want %v`, put["password_set"], true)
+	}
 
 	resp, raw := rawRequest(t, "GET", base+"/v1/admin/smtp", nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
-	require.NotContains(t, string(raw), secret, "SMTP password must never be returned")
-	require.False(t, strings.Contains(string(raw), "smtp_password"))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: resp.StatusCode = %v, want %v", string(raw), resp.StatusCode, http.StatusOK)
+	}
+	if strings.Contains(string(raw), secret) {
+		t.Fatalf("SMTP password must never be returned: string(raw) = %q, want it not to contain %v", string(raw), secret)
+	}
+	if strings.Contains(string(raw), "smtp_password") {
+		t.Fatalf(`strings.Contains(string(raw), "smtp_password") = true, want false`)
+	}
 
 	resp, out = request(t, "GET", base+"/v1/admin/smtp", nil, admin)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, "mail.example.test", out["host"])
-	require.EqualValues(t, 587, out["port"])
-	require.Equal(t, "mailer", out["username"])
-	require.Equal(t, "noreply@example.test", out["from_address"])
-	require.Equal(t, "none", out["tls_mode"])
-	require.Equal(t, true, out["password_set"])
-	require.Equal(t, adminUser["id"], out["updated_by"])
-	require.NotEmpty(t, out["updated_at"])
-	require.NotContains(t, out, "password")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["host"] != "mail.example.test" {
+		t.Fatalf(`out["host"] = %v, want %v`, out["host"], "mail.example.test")
+	}
+	if got, ok := out["port"].(float64); !ok || got != 587 {
+		t.Fatalf(`out["port"] = %v, want %v`, out["port"], 587)
+	}
+	if out["username"] != "mailer" {
+		t.Fatalf(`out["username"] = %v, want %v`, out["username"], "mailer")
+	}
+	if out["from_address"] != "noreply@example.test" {
+		t.Fatalf(`out["from_address"] = %v, want %v`, out["from_address"], "noreply@example.test")
+	}
+	if out["tls_mode"] != "none" {
+		t.Fatalf(`out["tls_mode"] = %v, want %v`, out["tls_mode"], "none")
+	}
+	if out["password_set"] != true {
+		t.Fatalf(`out["password_set"] = %v, want %v`, out["password_set"], true)
+	}
+	if !reflect.DeepEqual(out["updated_by"], adminUser["id"]) {
+		t.Fatalf(`out["updated_by"] = %v, want %v`, out["updated_by"], adminUser["id"])
+	}
+	if got, _ := out["updated_at"].(string); got == "" {
+		t.Fatalf(`out["updated_at"] = %v, want a non-empty string`, out["updated_at"])
+	}
+	if _, ok := out["password"]; ok {
+		t.Fatalf("out = %v, want it not to contain %v", out, "password")
+	}
 
 	// A null smtp_password keeps the stored one; still never echoed.
 	put = putSMTP(t, base, admin, map[string]any{
@@ -162,11 +267,19 @@ func TestAdminGetSmtp(t *testing.T) {
 		"from_address": "noreply@example.test", "tls_mode": "none",
 		"smtp_password": nil, "allow_plaintext_credentials": true,
 	})
-	require.Equal(t, true, put["password_set"])
-	require.EqualValues(t, 2525, put["port"])
+	if put["password_set"] != true {
+		t.Fatalf(`put["password_set"] = %v, want %v`, put["password_set"], true)
+	}
+	if got, ok := put["port"].(float64); !ok || got != 2525 {
+		t.Fatalf(`put["port"] = %v, want %v`, put["port"], 2525)
+	}
 
 	resp, _ = request(t, "GET", base+"/v1/admin/smtp", nil, user)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 	resp, _ = request(t, "GET", base+"/v1/admin/smtp", nil, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 }

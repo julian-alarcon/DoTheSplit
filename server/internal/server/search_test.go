@@ -3,10 +3,10 @@ package server_test
 import (
 	"net/http"
 	"net/url"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestSearchEndpoint covers the cross-group /v1/search contract: substring
@@ -30,25 +30,35 @@ func TestSearchEndpoint(t *testing.T) {
 	// Two groups Alice belongs to. Carol is in neither.
 	resp, gA := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "GroupAlpha"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	groupA := gA["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupA+"/members",
 		map[string]any{"email": "search-b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	resp, gB := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "GroupBeta"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	groupB := gB["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupB+"/members",
 		map[string]any{"email": "search-b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// A group Alice does NOT belong to (Carol owns it). Used to verify a stray
 	// group_id from another instance is silently ignored, not an error.
 	resp, gC := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "GroupCarol"}, cookieC)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	groupC := gC["id"].(string)
 
 	t0 := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
@@ -71,7 +81,9 @@ func TestSearchEndpoint(t *testing.T) {
 			c = cookieB
 		}
 		resp, e := request(t, "POST", base+"/v1/groups/"+group+"/expenses", body, c)
-		require.Equal(t, http.StatusCreated, resp.StatusCode, e)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("%+v: resp.StatusCode = %v, want %v", e, resp.StatusCode, http.StatusCreated)
+		}
 		return e["id"].(string)
 	}
 
@@ -89,7 +101,9 @@ func TestSearchEndpoint(t *testing.T) {
 		"note":         "PIZZA tab leftovers",
 		"settled_at":   t0.Add(5 * time.Hour).Format(time.RFC3339Nano),
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, sBody)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", sBody, resp.StatusCode, http.StatusCreated)
+	}
 	settlePizza := sBody["id"].(string)
 
 	// A non-matching settlement.
@@ -99,12 +113,16 @@ func TestSearchEndpoint(t *testing.T) {
 		"note":         "rent",
 		"settled_at":   t0.Add(6 * time.Hour).Format(time.RFC3339Nano),
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// A soft-deleted expense that *would* match, to confirm exclusion.
 	deleted := mkExpense(groupA, "A", userA["id"].(string), "Pizza takeout (cancelled)", "", 999, 7)
 	resp, _ = request(t, "DELETE", base+"/v1/expenses/"+deleted, nil, cookieA)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	collectIDs := func(items []any) (expIDs, setIDs []string) {
 		for _, raw := range items {
@@ -121,12 +139,20 @@ func TestSearchEndpoint(t *testing.T) {
 
 	// 1) Cross-group, no filter: 4 hits (3 expenses + 1 settlement).
 	resp, body := request(t, "GET", base+"/v1/search?q=pizza", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	items := body["items"].([]any)
-	require.Len(t, items, 4)
+	if len(items) != 4 {
+		t.Fatalf("len(items) = %d, want %d", len(items), 4)
+	}
 	expIDs, setIDs := collectIDs(items)
-	require.ElementsMatch(t, []string{pizzaDesc, pizzaNote, pizzaB}, expIDs)
-	require.ElementsMatch(t, []string{settlePizza}, setIDs)
+	if got, want := slices.Sorted(slices.Values(expIDs)), slices.Sorted(slices.Values([]string{pizzaDesc, pizzaNote, pizzaB})); !slices.Equal(got, want) {
+		t.Fatalf("expIDs = %v, want (any order) %v", got, want)
+	}
+	if got, want := slices.Sorted(slices.Values(setIDs)), slices.Sorted(slices.Values([]string{settlePizza})); !slices.Equal(got, want) {
+		t.Fatalf("setIDs = %v, want (any order) %v", got, want)
+	}
 	// Ordering: occurred_at descending across groups. settlePizza (off=5) is
 	// newest, pizzaB (off=4) next, pizzaNote (off=2), pizzaDesc (off=1) last.
 	gotIDs := make([]string, 0, len(items))
@@ -138,56 +164,86 @@ func TestSearchEndpoint(t *testing.T) {
 			gotIDs = append(gotIDs, s["id"].(string))
 		}
 	}
-	require.Equal(t, []string{settlePizza, pizzaB, pizzaNote, pizzaDesc}, gotIDs)
+	if want := []string{settlePizza, pizzaB, pizzaNote, pizzaDesc}; !reflect.DeepEqual(gotIDs, want) {
+		t.Fatalf("gotIDs = %v, want %v", gotIDs, want)
+	}
 	// Groups field returns both Alice's groups (member-only).
 	gs := body["groups"].([]any)
 	gotGroups := map[string]bool{}
 	for _, g := range gs {
 		gotGroups[g.(map[string]any)["id"].(string)] = true
 	}
-	require.Equal(t, map[string]bool{groupA: true, groupB: true}, gotGroups)
+	if want := map[string]bool{groupA: true, groupB: true}; !reflect.DeepEqual(gotGroups, want) {
+		t.Fatalf("gotGroups = %v, want %v", gotGroups, want)
+	}
 
 	// 2) group_id filter narrows to GroupBeta.
 	u := base + "/v1/search?q=pizza&group_id=" + url.QueryEscape(groupB)
 	resp, body = request(t, "GET", u, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	items = body["items"].([]any)
-	require.Len(t, items, 2)
+	if len(items) != 2 {
+		t.Fatalf("len(items) = %d, want %d", len(items), 2)
+	}
 	expIDs, setIDs = collectIDs(items)
-	require.ElementsMatch(t, []string{pizzaB}, expIDs)
-	require.ElementsMatch(t, []string{settlePizza}, setIDs)
+	if got, want := slices.Sorted(slices.Values(expIDs)), slices.Sorted(slices.Values([]string{pizzaB})); !slices.Equal(got, want) {
+		t.Fatalf("expIDs = %v, want (any order) %v", got, want)
+	}
+	if got, want := slices.Sorted(slices.Values(setIDs)), slices.Sorted(slices.Values([]string{settlePizza})); !slices.Equal(got, want) {
+		t.Fatalf("setIDs = %v, want (any order) %v", got, want)
+	}
 
 	// 3) Stray group_id the actor doesn't belong to is silently ignored: when
 	// they pass *only* the foreign id, the effective set is empty, which
 	// returns an empty result without 4xx.
 	u = base + "/v1/search?q=pizza&group_id=" + url.QueryEscape(groupC)
 	resp, body = request(t, "GET", u, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, body["items"])
-	require.Empty(t, body["groups"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["items"].([]any); body["items"] != nil && (!ok || len(got) != 0) {
+		t.Fatalf(`body["items"] = %v, want empty`, body["items"])
+	}
+	if got, ok := body["groups"].([]any); body["groups"] != nil && (!ok || len(got) != 0) {
+		t.Fatalf(`body["groups"] = %v, want empty`, body["groups"])
+	}
 
 	// 4) Carol can't see Alice's hits at all. She is in groupC only, which has
 	// no expenses, so the feed is empty even with a generic substring.
 	resp, body = request(t, "GET", base+"/v1/search?q=pizza", nil, cookieC)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, body["items"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["items"].([]any); body["items"] != nil && (!ok || len(got) != 0) {
+		t.Fatalf(`body["items"] = %v, want empty`, body["items"])
+	}
 
 	// 5) Min-length: q < 2 chars is a 400, not a 200 with everything.
 	resp, _ = request(t, "GET", base+"/v1/search?q=p", nil, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// 6) ILIKE wildcards are escaped: a literal "%" in the query should match
 	// nothing rather than acting as a wildcard.
 	resp, body = request(t, "GET", base+"/v1/search?q="+url.QueryEscape("%%"), nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, body["items"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["items"].([]any); body["items"] != nil && (!ok || len(got) != 0) {
+		t.Fatalf(`body["items"] = %v, want empty`, body["items"])
+	}
 
 	// --- category_id filter ---
 	// Pick two distinct categories to assign to fresh pizza expenses, then
 	// verify category_id narrows to the matching expense and excludes the
 	// "PIZZA tab leftovers" settlement.
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	var groceriesID, trainID, otherID string
 	for _, c := range cats {
 		switch c["slug"] {
@@ -199,9 +255,15 @@ func TestSearchEndpoint(t *testing.T) {
 			otherID = c["id"].(string)
 		}
 	}
-	require.NotEmpty(t, groceriesID)
-	require.NotEmpty(t, trainID)
-	require.NotEmpty(t, otherID)
+	if groceriesID == "" {
+		t.Fatalf("groceriesID is empty, want non-empty")
+	}
+	if trainID == "" {
+		t.Fatalf("trainID is empty, want non-empty")
+	}
+	if otherID == "" {
+		t.Fatalf("otherID is empty, want non-empty")
+	}
 
 	mkExpenseCat := func(group, payerID, desc string, amt int64, off int, catID string) string {
 		body := map[string]any{
@@ -216,7 +278,9 @@ func TestSearchEndpoint(t *testing.T) {
 			},
 		}
 		resp, e := request(t, "POST", base+"/v1/groups/"+group+"/expenses", body, cookieA)
-		require.Equal(t, http.StatusCreated, resp.StatusCode, e)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("%+v: resp.StatusCode = %v, want %v", e, resp.StatusCode, http.StatusCreated)
+		}
 		return e["id"].(string)
 	}
 	pizzaGroceries := mkExpenseCat(groupA, userA["id"].(string), "Pizza grocery run", 1100, 10, groceriesID)
@@ -226,16 +290,26 @@ func TestSearchEndpoint(t *testing.T) {
 	// excluded even though its note matches the substring.
 	u = base + "/v1/search?q=pizza&category_id=" + url.QueryEscape(groceriesID)
 	resp, body = request(t, "GET", u, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	expIDs, setIDs = collectIDs(body["items"].([]any))
-	require.ElementsMatch(t, []string{pizzaGroceries}, expIDs)
-	require.Empty(t, setIDs, "settlements must be excluded when category_id is set")
+	if got, want := slices.Sorted(slices.Values(expIDs)), slices.Sorted(slices.Values([]string{pizzaGroceries})); !slices.Equal(got, want) {
+		t.Fatalf("expIDs = %v, want (any order) %v", got, want)
+	}
+	if len(setIDs) != 0 {
+		t.Fatalf("settlements must be excluded when category_id is set: setIDs = %v, want empty", setIDs)
+	}
 
 	// 8) Unknown category id silently yields zero matches.
 	u = base + "/v1/search?q=pizza&category_id=" + url.QueryEscape("00000000-0000-0000-0000-000000000001")
 	resp, body = request(t, "GET", u, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, body["items"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["items"].([]any); body["items"] != nil && (!ok || len(got) != 0) {
+		t.Fatalf(`body["items"] = %v, want empty`, body["items"])
+	}
 
 	// 9) q + group_id + category_id intersect: only pizzaTrain (in GroupBeta
 	// AND tagged 'train') survives.
@@ -243,15 +317,23 @@ func TestSearchEndpoint(t *testing.T) {
 		"&group_id=" + url.QueryEscape(groupB) +
 		"&category_id=" + url.QueryEscape(trainID)
 	resp, body = request(t, "GET", u, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	expIDs, setIDs = collectIDs(body["items"].([]any))
-	require.ElementsMatch(t, []string{pizzaTrain}, expIDs)
-	require.Empty(t, setIDs)
+	if got, want := slices.Sorted(slices.Values(expIDs)), slices.Sorted(slices.Values([]string{pizzaTrain})); !slices.Equal(got, want) {
+		t.Fatalf("expIDs = %v, want (any order) %v", got, want)
+	}
+	if len(setIDs) != 0 {
+		t.Fatalf("setIDs = %v, want empty", setIDs)
+	}
 
 	// 10) Malformed category_id is a 400 (not silently dropped) - matches the
 	// group_id parsing convention in the same handler.
 	resp, _ = request(t, "GET", base+"/v1/search?q=pizza&category_id=not-a-uuid", nil, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// --- available_category_ids ---
 	// The set of distinct categories present among matching expenses must be
@@ -271,27 +353,45 @@ func TestSearchEndpoint(t *testing.T) {
 	// 11) No category filter: all three categories in the q-matching set are
 	// reported.
 	resp, body = request(t, "GET", base+"/v1/search?q=pizza", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.ElementsMatch(t, []string{otherID, groceriesID, trainID}, collectAvailable(body))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, want := slices.Sorted(slices.Values(collectAvailable(body))), slices.Sorted(slices.Values([]string{otherID, groceriesID, trainID})); !slices.Equal(got, want) {
+		t.Fatalf("collectAvailable(body) = %v, want (any order) %v", got, want)
+	}
 
 	// 12) `available_category_ids` is INDEPENDENT of the active category
 	// filter - the client needs to know what other categories the user could
 	// switch to even after they've narrowed.
 	u = base + "/v1/search?q=pizza&category_id=" + url.QueryEscape(groceriesID)
 	resp, body = request(t, "GET", u, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.ElementsMatch(t, []string{otherID, groceriesID, trainID}, collectAvailable(body))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, want := slices.Sorted(slices.Values(collectAvailable(body))), slices.Sorted(slices.Values([]string{otherID, groceriesID, trainID})); !slices.Equal(got, want) {
+		t.Fatalf("collectAvailable(body) = %v, want (any order) %v", got, want)
+	}
 
 	// 13) But it DOES respect the group_id filter: GroupBeta only contains
 	// pizzaB (other) and pizzaTrain (train); groceries is GroupAlpha-only.
 	u = base + "/v1/search?q=pizza&group_id=" + url.QueryEscape(groupB)
 	resp, body = request(t, "GET", u, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.ElementsMatch(t, []string{otherID, trainID}, collectAvailable(body))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, want := slices.Sorted(slices.Values(collectAvailable(body))), slices.Sorted(slices.Values([]string{otherID, trainID})); !slices.Equal(got, want) {
+		t.Fatalf("collectAvailable(body) = %v, want (any order) %v", got, want)
+	}
 
 	// 14) A query with no matches returns an empty list (not null).
 	resp, body = request(t, "GET", base+"/v1/search?q=zzznomatchzzz", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, collectAvailable(body))
-	require.NotNil(t, body["available_category_ids"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got := collectAvailable(body); len(got) != 0 {
+		t.Fatalf("collectAvailable(body) = %v, want empty", got)
+	}
+	if body["available_category_ids"] == nil {
+		t.Fatalf(`body["available_category_ids"] = nil, want non-nil`)
+	}
 }

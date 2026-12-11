@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
@@ -28,7 +29,6 @@ import (
 	"github.com/julian-alarcon/dothesplit/server/internal/service"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	tcpg "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -57,17 +57,23 @@ var testHTTPClient = &http.Client{
 func readPostgresMigrations(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
-	require.True(t, ok)
+	if !ok {
+		t.Fatalf("ok = false, want true")
+	}
 	dir := filepath.Join(filepath.Dir(file), "..", "..", "migrations")
 	entries, err := os.ReadDir(dir)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	var out bytes.Buffer
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".up.sql") {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		out.Write(b)
 		out.WriteString("\n")
 	}
@@ -148,26 +154,38 @@ func newPostgresTestStore(t *testing.T) *testEngine {
 				WithOccurrence(2).WithStartupTimeout(60*time.Second),
 		),
 	)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	dsn, err := pgc.ConnectionString(ctx, "sslmode=disable")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	// Bump pool size well above the highest concurrency the suite issues
 	// (TestAdminBootstrapRace fires 8 in parallel; we add headroom for
 	// pgxpool keepalive checks and other background queries that compete
 	// for conns under -race on small CI runners).
 	poolCfg, err := pgxpool.ParseConfig(dsn)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	poolCfg.MaxConns = 16
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	_, err = pool.Exec(ctx, readPostgresMigrations(t))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	// A dedicated single-connection pool for the LISTEN goroutine, mirroring cmd/server.
 	listenerPool, err := pgxpool.New(ctx, dsn)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	return &testEngine{
 		store:        pgstore.NewStore(pool),
@@ -187,7 +205,9 @@ func newSQLiteTestStore(t *testing.T, hub *realtime.Hub) *testEngine {
 	// and the test share one DB and it lives until every connection closes.
 	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", sanitizeName(t.Name()))
 	store, err := litestore.Open(context.Background(), dsn, hubPublisher{hub})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	return &testEngine{
 		store:        store,
 		usesListener: false,
@@ -250,7 +270,9 @@ func setup(t *testing.T, opts ...setupOpt) *testStack {
 		opt(cfg)
 	}
 	email, err := crypto.NewEmailCipher(cfg.EmailEncKey, cfg.EmailHMACKey)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	// Real-time hub, mirroring cmd/server. The SQLite store publishes committed
 	// activity events straight to it; the Postgres path feeds it via RunListener.
@@ -377,14 +399,20 @@ func request(t *testing.T, method, url string, body any, cred *http.Cookie) (*ht
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
+		if err := jsonv2.MarshalWrite(&buf, body); err != nil {
+			t.Fatalf("jsonv2.MarshalWrite(&buf, body): %v", err)
+		}
 	}
 	req, err := http.NewRequest(method, url, &buf)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	applyAuth(req, cred)
 	resp, err := testHTTPClient.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	var out map[string]any
 	if resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
@@ -400,14 +428,20 @@ func rawRequest(t *testing.T, method, url string, body any, cred *http.Cookie) (
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
+		if err := jsonv2.MarshalWrite(&buf, body); err != nil {
+			t.Fatalf("jsonv2.MarshalWrite(&buf, body): %v", err)
+		}
 	}
 	req, err := http.NewRequest(method, url, &buf)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	applyAuth(req, cred)
 	resp, err := testHTTPClient.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	var data []byte
 	if resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
@@ -421,14 +455,20 @@ func requestList(t *testing.T, method, url string, body any, cred *http.Cookie) 
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
+		if err := jsonv2.MarshalWrite(&buf, body); err != nil {
+			t.Fatalf("jsonv2.MarshalWrite(&buf, body): %v", err)
+		}
 	}
 	req, err := http.NewRequest(method, url, &buf)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	applyAuth(req, cred)
 	resp, err := testHTTPClient.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	var out []map[string]any
 	if resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
@@ -448,9 +488,13 @@ func tokenLogin(t *testing.T, base, email, pw string) *http.Cookie {
 	resp, out := request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": email, "password": pw,
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
 	access, _ := out["access_token"].(string)
-	require.NotEmpty(t, access, "token login returned no access_token")
+	if access == "" {
+		t.Fatalf("token login returned no access_token: access is empty, want non-empty")
+	}
 	return bearerCred(access)
 }
 
@@ -470,15 +514,21 @@ func registerUser(t *testing.T, base, email, pw, name string) (map[string]any, *
 		body["token"] = tok
 		resp, out = request(t, "POST", base+"/v1/setup/admin", body, nil)
 		// Setup endpoint returns the bare User, not a RegisterResponse.
-		require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+		}
 		return out, tokenLogin(t, base, email, pw)
 	}
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	// /v1/auth/register returns RegisterResponse{user, verification_required}.
 	// SMTP is unconfigured in tests so verification_required is always false;
 	// unwrap the inner user, then log in via the token flow for a bearer cred.
 	user, _ := out["user"].(map[string]any)
-	require.NotNil(t, user, "register response missing user field")
+	if user == nil {
+		t.Fatalf("register response missing user field: user = nil, want non-nil")
+	}
 	return user, tokenLogin(t, base, email, pw)
 }
 
@@ -495,59 +545,89 @@ func TestGoldenPath(t *testing.T) {
 
 	// /me works with session, fails without
 	resp, me := request(t, "GET", base+"/v1/me", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, me)
-	require.Equal(t, "Alice", me["display_name"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", me, resp.StatusCode, http.StatusOK)
+	}
+	if me["display_name"] != "Alice" {
+		t.Fatalf(`me["display_name"] = %v, want %v`, me["display_name"], "Alice")
+	}
 	// Defaults: week_start = 1 (Monday).
-	require.EqualValues(t, 1, me["week_start"])
+	if got, ok := me["week_start"].(float64); !ok || got != 1 {
+		t.Fatalf(`me["week_start"] = %v, want %v`, me["week_start"], 1)
+	}
 
 	// PATCH /v1/me: flip week_start to Sunday.
 	resp, updMe := request(t, "PATCH", base+"/v1/me", map[string]any{"week_start": 0}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, updMe)
-	require.EqualValues(t, 0, updMe["week_start"])
-	require.Equal(t, "Alice", updMe["display_name"]) // unchanged
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", updMe, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := updMe["week_start"].(float64); !ok || got != 0 {
+		t.Fatalf(`updMe["week_start"] = %v, want %v`, updMe["week_start"], 0)
+	}
+	if updMe["display_name"] != "Alice" {
+		t.Fatalf(`updMe["display_name"] = %v, want %v`, updMe["display_name"], "Alice")
+	} // unchanged
 
 	// Invalid week_start (outside enum) → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/me", map[string]any{"week_start": 2}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Empty PATCH → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/me", map[string]any{}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Restore for downstream tests.
 	resp, _ = request(t, "PATCH", base+"/v1/me", map[string]any{"week_start": 1}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	resp, _ = request(t, "GET", base+"/v1/me", nil, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	// Duplicate register → 409
 	resp, _ = request(t, "POST", base+"/v1/auth/register", map[string]any{
 		"email": "a@test.dev", "password": "passwordpassword", "display_name": "Alice2",
 	}, nil)
-	require.Equal(t, http.StatusConflict, resp.StatusCode)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
+	}
 
 	// Bad password → 401
 	resp, _ = request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "a@test.dev", "password": "wrongwrongwrong",
 	}, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	// --- Groups ---
 	resp, groupBody := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "Trip"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, groupBody)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", groupBody, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := groupBody["id"].(string)
 
 	// A adds B
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// A tries to invite unregistered → 404
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "ghost@test.dev"}, cookieA)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNotFound)
+	}
 
 	// --- Default split (2-member group) ---
 	// Pin a 60/40 default; should round-trip on the GET.
@@ -557,19 +637,27 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userB["id"], "basis_points": 4000},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	resp, listed := requestList(t, "GET", base+"/v1/groups", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	var thisGroup map[string]any
 	for _, g := range listed {
 		if g["id"] == groupID {
 			thisGroup = g
 		}
 	}
-	require.NotNil(t, thisGroup)
+	if thisGroup == nil {
+		t.Fatalf("thisGroup = nil, want non-nil")
+	}
 	ds := thisGroup["default_split"].([]any)
-	require.Len(t, ds, 2)
+	if len(ds) != 2 {
+		t.Fatalf("len(ds) = %d, want %d", len(ds), 2)
+	}
 
 	// Sum != 10000 → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID, map[string]any{
@@ -578,20 +666,28 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userB["id"], "basis_points": 4000},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Adding a 3rd member auto-clears the default.
 	_, cookieD := registerUser(t, base, "d@test.dev", "passwordpassword", "Dora")
 	_ = cookieD
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "d@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	resp, listed = requestList(t, "GET", base+"/v1/groups", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	for _, g := range listed {
 		if g["id"] == groupID {
-			require.Nil(t, g["default_split"], "default_split should auto-clear when group grows past 2")
+			if g["default_split"] != nil {
+				t.Fatalf(`default_split should auto-clear when group grows past 2: g["default_split"] = %v, want nil`, g["default_split"])
+			}
 		}
 	}
 
@@ -602,7 +698,9 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userB["id"], "basis_points": 4000},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// --- Expenses: equal split ---
 	resp, e1 := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -614,22 +712,38 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userA["id"]}, {"user_id": userB["id"]},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, e1)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", e1, resp.StatusCode, http.StatusCreated)
+	}
 	hotelID := e1["id"].(string)
 
 	// Balances: A +100, B -100
 	resp, bal := request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, bal)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", bal, resp.StatusCode, http.StatusOK)
+	}
 	nets := netMap(bal)
-	require.EqualValues(t, 10000, nets[userA["id"].(string)])
-	require.EqualValues(t, -10000, nets[userB["id"].(string)])
+	if nets[userA["id"].(string)] != 10000 {
+		t.Fatalf(`nets[userA["id"].(string)] = %v, want %v`, nets[userA["id"].(string)], 10000)
+	}
+	if nets[userB["id"].(string)] != -10000 {
+		t.Fatalf(`nets[userB["id"].(string)] = %v, want %v`, nets[userB["id"].(string)], -10000)
+	}
 
 	simp := bal["simplified"].([]any)
-	require.Len(t, simp, 1)
+	if len(simp) != 1 {
+		t.Fatalf("len(simp) = %d, want %d", len(simp), 1)
+	}
 	d := simp[0].(map[string]any)
-	require.Equal(t, userB["id"], d["from_user_id"])
-	require.Equal(t, userA["id"], d["to_user_id"])
-	require.EqualValues(t, 10000, d["amount_cents"])
+	if !reflect.DeepEqual(d["from_user_id"], userB["id"]) {
+		t.Fatalf(`d["from_user_id"] = %v, want %v`, d["from_user_id"], userB["id"])
+	}
+	if !reflect.DeepEqual(d["to_user_id"], userA["id"]) {
+		t.Fatalf(`d["to_user_id"] = %v, want %v`, d["to_user_id"], userA["id"])
+	}
+	if got, ok := d["amount_cents"].(float64); !ok || got != 10000 {
+		t.Fatalf(`d["amount_cents"] = %v, want %v`, d["amount_cents"], 10000)
+	}
 
 	// --- Expenses: exact split ---
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -642,13 +756,19 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userB["id"], "value": 3000},
 		},
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// A paid 200, owes 100+10 = 110, net = +90
 	_, bal = request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, cookieA)
 	nets = netMap(bal)
-	require.EqualValues(t, 9000, nets[userA["id"].(string)])
-	require.EqualValues(t, -9000, nets[userB["id"].(string)])
+	if nets[userA["id"].(string)] != 9000 {
+		t.Fatalf(`nets[userA["id"].(string)] = %v, want %v`, nets[userA["id"].(string)], 9000)
+	}
+	if nets[userB["id"].(string)] != -9000 {
+		t.Fatalf(`nets[userB["id"].(string)] = %v, want %v`, nets[userB["id"].(string)], -9000)
+	}
 
 	// Exact split that doesn't sum → 400
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -661,46 +781,70 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userB["id"], "value": 400},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// --- Settlement: B pays A $50 ---
 	resp, settlementBody := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
 		"to_user_id":   userA["id"],
 		"amount_cents": 5000,
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	settlementID := settlementBody["id"].(string)
 
 	_, bal = request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, cookieA)
 	nets = netMap(bal)
-	require.EqualValues(t, 4000, nets[userA["id"].(string)])
-	require.EqualValues(t, -4000, nets[userB["id"].(string)])
+	if nets[userA["id"].(string)] != 4000 {
+		t.Fatalf(`nets[userA["id"].(string)] = %v, want %v`, nets[userA["id"].(string)], 4000)
+	}
+	if nets[userB["id"].(string)] != -4000 {
+		t.Fatalf(`nets[userB["id"].(string)] = %v, want %v`, nets[userB["id"].(string)], -4000)
+	}
 
 	// --- Settlement delete authz: any group member can delete; non-member cannot ---
 	_, cookieStranger := registerUser(t, base, "stranger-settle@test.dev", "passwordpassword", "StrangerSettle")
 	resp, _ = request(t, "DELETE", base+"/v1/settlements/"+settlementID, nil, cookieStranger)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 	// A (the recipient, a regular member) deletes B's settlement; balance reverts.
 	resp, _ = request(t, "DELETE", base+"/v1/settlements/"+settlementID, nil, cookieA)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 	resp, _ = request(t, "DELETE", base+"/v1/settlements/"+settlementID, nil, cookieA)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNotFound)
+	}
 	_, bal = request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, cookieA)
 	nets = netMap(bal)
-	require.EqualValues(t, 9000, nets[userA["id"].(string)])
-	require.EqualValues(t, -9000, nets[userB["id"].(string)])
+	if nets[userA["id"].(string)] != 9000 {
+		t.Fatalf(`nets[userA["id"].(string)] = %v, want %v`, nets[userA["id"].(string)], 9000)
+	}
+	if nets[userB["id"].(string)] != -9000 {
+		t.Fatalf(`nets[userB["id"].(string)] = %v, want %v`, nets[userB["id"].(string)], -9000)
+	}
 	// Re-create the settlement so subsequent assertions in this test still hold.
 	resp, settlementBody = request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
 		"to_user_id":   userA["id"],
 		"amount_cents": 5000,
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	_ = settlementBody
 
 	// --- Categories + expense edits ---
 	resp, catsList := requestList(t, "GET", base+"/v1/categories", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NotEmpty(t, catsList)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(catsList) == 0 {
+		t.Fatalf("catsList is empty, want non-empty")
+	}
 	var groceriesID, trainID string
 	for _, c := range catsList {
 		switch c["slug"] {
@@ -710,8 +854,12 @@ func TestGoldenPath(t *testing.T) {
 			trainID = c["id"].(string)
 		}
 	}
-	require.NotEmpty(t, groceriesID)
-	require.NotEmpty(t, trainID)
+	if groceriesID == "" {
+		t.Fatalf("groceriesID is empty, want non-empty")
+	}
+	if trainID == "" {
+		t.Fatalf("trainID is empty, want non-empty")
+	}
 
 	// Expense created without a category → defaults to "other".
 	resp, exp := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -721,9 +869,13 @@ func TestGoldenPath(t *testing.T) {
 		"mode":         "equal",
 		"splits":       []map[string]any{{"user_id": userA["id"]}, {"user_id": userB["id"]}},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	busID := exp["id"].(string)
-	require.NotEmpty(t, exp["category_id"])
+	if got, _ := exp["category_id"].(string); got == "" {
+		t.Fatalf(`exp["category_id"] = %v, want a non-empty string`, exp["category_id"])
+	}
 
 	// PATCH: rename + change category + change amount. 1000→2000 doubles each share.
 	resp, upd := request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
@@ -731,38 +883,60 @@ func TestGoldenPath(t *testing.T) {
 		"amount_cents": 2000,
 		"category_id":  trainID,
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, upd)
-	require.Equal(t, "Train", upd["description"])
-	require.EqualValues(t, 2000, upd["amount_cents"])
-	require.Equal(t, trainID, upd["category_id"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", upd, resp.StatusCode, http.StatusOK)
+	}
+	if upd["description"] != "Train" {
+		t.Fatalf(`upd["description"] = %v, want %v`, upd["description"], "Train")
+	}
+	if got, ok := upd["amount_cents"].(float64); !ok || got != 2000 {
+		t.Fatalf(`upd["amount_cents"] = %v, want %v`, upd["amount_cents"], 2000)
+	}
+	if upd["category_id"] != trainID {
+		t.Fatalf(`upd["category_id"] = %v, want %v`, upd["category_id"], trainID)
+	}
 	for _, s := range upd["splits"].([]any) {
-		require.EqualValues(t, 1000, s.(map[string]any)["share_cents"])
+		if got, ok := s.(map[string]any)["share_cents"].(float64); !ok || got != 1000 {
+			t.Fatalf(`s.(map[string]any)["share_cents"] = %v, want %v`, s.(map[string]any)["share_cents"], 1000)
+		}
 	}
 
 	// Non-payer group member CAN now edit (authz loosened; history records editor).
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"description": "Train (edited by B)",
 	}, cookieB)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// Non-member cannot edit.
 	_, cookieX := registerUser(t, base, "x@test.dev", "passwordpassword", "Mallory")
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"description": "Hacked",
 	}, cookieX)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 
 	// Revision log: description (A), amount_cents (A), category_id (A), description (B).
 	resp, revs := requestList(t, "GET", base+"/v1/expenses/"+busID+"/revisions", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, revs, 4)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(revs) != 4 {
+		t.Fatalf("len(revs) = %d, want %d", len(revs), 4)
+	}
 
 	// Change the payer to B. Actor A is still the original payer, so allowed.
 	resp, updPayer := request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"payer_id": userB["id"],
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, updPayer)
-	require.Equal(t, userB["id"], updPayer["payer_id"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", updPayer, resp.StatusCode, http.StatusOK)
+	}
+	if !reflect.DeepEqual(updPayer["payer_id"], userB["id"]) {
+		t.Fatalf(`updPayer["payer_id"] = %v, want %v`, updPayer["payer_id"], userB["id"])
+	}
 
 	// After reassigning the payer to B, original payer A loses edit permission
 	// unless A is the group creator - A *is* the creator here, so A can still edit.
@@ -770,14 +944,22 @@ func TestGoldenPath(t *testing.T) {
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"payer_id": "00000000-0000-0000-0000-000000000000",
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Revision log should now have one more row (payer_id) - 5 total.
 	resp, revs = requestList(t, "GET", base+"/v1/expenses/"+busID+"/revisions", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, revs, 5)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(revs) != 5 {
+		t.Fatalf("len(revs) = %d, want %d", len(revs), 5)
+	}
 	last := revs[len(revs)-1]
-	require.Equal(t, "payer_id", last["field"])
+	if last["field"] != "payer_id" {
+		t.Fatalf(`last["field"] = %v, want %v`, last["field"], "payer_id")
+	}
 
 	// --- incurred_at on update ---
 	// Set the bus expense to a specific historical date and verify the
@@ -787,31 +969,49 @@ func TestGoldenPath(t *testing.T) {
 	resp, withDate := request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"incurred_at": newDate,
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, withDate)
-	require.Equal(t, newDate, withDate["incurred_at"])
-	require.Equal(t, preCreatedAt, withDate["created_at"], "created_at must remain immutable")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", withDate, resp.StatusCode, http.StatusOK)
+	}
+	if withDate["incurred_at"] != newDate {
+		t.Fatalf(`withDate["incurred_at"] = %v, want %v`, withDate["incurred_at"], newDate)
+	}
+	if withDate["created_at"] != preCreatedAt {
+		t.Fatalf(`created_at must remain immutable: withDate["created_at"] = %v, want %v`, withDate["created_at"], preCreatedAt)
+	}
 
 	// Revision log gets a new 'incurred_at' row.
 	resp, revs = requestList(t, "GET", base+"/v1/expenses/"+busID+"/revisions", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	foundDate := false
 	for _, rv := range revs {
 		if rv["field"] == "incurred_at" {
 			foundDate = true
-			require.Contains(t, rv["new_value"], "2025-01-15")
+			if got, _ := rv["new_value"].(string); !strings.Contains(got, "2025-01-15") {
+				t.Fatalf(`rv["new_value"] = %q, want it to contain %v`, got, "2025-01-15")
+			}
 		}
 	}
-	require.True(t, foundDate, "expected an 'incurred_at' revision row")
+	if !foundDate {
+		t.Fatalf("expected an 'incurred_at' revision row: foundDate = false, want true")
+	}
 
 	// Re-PATCH with the same value → no new revision row.
 	preLen := len(revs)
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"incurred_at": newDate,
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	resp, revs = requestList(t, "GET", base+"/v1/expenses/"+busID+"/revisions", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, preLen, len(revs), "no-op date PATCH should not append a revision")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got := len(revs); got != preLen {
+		t.Fatalf("no-op date PATCH should not append a revision: len(revs) = %v, want %v", got, preLen)
+	}
 
 	// --- Non-equal splits on update ---
 	// Switch to explicit percent mode: 70/30 on a 2000-cent expense.
@@ -822,28 +1022,42 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userB["id"], "value": 3000},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, updSplits)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", updSplits, resp.StatusCode, http.StatusOK)
+	}
 	shareByUser := map[string]int64{}
 	for _, s := range updSplits["splits"].([]any) {
 		m := s.(map[string]any)
 		shareByUser[m["user_id"].(string)] = int64(m["share_cents"].(float64))
 	}
-	require.EqualValues(t, 1400, shareByUser[userA["id"].(string)])
-	require.EqualValues(t, 600, shareByUser[userB["id"].(string)])
+	if shareByUser[userA["id"].(string)] != 1400 {
+		t.Fatalf(`shareByUser[userA["id"].(string)] = %v, want %v`, shareByUser[userA["id"].(string)], 1400)
+	}
+	if shareByUser[userB["id"].(string)] != 600 {
+		t.Fatalf(`shareByUser[userB["id"].(string)] = %v, want %v`, shareByUser[userB["id"].(string)], 600)
+	}
 
 	// Revision log now has a 'splits' row.
 	resp, revs = requestList(t, "GET", base+"/v1/expenses/"+busID+"/revisions", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	foundSplits := false
 	for _, rv := range revs {
 		if rv["field"] == "splits" {
 			foundSplits = true
 			var parsed []map[string]any
-			require.NoError(t, jsonv2.Unmarshal([]byte(rv["new_value"].(string)), &parsed))
-			require.Len(t, parsed, 2)
+			if err := jsonv2.Unmarshal([]byte(rv["new_value"].(string)), &parsed); err != nil {
+				t.Fatalf(`jsonv2.Unmarshal([]byte(rv["new_value"].(string)), &parsed): %v`, err)
+			}
+			if len(parsed) != 2 {
+				t.Fatalf("len(parsed) = %d, want %d", len(parsed), 2)
+			}
 		}
 	}
-	require.True(t, foundSplits, "expected a 'splits' revision row")
+	if !foundSplits {
+		t.Fatalf("expected a 'splits' revision row: foundSplits = false, want true")
+	}
 
 	// Percent that doesn't sum to 100 → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
@@ -853,19 +1067,25 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userB["id"], "value": 4000},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Mode without splits → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"mode": "exact",
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Unknown category → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"category_id": "00000000-0000-0000-0000-000000000000",
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Create expense with an explicit category_id.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -876,13 +1096,17 @@ func TestGoldenPath(t *testing.T) {
 		"mode":         "equal",
 		"splits":       []map[string]any{{"user_id": userA["id"]}},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// --- Authz on delete ---
 	_, cookieC := registerUser(t, base, "c@test.dev", "passwordpassword", "Carol")
 	// Non-member authenticated user cannot delete
 	resp, _ = request(t, "DELETE", base+"/v1/expenses/"+hotelID, nil, cookieC)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 	// Any group member (here B - neither creator nor payer of this expense) can delete.
 	resp, snack := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
 		"description":  "Snacks",
@@ -891,90 +1115,130 @@ func TestGoldenPath(t *testing.T) {
 		"mode":         "equal",
 		"splits":       []map[string]any{{"user_id": userA["id"]}, {"user_id": userB["id"]}},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	snackID := snack["id"].(string)
 	resp, _ = request(t, "DELETE", base+"/v1/expenses/"+snackID, nil, cookieB)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 	// Payer can delete; also soft-delete reflected in balances
 	resp, _ = request(t, "DELETE", base+"/v1/expenses/"+hotelID, nil, cookieA)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 	// Second delete → 404
 	resp, _ = request(t, "DELETE", base+"/v1/expenses/"+hotelID, nil, cookieA)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNotFound)
+	}
 
 	// --- Transfer ownership ---
 	// Fresh group: A is creator, B is a member.
 	resp, transferGroupBody := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "TransferTest"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	tgID := transferGroupBody["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+tgID+"/members",
 		map[string]any{"email": "b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Non-creator cannot transfer ownership.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
 		"created_by": userB["id"],
 	}, cookieB)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 
 	// Creator cannot hand the group to a non-member.
 	stranger, _ := registerUser(t, base, "stranger@test.dev", "passwordpassword", "Stranger")
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
 		"created_by": stranger["id"],
 	}, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Happy path: A transfers to B.
 	resp, transferred := request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
 		"created_by": userB["id"],
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, transferred)
-	require.Equal(t, userB["id"], transferred["created_by"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", transferred, resp.StatusCode, http.StatusOK)
+	}
+	if !reflect.DeepEqual(transferred["created_by"], userB["id"]) {
+		t.Fatalf(`transferred["created_by"] = %v, want %v`, transferred["created_by"], userB["id"])
+	}
 
 	// Now A (former creator) is just a regular member; can no longer transfer.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
 		"created_by": userA["id"],
 	}, cookieA)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 
 	// B (the new creator) can transfer back to A.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
 		"created_by": userA["id"],
 	}, cookieB)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// --- Remove members / leave group ---
 	// Fresh group: A is creator, B and Carol are members.
 	resp, removeGroupBody := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "RemoveTest"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, removeGroupBody)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", removeGroupBody, resp.StatusCode, http.StatusCreated)
+	}
 	rgID := removeGroupBody["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+rgID+"/members",
 		map[string]any{"email": "b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+rgID+"/members",
 		map[string]any{"email": "c@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Creator cannot leave or be removed.
 	resp, _ = request(t, "DELETE", base+"/v1/groups/"+rgID+"/members/"+userA["id"].(string), nil, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Non-creator cannot remove someone else.
 	resp, _ = request(t, "DELETE", base+"/v1/groups/"+rgID+"/members/"+userB["id"].(string), nil, cookieC)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 
 	// Carol leaves herself (zero balance) → 204; group drops to 2 members.
 	resp, carolMe := request(t, "GET", base+"/v1/me", nil, cookieC)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	carolID := carolMe["id"].(string)
 	resp, _ = request(t, "DELETE", base+"/v1/groups/"+rgID+"/members/"+carolID, nil, cookieC)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	// Carol can no longer access the group.
 	resp, _ = request(t, "GET", base+"/v1/groups/"+rgID+"/balances", nil, cookieC)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 
 	// Add an expense so B has a non-zero balance.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+rgID+"/expenses", map[string]any{
@@ -986,47 +1250,65 @@ func TestGoldenPath(t *testing.T) {
 			{"user_id": userA["id"]}, {"user_id": userB["id"]},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Creator cannot remove B while B has a non-zero balance - silently
 	// writing off another member's debt is too high a blast radius.
 	resp, _ = request(t, "DELETE", base+"/v1/groups/"+rgID+"/members/"+userB["id"].(string), nil, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// But B *can* leave themselves even with a non-zero balance - UI surfaces
 	// a warning, the user owns the consequence.
 	resp, _ = request(t, "DELETE", base+"/v1/groups/"+rgID+"/members/"+userB["id"].(string), nil, cookieB)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	// Re-add B and settle up so the rest of the lifecycle still has a target.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+rgID+"/members",
 		map[string]any{"email": "b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// B settles their share → balance back to zero.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+rgID+"/settlements", map[string]any{
 		"to_user_id":   userA["id"],
 		"amount_cents": 500,
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Now creator can remove B.
 	resp, _ = request(t, "DELETE", base+"/v1/groups/"+rgID+"/members/"+userB["id"].(string), nil, cookieA)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	// Removing a non-member → 404.
 	resp, _ = request(t, "DELETE", base+"/v1/groups/"+rgID+"/members/"+userB["id"].(string), nil, cookieA)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNotFound)
+	}
 
 	// Logout is client-side for stateless bearer tokens: dropping the token
 	// (no credential) leaves /me unauthenticated. (Refresh-token revocation is
 	// covered in token_auth_test.go.)
 	resp, _ = request(t, "GET", base+"/v1/me", nil, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	// /healthz always open
 	resp, _ = request(t, "GET", base+"/healthz", nil, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 }
 
 // TestTransactionFeed exercises the merged /v1/groups/{id}/transactions endpoint:
@@ -1044,11 +1326,15 @@ func TestTransactionFeed(t *testing.T) {
 
 	resp, gBody := request(t, "POST", base+"/v1/groups",
 		map[string]any{"name": "FeedTest"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	groupID := gBody["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "feed-b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Seed: 60 expenses + 20 settlements with strictly increasing incurred_at /
 	// settled_at, so the newest-first contract is verifiable. Interleave kinds
@@ -1067,7 +1353,9 @@ func TestTransactionFeed(t *testing.T) {
 				"amount_cents": 100 + i,
 				"settled_at":   atStr,
 			}, cookieB)
-			require.Equal(t, http.StatusCreated, resp.StatusCode)
+			if resp.StatusCode != http.StatusCreated {
+				t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+			}
 			setIdx++
 			continue
 		}
@@ -1082,7 +1370,9 @@ func TestTransactionFeed(t *testing.T) {
 					{"user_id": userA["id"]}, {"user_id": userB["id"]},
 				},
 			}, cookieA)
-			require.Equal(t, http.StatusCreated, resp.StatusCode)
+			if resp.StatusCode != http.StatusCreated {
+				t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+			}
 			expIdx++
 			continue
 		}
@@ -1091,25 +1381,39 @@ func TestTransactionFeed(t *testing.T) {
 			"amount_cents": 100 + i,
 			"settled_at":   atStr,
 		}, cookieB)
-		require.Equal(t, http.StatusCreated, resp.StatusCode)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+		}
 		setIdx++
 	}
-	require.Equal(t, expenseCount, expIdx)
-	require.Equal(t, settlementCount, setIdx)
+	if expIdx != expenseCount {
+		t.Fatalf("expIdx = %v, want %v", expIdx, expenseCount)
+	}
+	if setIdx != settlementCount {
+		t.Fatalf("setIdx = %v, want %v", setIdx, settlementCount)
+	}
 
 	// Page 1: default limit 50.
 	collected := map[string]bool{}
 	var lastAt string
 	resp, p1 := request(t, "GET", base+"/v1/groups/"+groupID+"/transactions", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	items1 := p1["items"].([]any)
-	require.Len(t, items1, 50)
-	require.NotNil(t, p1["next_cursor"])
+	if len(items1) != 50 {
+		t.Fatalf("len(items1) = %d, want %d", len(items1), 50)
+	}
+	if p1["next_cursor"] == nil {
+		t.Fatalf(`p1["next_cursor"] = nil, want non-nil`)
+	}
 	for _, raw := range items1 {
 		item := raw.(map[string]any)
 		at := item["occurred_at"].(string)
 		if lastAt != "" {
-			require.True(t, at <= lastAt, "items must be newest first; got %s after %s", at, lastAt)
+			if at > lastAt {
+				t.Fatalf("items must be newest first; got %s after %s: at <= lastAt = false, want true", at, lastAt)
+			}
 		}
 		lastAt = at
 		key := item["kind"].(string) + ":"
@@ -1118,21 +1422,31 @@ func TestTransactionFeed(t *testing.T) {
 		} else if s, ok := item["settlement"].(map[string]any); ok {
 			key += s["id"].(string)
 		}
-		require.False(t, collected[key], "duplicate item across pages: %s", key)
+		if collected[key] {
+			t.Fatalf("duplicate item across pages: %s: collected[key] = true, want false", key)
+		}
 		collected[key] = true
 	}
 
 	// Page 2: cursor + limit 25.
 	cursor := p1["next_cursor"].(string)
 	resp, p2 := request(t, "GET", base+"/v1/groups/"+groupID+"/transactions?limit=25&cursor="+cursor, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	items2 := p2["items"].([]any)
-	require.Len(t, items2, 25)
-	require.NotNil(t, p2["next_cursor"])
+	if len(items2) != 25 {
+		t.Fatalf("len(items2) = %d, want %d", len(items2), 25)
+	}
+	if p2["next_cursor"] == nil {
+		t.Fatalf(`p2["next_cursor"] = nil, want non-nil`)
+	}
 	for _, raw := range items2 {
 		item := raw.(map[string]any)
 		at := item["occurred_at"].(string)
-		require.True(t, at <= lastAt, "page-2 items must continue strictly newest-first; got %s after %s", at, lastAt)
+		if at > lastAt {
+			t.Fatalf("page-2 items must continue strictly newest-first; got %s after %s: at <= lastAt = false, want true", at, lastAt)
+		}
 		lastAt = at
 		key := item["kind"].(string) + ":"
 		if e, ok := item["expense"].(map[string]any); ok {
@@ -1140,21 +1454,31 @@ func TestTransactionFeed(t *testing.T) {
 		} else if s, ok := item["settlement"].(map[string]any); ok {
 			key += s["id"].(string)
 		}
-		require.False(t, collected[key], "duplicate item across pages: %s", key)
+		if collected[key] {
+			t.Fatalf("duplicate item across pages: %s: collected[key] = true, want false", key)
+		}
 		collected[key] = true
 	}
 
 	// Page 3: drains the remaining 5 items, no next_cursor.
 	cursor = p2["next_cursor"].(string)
 	resp, p3 := request(t, "GET", base+"/v1/groups/"+groupID+"/transactions?limit=25&cursor="+cursor, nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	items3 := p3["items"].([]any)
-	require.Len(t, items3, totalCount-50-25)
-	require.Nil(t, p3["next_cursor"])
+	if len(items3) != totalCount-50-25 {
+		t.Fatalf("len(items3) = %d, want %d", len(items3), totalCount-50-25)
+	}
+	if p3["next_cursor"] != nil {
+		t.Fatalf(`p3["next_cursor"] = %v, want nil`, p3["next_cursor"])
+	}
 	for _, raw := range items3 {
 		item := raw.(map[string]any)
 		at := item["occurred_at"].(string)
-		require.True(t, at <= lastAt)
+		if at > lastAt {
+			t.Fatalf("at <= lastAt = false, want true")
+		}
 		lastAt = at
 		key := item["kind"].(string) + ":"
 		if e, ok := item["expense"].(map[string]any); ok {
@@ -1162,19 +1486,27 @@ func TestTransactionFeed(t *testing.T) {
 		} else if s, ok := item["settlement"].(map[string]any); ok {
 			key += s["id"].(string)
 		}
-		require.False(t, collected[key], "duplicate item across pages: %s", key)
+		if collected[key] {
+			t.Fatalf("duplicate item across pages: %s: collected[key] = true, want false", key)
+		}
 		collected[key] = true
 	}
-	require.Len(t, collected, totalCount)
+	if len(collected) != totalCount {
+		t.Fatalf("len(collected) = %d, want %d", len(collected), totalCount)
+	}
 
 	// Authz: a non-member gets 403.
 	_, cookieC := registerUser(t, base, "feed-c@test.dev", "passwordpassword", "FeedC")
 	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/transactions", nil, cookieC)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 
 	// Bad cursor → 400.
 	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/transactions?cursor=not-a-real-cursor", nil, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 }
 
 // TestCurrencyLock verifies that default_currency can be changed freely on an
@@ -1196,7 +1528,9 @@ func TestCurrencyLock(t *testing.T) {
 	// Empty group: switching EUR → USD is allowed.
 	resp, _ := request(t, "PATCH", base+"/v1/groups/"+groupID,
 		map[string]any{"default_currency": "USD"}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// Add an expense that anchors the ledger to USD.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -1206,23 +1540,33 @@ func TestCurrencyLock(t *testing.T) {
 		"mode":         "equal",
 		"splits":       []map[string]any{{"user_id": userA["id"]}},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Now switching USD → GBP must 409.
 	resp, body := request(t, "PATCH", base+"/v1/groups/"+groupID,
 		map[string]any{"default_currency": "GBP"}, cookieA)
-	require.Equal(t, http.StatusConflict, resp.StatusCode)
-	require.Equal(t, "currency_locked", body["code"])
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
+	}
+	if body["code"] != "currency_locked" {
+		t.Fatalf(`body["code"] = %v, want %v`, body["code"], "currency_locked")
+	}
 
 	// Same-value PATCH (no change) must still succeed.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID,
 		map[string]any{"default_currency": "USD"}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// Renaming alongside still works (the lock only triggers on real changes).
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID,
 		map[string]any{"name": "FX (renamed)"}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 }
 
 func netMap(balBody map[string]any) map[string]float64 {

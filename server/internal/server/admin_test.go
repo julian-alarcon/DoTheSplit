@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"sync"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // randEmail returns a unique address for tests that need to register many
@@ -26,13 +24,17 @@ func TestAdminBootstrapFirstUser(t *testing.T) {
 	base := ts.srv.URL
 
 	first, _ := registerUser(t, base, "first@test.dev", "passwordpassword", "First")
-	require.Equal(t, true, first["is_admin"], "first registered user should be admin")
+	if first["is_admin"] != true {
+		t.Fatalf(`first registered user should be admin: first["is_admin"] = %v, want %v`, first["is_admin"], true)
+	}
 
 	second, _ := registerUser(t, base, "second@test.dev", "passwordpassword", "Second")
 	// is_admin may be omitted-or-false on the second user; both encode the
 	// same fact, so accept either.
 	if v, ok := second["is_admin"]; ok {
-		require.Equal(t, false, v, "second user must not be admin")
+		if v != false {
+			t.Fatalf("second user must not be admin: v = %v, want %v", v, false)
+		}
 	}
 }
 
@@ -68,7 +70,9 @@ func TestAdminBootstrapRace(t *testing.T) {
 			created++
 		}
 	}
-	require.Equal(t, 1, created, "exactly one admin should be created across concurrent install ceremonies; got statuses %v", statuses)
+	if created != 1 {
+		t.Fatalf("exactly one admin should be created across concurrent install ceremonies; got statuses %v: created = %v, want %v", statuses, created, 1)
+	}
 }
 
 // TestAdminAuthzNegative asserts that a regular user cannot reach any admin
@@ -92,11 +96,15 @@ func TestAdminAuthzNegative(t *testing.T) {
 	} {
 		// Anonymous → 401
 		resp, _ := request(t, ep.method, base+ep.path, nil, nil)
-		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, "anon "+ep.path)
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("%s: resp.StatusCode = %v, want %v", "anon "+ep.path, resp.StatusCode, http.StatusUnauthorized)
+		}
 
 		// Regular user → 403
 		resp, _ = request(t, ep.method, base+ep.path, nil, userCookie)
-		require.Equal(t, http.StatusForbidden, resp.StatusCode, "regular user "+ep.path)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("%s: resp.StatusCode = %v, want %v", "regular user "+ep.path, resp.StatusCode, http.StatusForbidden)
+		}
 	}
 }
 
@@ -115,12 +123,18 @@ func TestAdminCreateAndListUsers(t *testing.T) {
 		"display_name": "Alice",
 		"role":         "user",
 	}, adminCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	resp, body := request(t, "GET", base+"/v1/admin/users", nil, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	items, _ := body["items"].([]any)
-	require.GreaterOrEqual(t, len(items), 2)
+	if got := len(items); got < 2 {
+		t.Fatalf("len(items) = %v, want >= %v", got, 2)
+	}
 }
 
 // TestAdminCreateUserRequiresSmtp asserts the create-user endpoint refuses
@@ -137,8 +151,12 @@ func TestAdminCreateUserRequiresSmtp(t *testing.T) {
 		"display_name": "Alice",
 		"role":         "user",
 	}, adminCookie)
-	require.Equal(t, http.StatusServiceUnavailable, resp.StatusCode)
-	require.Equal(t, "smtp_unconfigured", body["code"])
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusServiceUnavailable)
+	}
+	if body["code"] != "smtp_unconfigured" {
+		t.Fatalf(`body["code"] = %v, want %v`, body["code"], "smtp_unconfigured")
+	}
 }
 
 // TestAdminResetSendsEmail verifies the new admin-reset flow: the target's
@@ -158,30 +176,44 @@ func TestAdminResetSendsEmail(t *testing.T) {
 	tokResp, _ := request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "tgt@test.dev", "password": "passwordpassword",
 	}, nil)
-	require.Equal(t, http.StatusOK, tokResp.StatusCode)
+	if tokResp.StatusCode != http.StatusOK {
+		t.Fatalf("tokResp.StatusCode = %v, want %v", tokResp.StatusCode, http.StatusOK)
+	}
 	targetRefresh := refreshCookie(tokResp)
-	require.NotNil(t, targetRefresh)
+	if targetRefresh == nil {
+		t.Fatalf("targetRefresh = nil, want non-nil")
+	}
 
 	// Admin triggers reset (step-up only).
 	resp, _ := request(t, "POST", base+"/v1/admin/users/"+targetID+"/password", map[string]any{
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	// Target's refresh-token chain is revoked: refresh now fails.
 	resp, _ = request(t, "POST", base+"/v1/auth/refresh", nil, targetRefresh)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	// The old password no longer logs the target in.
 	resp, _ = request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "tgt@test.dev", "password": "passwordpassword",
 	}, nil)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 
 	// A password_reset token row exists for the target.
 	n, err := ts.raw().CountVerificationTokens(context.Background(), "password_reset", targetID, true)
-	require.NoError(t, err)
-	require.Equal(t, 1, n)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("n = %v, want %v", n, 1)
+	}
 
 	// Pin the code and complete the reset → target logs in fresh.
 	knownCode := "424242"
@@ -191,12 +223,16 @@ func TestAdminResetSendsEmail(t *testing.T) {
 		"code":         knownCode,
 		"new_password": "freshfreshfresh",
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	resp, _ = request(t, "POST", base+"/v1/auth/token", map[string]any{
 		"email": "tgt@test.dev", "password": "freshfreshfresh",
 	}, nil)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 }
 
 // TestAdminStepUpFailure asserts that a wrong step-up password is rejected
@@ -212,7 +248,9 @@ func TestAdminStepUpFailure(t *testing.T) {
 	resp, _ := request(t, "DELETE", base+"/v1/admin/users/"+tgt["id"].(string), map[string]any{
 		"password": "WRONG",
 	}, adminCookie)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 }
 
 // TestAdminLastAdminGuard ensures the only-active-admin cannot be deleted.
@@ -227,7 +265,9 @@ func TestAdminLastAdminGuard(t *testing.T) {
 	resp, _ := request(t, "DELETE", base+"/v1/admin/users/"+admin["id"].(string), map[string]any{
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusConflict, resp.StatusCode)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
+	}
 }
 
 // TestAdminPromoteAndDemote covers the happy path: promote a regular user to
@@ -246,16 +286,24 @@ func TestAdminPromoteAndDemote(t *testing.T) {
 		"role":     "admin",
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
-	require.Equal(t, "admin", body["role"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
+	if body["role"] != "admin" {
+		t.Fatalf(`body["role"] = %v, want %v`, body["role"], "admin")
+	}
 
 	// Demote admin → user
 	resp, body = request(t, "PATCH", base+"/v1/admin/users/"+tid+"/role", map[string]any{
 		"role":     "user",
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
-	require.Equal(t, "user", body["role"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
+	if body["role"] != "user" {
+		t.Fatalf(`body["role"] = %v, want %v`, body["role"], "user")
+	}
 }
 
 // TestAdminDemoteLastAdminGuard refuses to demote the only remaining admin.
@@ -274,14 +322,18 @@ func TestAdminDemoteLastAdminGuard(t *testing.T) {
 		"role":     "admin",
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// Demote the other one - leaves the original as last admin.
 	resp, _ = request(t, "PATCH", base+"/v1/admin/users/"+otherID+"/role", map[string]any{
 		"role":     "user",
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// Now there is only one admin (the bootstrap admin). Asking another
 	// admin to demote them would be the realistic path; we have only one
@@ -291,7 +343,9 @@ func TestAdminDemoteLastAdminGuard(t *testing.T) {
 		"role":     "user",
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusConflict, resp.StatusCode, "self-demote must be blocked")
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("self-demote must be blocked: resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
+	}
 }
 
 // TestAdminSelfPromoteBlocked verifies admins cannot toggle their own role.
@@ -305,7 +359,9 @@ func TestAdminSelfPromoteBlocked(t *testing.T) {
 		"role":     "admin",
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusConflict, resp.StatusCode)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
+	}
 }
 
 // TestRegisterRejectsRoleField is a regression guard against mass-assignment:
@@ -326,12 +382,18 @@ func TestRegisterRejectsRoleField(t *testing.T) {
 		"display_name": "Mallory",
 		"role":         "admin",
 	}, nil)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// And confirm no user was created with that email.
 	n, err := ts.raw().CountActiveUsers(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, 1, n, "only the bootstrap admin should exist")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("only the bootstrap admin should exist: n = %v, want %v", n, 1)
+	}
 }
 
 // TestAdminAuthzNegativeDestructive extends TestAdminAuthzNegative to the
@@ -349,7 +411,9 @@ func TestAdminAuthzNegativeDestructive(t *testing.T) {
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
 		"name": "Kept", "default_currency": "EUR",
 	}, userCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 
 	for _, ep := range []struct {
@@ -367,8 +431,9 @@ func TestAdminAuthzNegativeDestructive(t *testing.T) {
 			"role":     "admin",
 			"password": "passwordpassword",
 		}, userCookie)
-		require.Equal(t, http.StatusForbidden, resp.StatusCode,
-			"regular user must get 403 from %s %s", ep.method, ep.path)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("regular user must get 403 from %s %s: resp.StatusCode = %v, want %v", ep.method, ep.path, resp.StatusCode, http.StatusForbidden)
+		}
 	}
 }
 
@@ -384,7 +449,9 @@ func TestAdminSetRoleStepUp(t *testing.T) {
 		"role":     "admin",
 		"password": "WRONG",
 	}, adminCookie)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
+	}
 }
 
 // TestAdminEmailOutboxDeadLetters pins that dead-lettered emails (retries
@@ -404,43 +471,89 @@ func TestAdminEmailOutboxDeadLetters(t *testing.T) {
 		"display_name": "Alice",
 		"role":         "user",
 	}, adminCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	resp, body := request(t, "GET", base+"/v1/admin/email-outbox", nil, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
-	require.EqualValues(t, 0, body["failed"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["failed"].(float64); !ok || got != 0 {
+		t.Fatalf(`body["failed"] = %v, want %v`, body["failed"], 0)
+	}
 	pending := body["pending"].(float64)
-	require.GreaterOrEqual(t, pending, float64(1))
-	require.EqualValues(t, 5, body["max_attempts"])
+	if pending < float64(1) {
+		t.Fatalf("pending = %v, want >= %v", pending, float64(1))
+	}
+	if got, ok := body["max_attempts"].(float64); !ok || got != 5 {
+		t.Fatalf(`body["max_attempts"] = %v, want %v`, body["max_attempts"], 5)
+	}
 
-	require.NoError(t, ts.raw().DeadLetterOutbox(ctx, "dial_failed"))
+	if err := ts.raw().DeadLetterOutbox(ctx, "dial_failed"); err != nil {
+		t.Fatalf(`ts.raw().DeadLetterOutbox(ctx, "dial_failed"): %v`, err)
+	}
 
 	resp, body = request(t, "GET", base+"/v1/admin/email-outbox", nil, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
-	require.EqualValues(t, 0, body["pending"])
-	require.EqualValues(t, pending, body["failed"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["pending"].(float64); !ok || got != 0 {
+		t.Fatalf(`body["pending"] = %v, want %v`, body["pending"], 0)
+	}
+	if got, ok := body["failed"].(float64); !ok || got != pending {
+		t.Fatalf(`body["failed"] = %v, want %v`, body["failed"], pending)
+	}
 	items := body["failed_items"].([]any)
-	require.Len(t, items, int(pending))
+	if len(items) != int(pending) {
+		t.Fatalf("len(items) = %d, want %d", len(items), int(pending))
+	}
 	item := items[0].(map[string]any)
-	require.Equal(t, "dial_failed", item["last_error"])
-	require.EqualValues(t, 5, item["attempts"])
-	require.NotEmpty(t, item["template"])
-	require.NotContains(t, item, "to", "recipient must never be exposed")
-	require.NotContains(t, item, "body")
+	if item["last_error"] != "dial_failed" {
+		t.Fatalf(`item["last_error"] = %v, want %v`, item["last_error"], "dial_failed")
+	}
+	if got, ok := item["attempts"].(float64); !ok || got != 5 {
+		t.Fatalf(`item["attempts"] = %v, want %v`, item["attempts"], 5)
+	}
+	if got, _ := item["template"].(string); got == "" {
+		t.Fatalf(`item["template"] = %v, want a non-empty string`, item["template"])
+	}
+	if _, ok := item["to"]; ok {
+		t.Fatalf("recipient must never be exposed: item = %v, want it not to contain %v", item, "to")
+	}
+	if _, ok := item["body"]; ok {
+		t.Fatalf("item = %v, want it not to contain %v", item, "body")
+	}
 
 	resp, body = request(t, "POST", base+"/v1/admin/email-outbox/retry", nil, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
-	require.EqualValues(t, pending, body["requeued"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["requeued"].(float64); !ok || got != pending {
+		t.Fatalf(`body["requeued"] = %v, want %v`, body["requeued"], pending)
+	}
 
 	resp, body = request(t, "GET", base+"/v1/admin/email-outbox", nil, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
-	require.EqualValues(t, 0, body["failed"])
-	require.EqualValues(t, pending, body["pending"])
-	require.Empty(t, body["failed_items"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["failed"].(float64); !ok || got != 0 {
+		t.Fatalf(`body["failed"] = %v, want %v`, body["failed"], 0)
+	}
+	if got, ok := body["pending"].(float64); !ok || got != pending {
+		t.Fatalf(`body["pending"] = %v, want %v`, body["pending"], pending)
+	}
+	if got, ok := body["failed_items"].([]any); body["failed_items"] != nil && (!ok || len(got) != 0) {
+		t.Fatalf(`body["failed_items"] = %v, want empty`, body["failed_items"])
+	}
 
 	resp, body = request(t, "GET", base+"/v1/admin/audit?action=admin_retry_email_outbox", nil, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.EqualValues(t, 1, body["total"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["total"].(float64); !ok || got != 1 {
+		t.Fatalf(`body["total"] = %v, want %v`, body["total"], 1)
+	}
 }
 
 // TestAdminDeleteGroup covers the step-up gate (wrong password keeps the
@@ -454,36 +567,62 @@ func TestAdminDeleteGroup(t *testing.T) {
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
 		"name": "Doomed", "default_currency": "EUR",
 	}, ownerCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 
 	resp, out := request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
 		"password": "WRONG",
 	}, adminCookie)
-	require.Equal(t, http.StatusUnauthorized, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusUnauthorized)
+	}
 	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, ownerCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, "a failed step-up must not delete the group")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("a failed step-up must not delete the group: resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	resp, out = request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNoContent)
+	}
 	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/balances", nil, ownerCookie)
-	require.NotEqual(t, http.StatusOK, resp.StatusCode, "group must be gone after admin delete")
+	if resp.StatusCode == http.StatusOK {
+		t.Fatalf("group must be gone after admin delete: resp.StatusCode = %v, want anything else", resp.StatusCode)
+	}
 	resp, groups := requestList(t, "GET", base+"/v1/groups", nil, ownerCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Empty(t, groups)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(groups) != 0 {
+		t.Fatalf("groups = %v, want empty", groups)
+	}
 
 	resp, body := request(t, "GET", base+"/v1/admin/audit?action=admin_delete_group", nil, adminCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
-	require.EqualValues(t, 1, body["total"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := body["total"].(float64); !ok || got != 1 {
+		t.Fatalf(`body["total"] = %v, want %v`, body["total"], 1)
+	}
 	entry := body["items"].([]any)[0].(map[string]any)
-	require.Nil(t, entry["target_group_id"], "FK to a deleted group can't be set")
-	require.Equal(t, groupID, entry["metadata"].(map[string]any)["group_id"])
-	require.Equal(t, true, entry["success"])
+	if entry["target_group_id"] != nil {
+		t.Fatalf(`FK to a deleted group can't be set: entry["target_group_id"] = %v, want nil`, entry["target_group_id"])
+	}
+	if entry["metadata"].(map[string]any)["group_id"] != groupID {
+		t.Fatalf(`entry["metadata"].(map[string]any)["group_id"] = %v, want %v`, entry["metadata"].(map[string]any)["group_id"], groupID)
+	}
+	if entry["success"] != true {
+		t.Fatalf(`entry["success"] = %v, want %v`, entry["success"], true)
+	}
 
 	resp, out = request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
 		"password": "passwordpassword",
 	}, adminCookie)
-	require.Equal(t, http.StatusNotFound, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNotFound)
+	}
 }

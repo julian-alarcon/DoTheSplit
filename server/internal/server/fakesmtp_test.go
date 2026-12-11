@@ -8,8 +8,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // fakeMail is one message accepted by fakeSMTP.
@@ -35,7 +33,9 @@ type fakeSMTP struct {
 func startFakeSMTP(t *testing.T) *fakeSMTP {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	addr := ln.Addr().(*net.TCPAddr)
 	f := &fakeSMTP{ln: ln, Host: "127.0.0.1", Port: addr.Port}
 	go f.serve()
@@ -127,15 +127,21 @@ func (f *fakeSMTP) handle(conn net.Conn) {
 // configureFakeSMTP points the instance's SMTP config at f.
 func configureFakeSMTP(t *testing.T, ts *testStack, f *fakeSMTP) {
 	t.Helper()
-	require.NoError(t, ts.raw().SeedSMTPConfigAt(context.Background(), f.Host, f.Port))
+	if err := ts.raw().SeedSMTPConfigAt(context.Background(), f.Host, f.Port); err != nil {
+		t.Fatalf("ts.raw(...).SeedSMTPConfigAt: %v", err)
+	}
 }
 
 // closedPort returns a localhost port with nothing listening on it.
 func closedPort(t *testing.T) int {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	port := ln.Addr().(*net.TCPAddr).Port
-	require.NoError(t, ln.Close())
+	if err := ln.Close(); err != nil {
+		t.Fatalf("ln.Close(): %v", err)
+	}
 	return port
 }

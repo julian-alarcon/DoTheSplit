@@ -2,7 +2,7 @@ package server_test
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"net/http"
 	"testing"
 
@@ -15,7 +15,7 @@ func bearerRequest(t *testing.T, method, url, accessToken string, body any) (*ht
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		require.NoError(t, json.NewEncoder(&buf).Encode(body))
+		require.NoError(t, jsonv2.MarshalWrite(&buf, body))
 	}
 	req, err := http.NewRequest(method, url, &buf)
 	require.NoError(t, err)
@@ -28,7 +28,7 @@ func bearerRequest(t *testing.T, method, url, accessToken string, body any) (*ht
 	var out map[string]any
 	if resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
-		_ = json.NewDecoder(resp.Body).Decode(&out)
+		_ = jsonv2.UnmarshalRead(resp.Body, &out)
 	}
 	return resp, out
 }

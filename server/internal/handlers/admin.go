@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"net/http"
 	"strconv"
@@ -433,7 +433,7 @@ func (s *Server) AdminRetryEmailOutbox(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "internal", "requeue email outbox failed")
 		return
 	}
-	meta, _ := json.Marshal(map[string]any{"requeued": n})
+	meta, _ := jsonv2.Marshal(map[string]any{"requeued": n})
 	_ = s.Audit.Insert(r.Context(), nil, &repo.AuditEntry{
 		ActorUserID: actor.ID,
 		Action:      "admin_retry_email_outbox",
@@ -510,7 +510,7 @@ func toAPIAuditEntry(e repo.AuditEntry) apigen.AdminAuditEntry {
 	}
 	if len(e.Metadata) > 0 {
 		var m map[string]any
-		_ = json.Unmarshal(e.Metadata, &m)
+		_ = jsonv2.Unmarshal(e.Metadata, &m)
 		if m != nil {
 			out.Metadata = &m
 		}

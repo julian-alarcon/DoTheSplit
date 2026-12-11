@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"net/http"
 
@@ -167,9 +167,8 @@ func tokenResponse(p *service.TokenPair) apigen.TokenResponse {
 // an absent/invalid body is fine.
 func (s *Server) readRefreshToken(r *http.Request) string {
 	var req apigen.RefreshRequest
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err == nil && req.RefreshToken != nil && *req.RefreshToken != "" {
+	err := jsonv2.UnmarshalRead(r.Body, &req, jsonv2.RejectUnknownMembers(true))
+	if err == nil && req.RefreshToken != nil && *req.RefreshToken != "" {
 		return *req.RefreshToken
 	}
 	if ck, err := r.Cookie(refreshCookieName); err == nil {

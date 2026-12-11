@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"net/http"
 )
 
@@ -11,7 +11,7 @@ import (
 func writeJSONError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(struct {
+	_ = jsonv2.MarshalWrite(w, struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	}{Code: code, Message: message})

@@ -2,7 +2,7 @@ package realtime
 
 import (
 	"context"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"log/slog"
 	"time"
 
@@ -69,7 +69,7 @@ func listenOnce(ctx context.Context, pool *pgxpool.Pool, hub *Hub, log *slog.Log
 			return err
 		}
 		var ev Event
-		if err := json.Unmarshal([]byte(n.Payload), &ev); err != nil {
+		if err := jsonv2.Unmarshal([]byte(n.Payload), &ev); err != nil {
 			log.Warn("activity listener: bad payload", slog.String("err", err.Error()))
 			continue
 		}

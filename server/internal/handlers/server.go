@@ -2,7 +2,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -74,7 +73,9 @@ func (s *Server) clientIP(r *http.Request) string {
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	// Sorted map keys (stable output, as with encoding/json v1); invalid UTF-8
+	// in legacy rows becomes U+FFFD instead of failing the whole response.
+	_ = jsonv2.MarshalWrite(w, v, jsonv2.Deterministic(true), jsontext.AllowInvalidUTF8(true))
 }
 
 func writeErr(w http.ResponseWriter, status int, code, message string) {

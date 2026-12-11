@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -85,7 +85,7 @@ func (s *Server) StreamGroupEvents(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
-			payload, err := json.Marshal(ev)
+			payload, err := jsonv2.Marshal(ev)
 			if err != nil {
 				continue
 			}

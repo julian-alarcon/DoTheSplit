@@ -1,7 +1,7 @@
 package server_test
 
 import (
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"net/http"
 	"strings"
 	"testing"
@@ -21,7 +21,7 @@ func postRaw(t *testing.T, method, url, body string, cred *http.Cookie) (int, ma
 	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	var out map[string]any
-	_ = json.NewDecoder(resp.Body).Decode(&out)
+	_ = jsonv2.UnmarshalRead(resp.Body, &out)
 	return resp.StatusCode, out
 }
 

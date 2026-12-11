@@ -6,7 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -129,7 +129,7 @@ func (s *SetupService) CompleteWithToken(ctx context.Context, tokenCT, email, di
 	if err := s.repo.Complete(ctx, tx, repoUser.ID); err != nil {
 		return nil, err
 	}
-	meta, _ := json.Marshal(map[string]any{"reason": "first_admin_created"})
+	meta, _ := jsonv2.Marshal(map[string]any{"reason": "first_admin_created"})
 	if err := s.audit.Insert(ctx, tx, &repo.AuditEntry{
 		ActorUserID: repoUser.ID,
 		Action:      "setup_completed",

@@ -1,7 +1,8 @@
 package repo
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,7 +61,7 @@ func ScanDefaultSplit(raw []byte) ([]DefaultSplitEntry, error) {
 		return nil, nil
 	}
 	var out []DefaultSplitEntry
-	if err := json.Unmarshal(raw, &out); err != nil {
+	if err := jsonv2.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -156,7 +157,7 @@ type NetBalance struct {
 // SplitTemplateEntry is the JSON shape stored in recurring_expenses.split_template.
 type SplitTemplateEntry struct {
 	UserID uuid.UUID `json:"user_id"`
-	Value  int64     `json:"value,omitempty"`
+	Value  int64     `json:"value,omitzero"`
 }
 
 type RecurringExpense struct {
@@ -288,7 +289,7 @@ type AuditEntry struct {
 	IP            *string
 	UserAgent     *string
 	Success       bool
-	Metadata      json.RawMessage
+	Metadata      jsontext.Value
 	CreatedAt     time.Time
 }
 

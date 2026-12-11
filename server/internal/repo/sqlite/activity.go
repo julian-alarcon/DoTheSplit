@@ -2,7 +2,7 @@ package sqlite
 
 import (
 	"context"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"strings"
 	"time"
@@ -23,7 +23,7 @@ func insertActivityEvent(ctx context.Context, tx repo.Tx, ev repo.ActivityEvent)
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	b, err := json.Marshal(meta)
+	b, err := jsonv2.Marshal(meta)
 	if err != nil {
 		return err
 	}

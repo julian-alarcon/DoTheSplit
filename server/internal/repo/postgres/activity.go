@@ -2,7 +2,7 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"strings"
 	"time"
@@ -22,7 +22,7 @@ func insertActivityEvent(ctx context.Context, q dbtx, ev repo.ActivityEvent) err
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	b, err := json.Marshal(meta)
+	b, err := jsonv2.Marshal(meta)
 	if err != nil {
 		return err
 	}

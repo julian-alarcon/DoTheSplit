@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
 	"github.com/julian-alarcon/dothesplit/server/internal/handlers"
 	mw "github.com/julian-alarcon/dothesplit/server/internal/middleware"
 )
@@ -33,9 +34,16 @@ func New(s *handlers.Server) http.Handler {
 		panic("server: " + err.Error())
 	}
 
+	// Every API route validates its request against docs/openapi.yaml, as the
+	// innermost middleware (after auth and rate limiting).
+	validate, err := mw.RequestValidator(apigen.Spec)
+	if err != nil {
+		panic("server: " + err.Error())
+	}
+
 	// add registers a handler under an optional per-route middleware stack.
 	add := func(pattern string, h http.HandlerFunc, mws ...mw.Middleware) {
-		mux.Handle(pattern, mw.Chain(h, mws...))
+		mux.Handle(pattern, mw.Chain(h, append(mws, validate)...))
 	}
 
 	// Health probes are unversioned infrastructure endpoints.

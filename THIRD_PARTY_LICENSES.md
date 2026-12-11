@@ -32,17 +32,28 @@ Generated from `go-licenses csv ./cmd/server` against [server/go.mod](server/go.
 
 | Module | License | Source |
 |---|---|---|
+| github.com/bahlo/generic-list-go | BSD-3-Clause | https://github.com/bahlo/generic-list-go/blob/v0.2.0/LICENSE |
+| github.com/basgys/goxml2json | MIT | https://github.com/basgys/goxml2json/blob/e66ee54ceaad/LICENSE |
+| github.com/buger/jsonparser | MIT | https://github.com/buger/jsonparser/blob/v1.6.1/LICENSE |
 | github.com/dustin/go-humanize | MIT | https://github.com/dustin/go-humanize/blob/v1.1.0/LICENSE |
 | github.com/golang-jwt/jwt/v5 | MIT | https://github.com/golang-jwt/jwt/blob/v5.4.0/LICENSE |
 | github.com/google/uuid | BSD-3-Clause | https://github.com/google/uuid/blob/v1.6.0/LICENSE |
+| github.com/go-openapi/jsonpointer | Apache-2.0 | https://github.com/go-openapi/jsonpointer/blob/v1.0.2/LICENSE |
 | github.com/jackc/pgpassfile | MIT | https://github.com/jackc/pgpassfile/blob/v1.0.0/LICENSE |
 | github.com/jackc/pgservicefile | MIT | https://github.com/jackc/pgservicefile/blob/5a60cdf6a761/LICENSE |
 | github.com/jackc/pgx/v5 | MIT | https://github.com/jackc/pgx/blob/v5.13.0/LICENSE |
 | github.com/jackc/puddle/v2 | MIT | https://github.com/jackc/puddle/blob/v2.2.3/LICENSE |
 | github.com/oapi-codegen/runtime | Apache-2.0 | https://github.com/oapi-codegen/runtime/blob/v1.10.0/LICENSE |
+| github.com/pb33f/go-yaml | Apache-2.0 | https://github.com/pb33f/go-yaml/blob/v0.2.0/LICENSE |
+| github.com/pb33f/jsonpath/pkg/jsonpath | Apache-2.0 | https://github.com/pb33f/jsonpath/blob/v0.8.5/LICENSE |
+| github.com/pb33f/jsonschema/v6 | Apache-2.0 | https://github.com/pb33f/jsonschema/blob/v6.0.3/LICENSE |
+| github.com/pb33f/libopenapi | MIT | https://github.com/pb33f/libopenapi/blob/v0.45.2/LICENSE |
+| github.com/pb33f/libopenapi-validator | MIT | https://github.com/pb33f/libopenapi-validator/blob/v0.16.5/LICENSE.md |
+| github.com/pb33f/ordered-map/v2 | Apache-2.0 | https://github.com/pb33f/ordered-map/blob/v2.3.2/LICENSE |
 | github.com/remyoudompheng/bigfft | BSD-3-Clause | https://github.com/remyoudompheng/bigfft/blob/24d4a6f8daec/LICENSE |
 | golang.org/x/crypto | BSD-3-Clause | https://cs.opensource.google/go/x/crypto/+/v0.60.0:LICENSE |
-| golang.org/x/sync/semaphore | BSD-3-Clause | https://cs.opensource.google/go/x/sync/+/v0.25.0:LICENSE |
+| golang.org/x/net/html | BSD-3-Clause | https://cs.opensource.google/go/x/net/+/v0.63.0:LICENSE |
+| golang.org/x/sync | BSD-3-Clause | https://cs.opensource.google/go/x/sync/+/v0.25.0:LICENSE |
 | golang.org/x/sys | BSD-3-Clause | https://cs.opensource.google/go/x/sys/+/v0.50.0:LICENSE |
 | golang.org/x/text | BSD-3-Clause | https://cs.opensource.google/go/x/text/+/v0.44.0:LICENSE |
 | modernc.org/libc | BSD-3-Clause | https://gitlab.com/cznic/libc/-/blob/v1.80.1/LICENSE |

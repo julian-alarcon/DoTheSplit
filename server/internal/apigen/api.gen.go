@@ -1173,6 +1173,9 @@ type GroupId = uuid.UUID
 // RecurringId defines model for RecurringId.
 type RecurringId = uuid.UUID
 
+// RefreshCookie defines model for RefreshCookie.
+type RefreshCookie = string
+
 // SettlementId defines model for SettlementId.
 type SettlementId = uuid.UUID
 
@@ -1184,6 +1187,9 @@ type Conflict = Error
 
 // Forbidden defines model for Forbidden.
 type Forbidden = Error
+
+// InternalServerError defines model for InternalServerError.
+type InternalServerError = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
@@ -1218,6 +1224,18 @@ type AdminListUsersParams struct {
 	Limit          *int  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset         *int  `form:"offset,omitempty" json:"offset,omitempty"`
 	IncludeDeleted *bool `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+}
+
+// RefreshTokenParams defines parameters for RefreshToken.
+type RefreshTokenParams struct {
+	// DtsRefresh Rotating refresh token set by the API (web clients). Native clients send it in the body instead.
+	DtsRefresh *RefreshCookie `form:"dts_refresh,omitempty" json:"dts_refresh,omitempty"`
+}
+
+// RevokeTokenParams defines parameters for RevokeToken.
+type RevokeTokenParams struct {
+	// DtsRefresh Rotating refresh token set by the API (web clients). Native clients send it in the body instead.
+	DtsRefresh *RefreshCookie `form:"dts_refresh,omitempty" json:"dts_refresh,omitempty"`
 }
 
 // ListActivityParams defines parameters for ListActivity.

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"uuid"
@@ -11,6 +12,9 @@ import (
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 	"github.com/julian-alarcon/dothesplit/server/internal/service"
 )
+
+// maxSearchGroupFilters matches maxItems of the group_id parameter in the spec.
+const maxSearchGroupFilters = 50
 
 func (s *Server) Search(w http.ResponseWriter, r *http.Request) {
 	u := middleware.User(r.Context())
@@ -27,6 +31,12 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request) {
 		limit = n
 	}
 
+	// The request validator doesn't apply maxItems to an exploded query
+	// array, so the handler enforces the spec's bound.
+	if len(query["group_id"]) > maxSearchGroupFilters {
+		writeErr(w, http.StatusBadRequest, "bad_request", fmt.Sprintf("at most %d group_id filters", maxSearchGroupFilters))
+		return
+	}
 	var groupIDs []uuid.UUID
 	for _, raw := range query["group_id"] {
 		if raw == "" {

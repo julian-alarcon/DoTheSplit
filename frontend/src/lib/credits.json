@@ -42,6 +42,18 @@
       "url": "https://github.com/oapi-codegen/runtime"
     },
     {
+      "name": "github.com/pb33f/libopenapi",
+      "version": "v0.45.2",
+      "license": "MIT",
+      "url": "https://github.com/pb33f/libopenapi"
+    },
+    {
+      "name": "github.com/pb33f/libopenapi-validator",
+      "version": "v0.16.5",
+      "license": "MIT",
+      "url": "https://github.com/pb33f/libopenapi-validator"
+    },
+    {
       "name": "github.com/testcontainers/testcontainers-go",
       "version": "v0.45.0",
       "license": "UNKNOWN",

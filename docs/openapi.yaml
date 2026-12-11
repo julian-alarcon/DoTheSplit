@@ -78,6 +78,7 @@ paths:
       responses:
         "200":
           description: OK
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /readyz:
     get:
@@ -88,6 +89,7 @@ paths:
       responses:
         "200":
           description: OK
+        "500": { $ref: "#/components/responses/InternalServerError" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /v1/setup/status:
@@ -102,6 +104,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SetupStatus" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/setup/admin:
     post:
@@ -122,6 +125,10 @@ paths:
       responses:
         "201":
           description: Admin created. The caller then logs in via /v1/auth/token.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
@@ -138,6 +145,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/register:
     post:
@@ -159,6 +167,10 @@ paths:
       responses:
         "201":
           description: Created.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RegisterResponse" }
@@ -166,6 +178,7 @@ paths:
         "403": { $ref: "#/components/responses/SetupRequired" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/verify:
     post:
@@ -181,6 +194,10 @@ paths:
       responses:
         "200":
           description: Verified. The user can now log in via /v1/auth/token.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
@@ -191,6 +208,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/verify/resend:
     post:
@@ -209,8 +227,13 @@ paths:
       responses:
         "204":
           description: Accepted. A new code may have been sent.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/password-reset/request:
     post:
@@ -231,8 +254,13 @@ paths:
       responses:
         "204":
           description: Accepted. A code may have been emailed.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/password-reset/confirm:
     post:
@@ -248,6 +276,10 @@ paths:
       responses:
         "200":
           description: Password rotated. The user can now log in via /v1/auth/token.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
@@ -258,6 +290,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/token:
     post:
@@ -266,7 +299,7 @@ paths:
         Token-based login for SPA / native (Capacitor) clients. Returns a
         short-lived JWT access token in the body and sets a long-lived,
         rotating refresh token in an httpOnly cookie
-        (`dts_refresh`, scoped to `/v1/auth/refresh`). Native clients that have
+        (`dts_refresh`, scoped to `/v1/auth`). Native clients that have
         no cookie jar receive the refresh token in the body as well.
       operationId: issueToken
       security: []
@@ -283,6 +316,9 @@ paths:
         "200":
           description: Access token issued; refresh token set as httpOnly cookie
           headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
             Set-Cookie:
               schema: { type: string }
           content:
@@ -296,6 +332,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/refresh:
     post:
@@ -306,9 +343,12 @@ paths:
         and replaced), and returns a fresh access token plus a new refresh
         token. Presenting an already-rotated or revoked refresh token revokes
         the entire token chain for that user and returns 401 (reuse detection).
+        Cross-origin requests are rejected with 403 (the cookie is ambient).
       operationId: refreshToken
       security: []
       tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
       requestBody:
         required: false
         content:
@@ -325,6 +365,8 @@ paths:
               schema: { $ref: "#/components/schemas/TokenResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/auth/token/revoke:
     post:
@@ -336,6 +378,8 @@ paths:
       operationId: revokeToken
       security: []
       tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
       requestBody:
         required: false
         content:
@@ -344,6 +388,9 @@ paths:
       responses:
         "204":
           description: Refresh token revoked
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/me:
     get:
@@ -357,6 +404,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     patch:
       summary: Rename the current user
       operationId: updateMe
@@ -374,6 +422,7 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     delete:
       summary: Soft-delete the current user (tombstones display_name, scrubs email, revokes refresh tokens)
       operationId: deleteMe
@@ -393,6 +442,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/me/password:
     post:
@@ -419,6 +469,7 @@ paths:
               schema: { $ref: "#/components/schemas/TokenResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/me/email/change-request:
     post:
@@ -447,6 +498,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/me/email/change-confirm:
     post:
@@ -480,6 +532,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/me/notifications:
     get:
@@ -493,6 +546,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/NotificationPrefs" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     patch:
       summary: Update the current user's notification preferences
       operationId: updateMyNotifications
@@ -510,6 +564,7 @@ paths:
               schema: { $ref: "#/components/schemas/NotificationPrefs" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/me/avatar:
     put:
@@ -526,6 +581,7 @@ paths:
           description: Avatar saved
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     delete:
       summary: Remove the current user's avatar (falls back to initials on display)
       operationId: deleteAvatar
@@ -534,6 +590,7 @@ paths:
         "204":
           description: Avatar cleared
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/users/{id}/avatar:
     get:
@@ -555,7 +612,7 @@ paths:
         - name: v
           in: query
           required: false
-          schema: { type: string }
+          schema: { type: string, maxLength: 64 }
           description: |
             Cache-busting version token; pass the user's `avatar_updated_at`.
             The server ignores it, but a changed value gives the browser a
@@ -566,9 +623,11 @@ paths:
           content:
             image/png:
               schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups:
     get:
@@ -584,6 +643,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Group" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     post:
       summary: Create a group
       operationId: createGroup
@@ -601,6 +661,7 @@ paths:
               schema: { $ref: "#/components/schemas/Group" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}:
     patch:
@@ -625,6 +686,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     delete:
       summary: Delete a group (creator only; cascades)
       operationId: deleteGroup
@@ -634,9 +696,11 @@ paths:
       responses:
         "204":
           description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/export.csv:
     get:
@@ -680,9 +744,11 @@ paths:
               schema:
                 type: string
                 format: binary
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/members:
     post:
@@ -706,6 +772,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/members/{userId}:
     delete:
@@ -733,6 +800,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/expenses:
     get:
@@ -749,8 +817,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     post:
       summary: Create an expense
       operationId: createExpense
@@ -771,6 +841,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/expenses/{id}:
     get:
@@ -785,9 +856,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     patch:
       summary: Update description, amount, category, or payer (payer or group creator only)
       description: |
@@ -814,6 +887,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     delete:
       summary: Soft-delete an expense (any group member)
       operationId: deleteExpense
@@ -823,9 +897,11 @@ paths:
       responses:
         "204":
           description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/expenses/{id}/revisions:
     get:
@@ -842,9 +918,11 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ExpenseRevision" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/expenses/{id}/restore:
     post:
@@ -859,10 +937,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/categories:
     get:
@@ -878,6 +958,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Category" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/balances:
     get:
@@ -892,8 +973,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/BalancesResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/settlements:
     get:
@@ -910,6 +993,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     post:
       summary: Record a settlement (one member pays another)
       operationId: createSettlement
@@ -930,6 +1017,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/settlements/{id}:
     get:
@@ -944,9 +1032,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     patch:
       summary: Update a settlement (any group member)
       description: |
@@ -972,6 +1062,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     delete:
       summary: Soft-delete a settlement (any group member)
       operationId: deleteSettlement
@@ -981,9 +1072,11 @@ paths:
       responses:
         "204":
           description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/settlements/{id}/restore:
     post:
@@ -998,10 +1091,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/transactions:
     get:
@@ -1013,12 +1108,12 @@ paths:
         - in: query
           name: limit
           required: false
-          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+          schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 50 }
           description: Max items to return. Defaults to 50.
         - in: query
           name: cursor
           required: false
-          schema: { type: string }
+          schema: { type: string, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
           description: Opaque cursor returned by a previous response; omit for the first page.
       responses:
         "200":
@@ -1029,6 +1124,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/activity:
     get:
@@ -1040,12 +1136,12 @@ paths:
         - in: query
           name: limit
           required: false
-          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+          schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 50 }
           description: Max items to return. Defaults to 50.
         - in: query
           name: cursor
           required: false
-          schema: { type: string }
+          schema: { type: string, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
           description: Opaque cursor returned by a previous response; omit for the first page.
       responses:
         "200":
@@ -1056,6 +1152,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/activity/read:
     post:
@@ -1071,9 +1168,11 @@ paths:
       responses:
         "204":
           description: Marked read
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/events:
     get:
@@ -1105,9 +1204,11 @@ paths:
               schema:
                 type: string
                 format: binary
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/search:
     get:
@@ -1135,6 +1236,7 @@ paths:
           required: false
           schema:
             type: array
+            maxItems: 50
             items: { type: string, format: uuid }
           style: form
           explode: true
@@ -1149,7 +1251,7 @@ paths:
         - in: query
           name: limit
           required: false
-          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 100 }
           description: Max items returned. Defaults to 100.
       responses:
         "200":
@@ -1159,6 +1261,7 @@ paths:
               schema: { $ref: "#/components/schemas/SearchResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/imports/splitwise:
     post:
@@ -1215,6 +1318,7 @@ paths:
               schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/imports/dothesplit:
     post:
@@ -1262,6 +1366,7 @@ paths:
               schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/imports/expenses:
     post:
@@ -1321,6 +1426,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/groups/{id}/recurring-expenses:
     get:
@@ -1337,6 +1443,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/RecurringExpense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     post:
       summary: Create a recurring expense template
       operationId: createRecurringExpense
@@ -1356,7 +1466,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RecurringExpense" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/recurring-expenses/{id}:
     delete:
@@ -1368,8 +1480,11 @@ paths:
       responses:
         "204":
           description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/users:
     get:
@@ -1379,10 +1494,10 @@ paths:
       parameters:
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
         - name: offset
           in: query
-          schema: { type: integer, minimum: 0, default: 0 }
+          schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
         - name: include_deleted
           in: query
           schema: { type: boolean, default: false }
@@ -1392,8 +1507,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminUserListResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     post:
       summary: Create a user on behalf (admin)
       operationId: adminCreateUser
@@ -1413,6 +1530,8 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /v1/admin/users/{id}:
     get:
@@ -1430,9 +1549,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     delete:
       summary: Soft-delete a user (admin, step-up)
       operationId: adminDeleteUser
@@ -1460,6 +1581,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/users/{id}/password:
     post:
@@ -1493,6 +1615,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/users/{id}/role:
     patch:
@@ -1525,6 +1648,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/groups:
     get:
@@ -1534,18 +1658,20 @@ paths:
       parameters:
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
         - name: offset
           in: query
-          schema: { type: integer, minimum: 0, default: 0 }
+          schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminGroupListResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/groups/{id}:
     delete:
@@ -1574,6 +1700,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/smtp:
     get:
@@ -1589,6 +1716,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     put:
       summary: Update SMTP configuration (admin)
       operationId: adminUpdateSmtpConfig
@@ -1607,6 +1735,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/smtp/password:
     get:
@@ -1631,6 +1760,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/smtp/test:
     post:
@@ -1646,6 +1776,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/smtp/send-test:
     post:
@@ -1666,6 +1797,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/email-outbox:
     get:
@@ -1685,6 +1817,7 @@ paths:
               schema: { $ref: "#/components/schemas/AdminEmailOutboxStatus" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/email-outbox/retry:
     post:
@@ -1702,6 +1835,7 @@ paths:
               schema: { $ref: "#/components/schemas/AdminEmailOutboxRetryResponse" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
   /v1/admin/audit:
     get:
@@ -1711,21 +1845,23 @@ paths:
       parameters:
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
         - name: offset
           in: query
-          schema: { type: integer, minimum: 0, default: 0 }
+          schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
         - name: action
           in: query
-          schema: { type: string }
+          schema: { type: string, maxLength: 64, pattern: "^[a-z_.]+$" }
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminAuditListResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 
 components:
   securitySchemes:
@@ -1737,6 +1873,8 @@ components:
         Short-lived JWT access token for SPA / native clients, obtained from
         `/v1/auth/token` and refreshed via `/v1/auth/refresh`. Sent as
         `Authorization: Bearer <token>` on every authenticated endpoint.
+        Follows RFC8725: HS256 only (the algorithm is pinned, never read from
+        the token), and `exp` and `iat` are required and validated.
 
   parameters:
     GroupId:
@@ -1759,6 +1897,24 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    RefreshCookie:
+      in: cookie
+      name: dts_refresh
+      required: false
+      description: Rotating refresh token set by the API (web clients). Native clients send it in the body instead.
+      schema: { type: string, maxLength: 128, pattern: "^[A-Za-z0-9_-]+$" }
+
+  # Sent by the rate-limited endpoints (setup and the credential /auth routes).
+  headers:
+    RateLimitLimit:
+      description: Requests allowed per one-minute window for this client IP.
+      schema: { type: integer, format: int32, minimum: 1 }
+    RateLimitRemaining:
+      description: Requests left in the current window.
+      schema: { type: integer, format: int32, minimum: 0 }
+    RateLimitReset:
+      description: Seconds until the current window resets.
+      schema: { type: integer, format: int32, minimum: 1, maximum: 60 }
 
   responses:
     BadRequest:
@@ -1791,12 +1947,20 @@ components:
       headers:
         Retry-After:
           description: Seconds until the client may retry.
-          schema: { type: integer, minimum: 1 }
+          schema: { type: integer, format: int32, minimum: 1, maximum: 60 }
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+        RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     ServiceUnavailable:
       description: Server is not ready (e.g. DB unreachable).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InternalServerError:
+      description: Unexpected server error. The request id in `X-Request-Id` identifies it in the logs.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -1819,7 +1983,7 @@ components:
       required: [id, email, display_name, created_at, has_avatar, week_start]
       properties:
         id: { type: string, format: uuid }
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 254 }
         display_name: { type: string }
         created_at: { type: string, format: date-time }
         has_avatar:
@@ -1835,6 +1999,7 @@ components:
           description: Set when the account has been soft-deleted; `display_name` is then a tombstone.
         week_start:
           type: integer
+          format: int32
           enum: [0, 1]
           description: First day of the week in calendar UIs. 0 = Sunday, 1 = Monday.
         is_admin:
@@ -1855,6 +2020,7 @@ components:
         display_name: { type: string, minLength: 1, maxLength: 80 }
         week_start:
           type: integer
+          format: int32
           enum: [0, 1]
           description: First day of the week. 0 = Sunday, 1 = Monday.
 
@@ -1960,6 +2126,7 @@ components:
         password:
           type: string
           minLength: 1
+          maxLength: 256
           description: The caller's current password (step-up).
       example:
         new_email: alice.new@example.com
@@ -2021,8 +2188,8 @@ components:
       additionalProperties: false
       required: [email, password]
       properties:
-        email: { type: string, format: email }
-        password: { type: string }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 256 }
 
     TokenResponse:
       type: object
@@ -2039,6 +2206,8 @@ components:
           description: Access token lifetime in seconds.
         refresh_token:
           type: string
+          maxLength: 128
+          pattern: "^[A-Za-z0-9_-]+$"
           description: |
             Rotating refresh token. Only present for native clients (no cookie
             jar); web clients receive it as the `dts_refresh` httpOnly cookie
@@ -2050,6 +2219,8 @@ components:
       properties:
         refresh_token:
           type: string
+          maxLength: 128
+          pattern: "^[A-Za-z0-9_-]+$"
           description: |
             Refresh token for native clients. Web clients omit this and rely on
             the `dts_refresh` httpOnly cookie instead.
@@ -2104,6 +2275,7 @@ components:
         user_id: { type: string, format: uuid }
         basis_points:
           type: integer
+          format: int32
           minimum: 0
           maximum: 10000
           description: 0..10000; the two entries must sum to exactly 10000.
@@ -2167,7 +2339,7 @@ components:
       additionalProperties: false
       required: [email]
       properties:
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 254 }
 
     SplitMode:
       type: string
@@ -2183,7 +2355,7 @@ components:
         # For mode=percent: value is 0..10000 (basis points, 10000 = 100%).
         # For mode=shares: value is an integer share weight.
         # For mode=equal: value is ignored (server splits evenly).
-        value: { type: integer, format: int64, minimum: 0 }
+        value: { type: integer, format: int64, minimum: 0, maximum: 100000000000 }
 
     Split:
       type: object
@@ -2198,7 +2370,7 @@ components:
       required: [description, amount_cents, payer_id, mode, splits]
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
-        amount_cents: { type: integer, format: int64, minimum: 1 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency:
           {
             type: string,
@@ -2221,6 +2393,7 @@ components:
         mode: { $ref: "#/components/schemas/SplitMode" }
         splits:
           type: array
+          maxItems: 500
           minItems: 1
           items: { $ref: "#/components/schemas/SplitInput" }
       example:
@@ -2238,7 +2411,7 @@ components:
       minProperties: 1
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
-        amount_cents: { type: integer, format: int64, minimum: 1 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         category_id: { type: string, format: uuid }
         notes:
           {
@@ -2259,6 +2432,7 @@ components:
             rescaled proportionally if `amount_cents` changes.
         splits:
           type: array
+          maxItems: 500
           minItems: 1
           items: { $ref: "#/components/schemas/SplitInput" }
           description: Must be supplied together with `mode`.
@@ -2291,7 +2465,7 @@ components:
         id: { type: string, format: uuid }
         group_id: { type: string, format: uuid }
         description: { type: string }
-        amount_cents: { type: integer, format: int64 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string }
         payer_id: { type: string, format: uuid }
         created_by:
@@ -2375,7 +2549,7 @@ components:
             maxLength: 80,
             description: Name as it appears in the CSV column header.,
           }
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 254 }
 
     ImportSplitwiseResponse:
       type: object
@@ -2472,7 +2646,7 @@ components:
       properties:
         description: { type: string }
         incurred_at: { type: string, format: date-time }
-        amount_cents: { type: integer, format: int64 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
         category_slug: { type: string }
         payer_csv_name: { type: string }
@@ -2484,7 +2658,7 @@ components:
       properties:
         note: { type: string }
         settled_at: { type: string, format: date-time }
-        amount_cents: { type: integer, format: int64 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
         from_csv_name:
           { type: string, description: Member who paid (CSV column header). }
@@ -2553,7 +2727,7 @@ components:
       properties:
         description: { type: string }
         incurred_at: { type: string, format: date-time }
-        amount_cents: { type: integer, format: int64 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
         category_slug: { type: string }
         payer_display_name:
@@ -2606,7 +2780,7 @@ components:
       properties:
         from_user_id: { type: string, format: uuid }
         to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64, minimum: 1 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
 
     BalancesResponse:
       type: object
@@ -2632,7 +2806,7 @@ components:
             when omitted. Must be a current group member, and must differ from
             `to_user_id`.
         to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64, minimum: 1 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string, maxLength: 200 }
         settled_at: { type: string, format: date-time }
 
@@ -2643,7 +2817,7 @@ components:
       properties:
         from_user_id: { type: string, format: uuid }
         to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64, minimum: 1 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string, maxLength: 200 }
         settled_at: { type: string, format: date-time }
 
@@ -2664,7 +2838,7 @@ components:
         group_id: { type: string, format: uuid }
         from_user_id: { type: string, format: uuid }
         to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string }
         settled_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
@@ -2765,7 +2939,7 @@ components:
           type: string
           format: uuid
           description: "Settlements only: the member who was paid."
-        amount_cents: { type: integer, format: int64 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
         category_slug:
           type: string
@@ -2850,7 +3024,7 @@ components:
         ]
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
-        amount_cents: { type: integer, format: int64, minimum: 1 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency:
           {
             type: string,
@@ -2868,6 +3042,7 @@ components:
         mode: { $ref: "#/components/schemas/SplitMode" }
         splits:
           type: array
+          maxItems: 500
           minItems: 1
           items: { $ref: "#/components/schemas/SplitInput" }
         cadence: { $ref: "#/components/schemas/Cadence" }
@@ -2894,13 +3069,14 @@ components:
         id: { type: string, format: uuid }
         group_id: { type: string, format: uuid }
         description: { type: string }
-        amount_cents: { type: integer, format: int64 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string }
         payer_id: { type: string, format: uuid }
         category_id: { type: string, format: uuid }
         mode: { $ref: "#/components/schemas/SplitMode" }
         splits:
           type: array
+          maxItems: 500
           items: { $ref: "#/components/schemas/SplitInput" }
         cadence: { $ref: "#/components/schemas/Cadence" }
         next_run_at: { type: string, format: date-time }
@@ -2914,6 +3090,7 @@ components:
         password:
           type: string
           minLength: 1
+          maxLength: 256
           description: The admin's own password, re-entered for the destructive action.
 
     AdminUser:
@@ -2925,6 +3102,7 @@ components:
         email:
           type: string
           format: email
+          maxLength: 254
           nullable: true
           description: Decrypted email. Null for soft-deleted users (their encrypted email is scrambled at delete time).
         display_name: { type: string }
@@ -2937,7 +3115,7 @@ components:
           format: date-time
           description: Set when the account is soft-deleted.
         has_avatar: { type: boolean }
-        week_start: { type: integer, enum: [0, 1] }
+        week_start: { type: integer, format: int32, enum: [0, 1] }
 
     AdminUserListResponse:
       type: object
@@ -2955,7 +3133,7 @@ components:
       additionalProperties: false
       required: [email, display_name]
       properties:
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 254 }
         display_name: { type: string, minLength: 1, maxLength: 80 }
         role:
           type: string
@@ -2977,6 +3155,7 @@ components:
         password:
           type: string
           minLength: 1
+          maxLength: 256
           description: The admin's own password (step-up).
 
     AdminGroup:
@@ -3020,11 +3199,11 @@ components:
       required: [host, port, from_address, tls_mode, password_set]
       properties:
         host: { type: string }
-        port: { type: integer, minimum: 1, maximum: 65535 }
+        port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
         username:
           type: string
           nullable: true
-        from_address: { type: string, format: email }
+        from_address: { type: string, format: email, maxLength: 254 }
         tls_mode: { $ref: "#/components/schemas/SmtpTlsMode" }
         password_set:
           type: boolean
@@ -3040,15 +3219,17 @@ components:
       additionalProperties: false
       required: [host, port, from_address, tls_mode]
       properties:
-        host: { type: string, minLength: 1 }
-        port: { type: integer, minimum: 1, maximum: 65535 }
+        host: { type: string, minLength: 1, maxLength: 253 }
+        port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
         username:
           type: string
+          maxLength: 254
           nullable: true
-        from_address: { type: string, format: email }
+        from_address: { type: string, format: email, maxLength: 254 }
         tls_mode: { $ref: "#/components/schemas/SmtpTlsMode" }
         smtp_password:
           type: string
+          maxLength: 256
           nullable: true
           description: SMTP password. Pass null to leave the existing one untouched; pass empty string to clear it; pass a non-empty value to set a new one.
         allow_plaintext_credentials:

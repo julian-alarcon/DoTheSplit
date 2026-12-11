@@ -1,0 +1,3330 @@
+openapi: 3.0.3
+info:
+  title: DoTheSplit API
+  version: 1.0.0
+  description: |
+    Split expenses among group members.
+
+
+    Expense-sharing API for the DoTheSplit app.
+
+    Conventions:
+      * All money values are integer cents (no floats).
+      * All IDs are UUIDs.
+      * Authentication is a JWT bearer access token obtained from `/v1/auth/token`
+        and refreshed via `/v1/auth/refresh` (rotating `dts_refresh` httpOnly cookie).
+        Sent as `Authorization: Bearer <token>`.
+      * Request bodies reject unknown fields (`additionalProperties: false`).
+      * Times are RFC 3339 UTC.
+
+    Versioning:
+      * Business endpoints live under `/v1`. Breaking changes → `/v2`.
+      * `/healthz` and `/readyz` are infrastructure endpoints and are NOT versioned.
+  contact:
+    name: DoTheSplit
+    url: https://github.com/julian-alarcon/dothesplit
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+externalDocs:
+  description: Product scope and architecture
+  url: https://github.com/julian-alarcon/dothesplit/blob/main/BLUEPRINT.md
+
+servers:
+  - url: http://localhost:8080
+    description: Local dev (Docker Compose)
+
+tags:
+  - name: auth
+    description: Registration, token issuance/refresh, current-user lookup.
+  - name: groups
+    description: Groups and membership. The creator is auto-added; any member can add others.
+  - name: expenses
+    description: Expenses with arbitrary split modes (equal, exact, percent, shares). Soft-deleted. Edits tracked in `expense_revisions`.
+  - name: categories
+    description: Seeded expense categories (emoji + slug). Read-only in v1.
+  - name: balances
+    description: Computed net balances and simplified pairwise debts. Never stored.
+  - name: settlements
+    description: "`X paid Y` records that offset balances."
+  - name: recurring
+    description: Templates materialized into real expenses by the background worker.
+  - name: transactions
+    description: Merged, paginated feed of expenses and settlements for a group, newest first.
+  - name: activity
+    description: Append-only feed of group actions (expense/settlement created, updated, deleted), newest first.
+  - name: search
+    description: Cross-group full-text search over expense descriptions/notes and settlement notes (member-only rows).
+  - name: imports
+    description: Bulk-import flows. Hydrate a brand-new group from a Splitwise or DoTheSplit CSV (2..32 members), or append expenses to an existing group from a DoTheSplit-shaped CSV.
+  - name: health
+    description: Liveness and readiness probes (unversioned).
+  - name: admin
+    description: Instance-wide administration. Requires role=admin; destructive verbs require a step-up password in the request body.
+  - name: setup
+    description: First-run install ceremony. Active only while no admin exists.
+
+security:
+  - bearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      summary: Liveness
+      operationId: healthz
+      security: []
+      tags: [health]
+      responses:
+        "200":
+          description: OK
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /readyz:
+    get:
+      summary: Readiness (pings DB)
+      operationId: readyz
+      security: []
+      tags: [health]
+      responses:
+        "200":
+          description: OK
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /v1/setup/status:
+    get:
+      summary: Returns whether first-run setup has been completed.
+      operationId: getSetupStatus
+      tags: [setup]
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SetupStatus" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/setup/admin:
+    post:
+      summary: Complete first-run setup by creating the admin account.
+      description: |
+        Validates the setup token (logged to API stdout on every boot while
+        the install ceremony is pending) and creates the very first user
+        with role=admin. Idempotent: subsequent calls after success return
+        410 Gone regardless of token.
+      operationId: completeSetup
+      tags: [setup]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetupCompleteRequest" }
+      responses:
+        "201":
+          description: Admin created. The caller then logs in via /v1/auth/token.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Invalid setup token.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410":
+          description: Setup already completed; the install ceremony is closed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/register:
+    post:
+      summary: Register a new user
+      description: |
+        When SMTP is configured the new account starts unverified: the response
+        body's `verification_required` is `true` and a 6-digit verification code
+        is emailed to the address. The user must POST it to `/v1/auth/verify`
+        before they can log in. When SMTP is not configured the account is
+        auto-verified immediately and the user can log in via `/v1/auth/token`.
+      operationId: register
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Created.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegisterResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/SetupRequired" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/verify:
+    post:
+      summary: Verify a pending registration with the 6-digit code
+      operationId: verifyEmail
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VerifyEmailRequest" }
+      responses:
+        "200":
+          description: Verified. The user can now log in via /v1/auth/token.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "410":
+          description: Verification code expired or already used.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/verify/resend:
+    post:
+      summary: Resend the registration verification code
+      description: |
+        Always returns 204 regardless of whether the email matches a pending
+        registration, to avoid account enumeration. Rate-limited per IP.
+      operationId: resendVerification
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResendVerificationRequest" }
+      responses:
+        "204":
+          description: Accepted. A new code may have been sent.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/password-reset/request:
+    post:
+      summary: Begin a password reset (sends a 6-digit code by email)
+      description: |
+        Always responds 204 to avoid account enumeration: the same response
+        shape is returned whether the email is registered or not. When the
+        email matches an active user a code is enqueued; otherwise nothing
+        happens. Rate-limited per IP.
+      operationId: requestPasswordReset
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetRequest" }
+      responses:
+        "204":
+          description: Accepted. A code may have been emailed.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/password-reset/confirm:
+    post:
+      summary: Complete a password reset using the 6-digit code
+      operationId: confirmPasswordReset
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetConfirm" }
+      responses:
+        "200":
+          description: Password rotated. The user can now log in via /v1/auth/token.
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "410":
+          description: Verification code expired or already used.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/token:
+    post:
+      summary: Exchange credentials for a bearer access token
+      description: |
+        Token-based login for SPA / native (Capacitor) clients. Returns a
+        short-lived JWT access token in the body and sets a long-lived,
+        rotating refresh token in an httpOnly cookie
+        (`dts_refresh`, scoped to `/v1/auth`). Native clients that have
+        no cookie jar receive the refresh token in the body as well.
+      operationId: issueToken
+      security: []
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+            example:
+              email: ada@example.com
+              password: correct-horse-battery
+      responses:
+        "200":
+          description: Access token issued; refresh token set as httpOnly cookie
+          headers:
+            RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+            RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+            RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Account exists but the email address has not been verified yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/refresh:
+    post:
+      summary: Rotate the refresh token and mint a new access token
+      description: |
+        Reads the refresh token from the `dts_refresh` httpOnly cookie (web) or
+        the request body (native), rotates it (the presented token is revoked
+        and replaced), and returns a fresh access token plus a new refresh
+        token. Presenting an already-rotated or revoked refresh token revokes
+        the entire token chain for that user and returns 401 (reuse detection).
+        Cross-origin requests are rejected with 403 (the cookie is ambient).
+      operationId: refreshToken
+      security: []
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200":
+          description: New access token issued; refresh cookie rotated
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/auth/token/revoke:
+    post:
+      summary: Revoke the caller's refresh token (token-client logout)
+      description: |
+        Revokes the refresh token presented in the `dts_refresh` cookie or the
+        request body and clears the cookie. Idempotent: an absent or unknown
+        token still returns 204.
+      operationId: revokeToken
+      security: []
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/RefreshCookie"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "204":
+          description: Refresh token revoked
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/me:
+    get:
+      summary: Get the current user
+      operationId: me
+      tags: [auth]
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    patch:
+      summary: Rename the current user
+      operationId: updateMe
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMeRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    delete:
+      summary: Soft-delete the current user (tombstones display_name, scrubs email, revokes refresh tokens)
+      operationId: deleteMe
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StepUpRequest" }
+      responses:
+        "204":
+          description: Account deleted; refresh cookie cleared
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "423":
+          description: Step-up rate-limited; retry after the cooldown.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/me/password:
+    post:
+      summary: Change the current user's password (requires old password)
+      description: |
+        Changes the password and revokes every other token chain for the user.
+        Returns a fresh access token + rotated refresh cookie so the current
+        browser stays logged in.
+      operationId: changePassword
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
+      responses:
+        "200":
+          description: Password changed; new access token issued, refresh cookie rotated
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/me/email/change-request:
+    post:
+      summary: Begin a change-email flow (sends a code to the new address)
+      description: |
+        Step-up: the caller's current password must be supplied. The new email
+        is held in a verification token and only persisted to `users.email`
+        when the user POSTs the matching 6-digit code to
+        `/v1/me/email/change-confirm`. The current address keeps working until
+        confirm succeeds.
+      operationId: changeEmailRequest
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeEmailRequest" }
+      responses:
+        "202":
+          description: Code sent (if SMTP is configured); awaiting confirmation.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423":
+          description: Step-up rate-limited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/me/email/change-confirm:
+    post:
+      summary: Confirm a pending email change with the 6-digit code
+      description: |
+        On success the user's email is updated, the user's other token chains
+        are revoked, and the refresh cookie is rotated so the current browser
+        stays logged in.
+      operationId: changeEmailConfirm
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmEmailChangeRequest" }
+      responses:
+        "200":
+          description: Email updated; refresh cookie rotated.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410":
+          description: Verification code expired or already used.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/me/notifications:
+    get:
+      summary: Get the current user's notification preferences
+      operationId: getMyNotifications
+      tags: [auth]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPrefs" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    patch:
+      summary: Update the current user's notification preferences
+      operationId: updateMyNotifications
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPrefs" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPrefs" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/me/avatar:
+    put:
+      summary: Upload an 8x8 avatar PNG (base64-encoded, <= 1024 bytes)
+      operationId: setAvatar
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetAvatarRequest" }
+      responses:
+        "204":
+          description: Avatar saved
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    delete:
+      summary: Remove the current user's avatar (falls back to initials on display)
+      operationId: deleteAvatar
+      tags: [auth]
+      responses:
+        "204":
+          description: Avatar cleared
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/users/{id}/avatar:
+    get:
+      summary: Serve a user's pixelated avatar PNG (group-member access)
+      description: |
+        Returns the stored avatar PNG for the user. The source is an 8x8 bitmap
+        uploaded by the client; the server upscales it with nearest-neighbour
+        sampling before storage so it renders crisp at any CSS size. Callers
+        must share at least one group with the target user. Browsers should
+        cache on `?v={avatar_updated_at}` to avoid stale renders when the owner
+        updates.
+      operationId: getUserAvatar
+      tags: [auth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: v
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+          description: |
+            Cache-busting version token; pass the user's `avatar_updated_at`.
+            The server ignores it, but a changed value gives the browser a
+            distinct URL so an updated avatar isn't served stale from cache.
+      responses:
+        "200":
+          description: PNG bytes
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups:
+    get:
+      summary: List groups the current user belongs to
+      operationId: listGroups
+      tags: [groups]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Group" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    post:
+      summary: Create a group
+      operationId: createGroup
+      tags: [groups]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateGroupRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}:
+    patch:
+      summary: Update a group (rename or change default currency)
+      operationId: updateGroup
+      tags: [groups]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateGroupRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    delete:
+      summary: Delete a group (creator only; cascades)
+      operationId: deleteGroup
+      tags: [groups]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "204":
+          description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/export.csv:
+    get:
+      summary: Export the group's expenses and settlements as a CSV
+      description: |
+        Streams a CSV file with every non-deleted expense and settlement
+        in the group, in chronological order, followed by a final
+        `Total balance` row that mirrors `/v1/groups/{id}/balances`.
+
+        The format is a superset of Splitwise's CSV export:
+
+        ```
+        Date,Time,Description,Category,Cost,Currency,Payer,Notes,Created,CreatedBy,<member1>,<member2>,...
+        ```
+
+        The first 5 columns and the trailing per-member columns match
+        Splitwise's format (so the file can be re-imported through
+        `/v1/imports/splitwise`). The middle columns carry the extra
+        data dothesplit stores so a re-import via
+        `/v1/imports/dothesplit` can rebuild the group faithfully:
+        `Time` keeps the second-precision incurred-at timestamp,
+        `Payer` makes the payer explicit (avoiding sign-based
+        inference), `Notes` round-trips the expense's free-form notes,
+        and `Created`/`CreatedBy` carry provenance. Settlements appear
+        as `Payment` rows.
+
+        Per-row member columns hold each member's signed `paid - share`
+        in the group's default currency, formatted with two fraction
+        digits. Members are listed in `joined_at` order. Soft-deleted
+        users render with their stored display name (a stable
+        non-identifying tombstone), so the column header is stable.
+      operationId: exportGroupCSV
+      tags: [groups]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/members:
+    post:
+      summary: Add a member to a group (invitee must be registered)
+      operationId: addGroupMember
+      tags: [groups]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddMemberRequest" }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupMember" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/members/{userId}:
+    delete:
+      summary: Remove a member (creator removes anyone; members may leave themselves)
+      description: |
+        The group creator can remove any non-creator member. Any member may
+        remove themselves (leave). The creator cannot leave or be removed -
+        ownership transfer or full group deletion is required first.
+        The target's net balance for the group must be exactly zero (settle up
+        first), so removing them never silently writes off debt. If the group
+        ends up with fewer than 2 members, any pinned `default_split` is
+        cleared automatically.
+      operationId: removeGroupMember
+      tags: [groups]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Member removed
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/expenses:
+    get:
+      summary: List group expenses (newest first)
+      operationId: listExpenses
+      tags: [expenses]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    post:
+      summary: Create an expense
+      operationId: createExpense
+      tags: [expenses]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateExpenseRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/expenses/{id}:
+    get:
+      summary: Fetch a single expense (members only)
+      operationId: getExpense
+      tags: [expenses]
+      parameters:
+        - $ref: "#/components/parameters/ExpenseId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    patch:
+      summary: Update description, amount, category, or payer (payer or group creator only)
+      description: |
+        Editable fields: `description`, `amount_cents`, `category_id`, `payer_id`.
+        Splits are rescaled proportionally when `amount_cents` changes, preserving
+        each member's relative share. A row is appended to `expense_revisions`
+        for every change.
+      operationId: updateExpense
+      tags: [expenses]
+      parameters:
+        - $ref: "#/components/parameters/ExpenseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateExpenseRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    delete:
+      summary: Soft-delete an expense (any group member)
+      operationId: deleteExpense
+      tags: [expenses]
+      parameters:
+        - $ref: "#/components/parameters/ExpenseId"
+      responses:
+        "204":
+          description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/expenses/{id}/revisions:
+    get:
+      summary: Full edit history of an expense (oldest first)
+      operationId: listExpenseRevisions
+      tags: [expenses]
+      parameters:
+        - $ref: "#/components/parameters/ExpenseId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ExpenseRevision" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/expenses/{id}/restore:
+    post:
+      summary: Restore a soft-deleted expense (any group member)
+      operationId: restoreExpense
+      tags: [expenses]
+      parameters:
+        - $ref: "#/components/parameters/ExpenseId"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/categories:
+    get:
+      summary: List available expense categories (seeded)
+      operationId: listCategories
+      tags: [categories]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Category" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/balances:
+    get:
+      summary: Get net balances + simplified pairwise debts for a group
+      operationId: getBalances
+      tags: [balances]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalancesResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/settlements:
+    get:
+      summary: List settlements in a group
+      operationId: listSettlements
+      tags: [settlements]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    post:
+      summary: Record a settlement (one member pays another)
+      operationId: createSettlement
+      tags: [settlements]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSettlementRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/settlements/{id}:
+    get:
+      summary: Get a single settlement by id (member-only)
+      operationId: getSettlement
+      tags: [settlements]
+      parameters:
+        - $ref: "#/components/parameters/SettlementId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    patch:
+      summary: Update a settlement (any group member)
+      description: |
+        Editable fields: `from_user_id`, `to_user_id`, `amount_cents`, `note`,
+        `settled_at`. Both parties must be current members of the settlement's
+        group, and must differ from each other. Any group member may edit.
+      operationId: updateSettlement
+      tags: [settlements]
+      parameters:
+        - $ref: "#/components/parameters/SettlementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSettlementRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    delete:
+      summary: Soft-delete a settlement (any group member)
+      operationId: deleteSettlement
+      tags: [settlements]
+      parameters:
+        - $ref: "#/components/parameters/SettlementId"
+      responses:
+        "204":
+          description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/settlements/{id}/restore:
+    post:
+      summary: Restore a soft-deleted settlement (any group member)
+      operationId: restoreSettlement
+      tags: [settlements]
+      parameters:
+        - $ref: "#/components/parameters/SettlementId"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/transactions:
+    get:
+      summary: List the merged transaction feed for a group (newest first, paginated)
+      operationId: listTransactions
+      tags: [transactions]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 50 }
+          description: Max items to return. Defaults to 50.
+        - in: query
+          name: cursor
+          required: false
+          schema: { type: string, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+          description: Opaque cursor returned by a previous response; omit for the first page.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/activity:
+    get:
+      summary: List the group activity feed (newest first, paginated)
+      operationId: listActivity
+      tags: [activity]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 50 }
+          description: Max items to return. Defaults to 50.
+        - in: query
+          name: cursor
+          required: false
+          schema: { type: string, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+          description: Opaque cursor returned by a previous response; omit for the first page.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/activity/read:
+    post:
+      summary: Mark the group activity feed as read for the caller
+      description: |
+        Sets the caller's last-read marker to now, so `unread_count` on the
+        group drops to 0 until new activity arrives. Called when the member
+        opens the activity log. Idempotent. No request body.
+      operationId: markActivityRead
+      tags: [activity]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "204":
+          description: Marked read
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/events:
+    get:
+      summary: Subscribe to the group's real-time activity stream (SSE)
+      description: |
+        A long-lived Server-Sent Events stream. The server emits one
+        `event: activity` frame whenever an expense or settlement in this group
+        is created, updated, deleted, or restored (by any member or the
+        recurring worker), plus periodic `: ping` comment heartbeats.
+
+        Each frame's `data` is a minimal JSON signal (ids + action + actor +
+        timestamp), NOT the full entity: clients react by re-fetching the
+        affected views, so they always render exactly what a manual refresh
+        would. No amounts or notes ride this channel.
+
+        The token cannot be sent via `EventSource` (which can't set the
+        Authorization header), so the SPA consumes this stream through `fetch`
+        + a `ReadableStream` reader, carrying the bearer token in the header
+        like every other request.
+      operationId: streamGroupEvents
+      tags: [activity]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: Server-Sent Events stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                format: binary
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/search:
+    get:
+      summary: Search expenses and settlements across the caller's groups
+      description: |
+        Case-insensitive substring match over the expense `description`/`notes`
+        fields and the settlement `note` field. Results are limited to groups
+        the caller is a member of, exclude soft-deleted rows, and are returned
+        newest-first across all groups (by `occurred_at`, then `created_at`).
+        The optional repeated `group_id` parameter narrows the search to those
+        groups; group ids the caller is not a member of are silently ignored.
+        The optional `category_id` parameter narrows results to a single
+        category and implies "expenses only" - settlements are excluded when
+        it is set, since they have no category. Unknown ids yield zero matches.
+      operationId: search
+      tags: [search]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 200 }
+          description: Substring to match. Whitespace is trimmed.
+        - in: query
+          name: group_id
+          required: false
+          schema:
+            type: array
+            maxItems: 50
+            items: { type: string, format: uuid }
+          style: form
+          explode: true
+          description: Repeat to filter to one or more groups. Omit to search all groups the caller belongs to.
+        - in: query
+          name: category_id
+          required: false
+          schema: { type: string, format: uuid }
+          description: |
+            Narrow results to a single category. When set, settlements are
+            excluded from the response. Unknown id silently yields zero matches.
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 100 }
+          description: Max items returned. Defaults to 100.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/imports/splitwise:
+    post:
+      summary: Import a group from a Splitwise CSV export (2..32 members)
+      description: |
+        Parses a Splitwise CSV export and either previews the result
+        (`dry_run: true`) or commits it (`dry_run: false`) by creating a new
+        group, resolving member emails, and creating one or more expenses per
+        valid row.
+
+        Splitwise convention: each row's per-user column is the user's signed
+        net balance change for the row (`share - paid`). Negative users are
+        creditors (paid more than they owe), positive users are debtors. A
+        well-formed row sums to zero (within rounding tolerance) and has at
+        least one user on each side. Rows that violate the invariant (all
+        zero, same sign, sum too far from zero, blank, or the trailing
+        "Total balance" row) are skipped silently and counted in
+        `skipped_count`. The strict header
+        `Date,Description,Category,Cost,Currency,<name1>,<name2>,...` is
+        enforced.
+
+        For rows where multiple users paid (multi-creditor rows), each
+        creditor becomes a separate expense; the description gets a `[k/K]`
+        suffix so the imported group is still browsable. The total imported
+        amount may be less than the row's nominal cost in this case (each
+        creditor's self-share is dropped because dothesplit only supports
+        one payer per expense). Net balances are preserved exactly.
+
+        Member emails are not validated against the user database to avoid
+        leaking which addresses are registered. Unknown emails get a
+        non-loginable placeholder account so foreign keys stay valid; the real
+        owner can claim the account in a future flow.
+
+        Hard limits: 256 KiB raw CSV; 5000 rows; 32 members; field length
+        256 chars. Categories are mapped case-insensitively against the
+        seeded label list, falling back to `other`.
+      operationId: importSplitwise
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportSplitwiseRequest" }
+      responses:
+        "200":
+          description: "Preview (when `dry_run: true`)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
+        "201":
+          description: "Created (when `dry_run: false`)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/imports/dothesplit:
+    post:
+      summary: Import a group from a dothesplit CSV export (2..32 members)
+      description: |
+        Parses a dothesplit-formatted CSV (the file produced by
+        `GET /v1/groups/{id}/export.csv`) and either previews the
+        result (`dry_run: true`) or commits it (`dry_run: false`).
+
+        Same shape as `/v1/imports/splitwise`: dry-run preview, then
+        commit, with the same email-resolution rules. The difference
+        is the parser. The dothesplit format keeps the strict
+        Splitwise prefix `Date,Description,Category,Cost,Currency` and
+        the per-member columns at the end, but adds an optional middle
+        block of named columns the exporter populates: `Time` (full
+        second-precision incurred-at), `Payer` (explicit payer name to
+        bypass sign-based inference), `Notes` (free-form per-expense
+        notes), `Created` and `CreatedBy` (provenance, informational).
+
+        On commit the importer prefers the explicit `Payer` column
+        when present, combines `Date` + `Time` into the new
+        `incurred_at`, and round-trips `Notes` into `expense.notes`.
+        `Created` / `CreatedBy` are surfaced in the preview but not
+        stored: the new group has fresh audit columns, with the
+        importing user as `created_by`.
+
+        Limits and error handling match `/v1/imports/splitwise`.
+      operationId: importDoTheSplit
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportSplitwiseRequest" }
+      responses:
+        "200":
+          description: "Preview (when `dry_run: true`)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
+        "201":
+          description: "Created (when `dry_run: false`)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/imports/expenses:
+    post:
+      summary: Import CSV expenses into an existing group
+      description: |
+        Appends expenses from a DoTheSplit-shaped CSV into an existing
+        group. Unlike `/v1/imports/dothesplit`, no group is created and
+        no member resolution happens: the actor must already be a
+        member, and every imported expense lives under the current
+        member roster.
+
+        Header rules match the dothesplit exporter: the mandatory
+        prefix `Date,Description,Category,Cost,Currency`, an optional
+        run of named columns (`Time, Payer, Notes, Created,
+        CreatedBy`) in any order, and any trailing per-member columns
+        which are accepted but ignored. The minimum a row needs to be
+        kept is `Date`, `Description`, and `Cost`; everything else is
+        optional. Empty cells fall back to the group's defaults.
+
+        Splits are derived from the group, not the CSV: a 2-member
+        group with a pinned `default_split` uses those basis points;
+        every other configuration falls back to an equal split across
+        all current members.
+
+        Payer resolution: the optional `Payer` cell is matched
+        case-insensitively against the current member display names. An
+        empty cell uses the importing user as the payer. An unknown
+        name causes the row to be skipped and reported in
+        `skipped`.
+
+        Errors and limits match `/v1/imports/dothesplit` (256 KiB raw
+        CSV, 5000 rows, 256-char fields). Categories are mapped against
+        the seeded label list with `other` as the fallback.
+      operationId: importGroupExpensesCSV
+      tags: [imports]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportGroupExpensesRequest" }
+      responses:
+        "200":
+          description: "Preview (when `dry_run: true`)"
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/ImportGroupExpensesResponse" }
+        "201":
+          description: "Created (when `dry_run: false`)"
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/ImportGroupExpensesResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/groups/{id}/recurring-expenses:
+    get:
+      summary: List recurring expense templates for a group
+      operationId: listRecurringExpenses
+      tags: [recurring]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RecurringExpense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    post:
+      summary: Create a recurring expense template
+      operationId: createRecurringExpense
+      tags: [recurring]
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { $ref: "#/components/schemas/CreateRecurringExpenseRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringExpense" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/recurring-expenses/{id}:
+    delete:
+      summary: Delete a recurring template
+      operationId: deleteRecurringExpense
+      tags: [recurring]
+      parameters:
+        - $ref: "#/components/parameters/RecurringId"
+      responses:
+        "204":
+          description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/users:
+    get:
+      summary: List all users (admin)
+      operationId: adminListUsers
+      tags: [admin]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
+        - name: include_deleted
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserListResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    post:
+      summary: Create a user on behalf (admin)
+      operationId: adminCreateUser
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminUserCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /v1/admin/users/{id}:
+    get:
+      summary: Get a single user (admin)
+      operationId: adminGetUser
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    delete:
+      summary: Soft-delete a user (admin, step-up)
+      operationId: adminDeleteUser
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StepUpRequest" }
+      responses:
+        "204":
+          description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423":
+          description: Step-up rate-limited; retry after the cooldown.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/users/{id}/password:
+    post:
+      summary: Send the user a password-reset email (admin, step-up)
+      description: |
+        Scrambles the target user's password hash, revokes every refresh token
+        for them, and emails them a 6-digit code so they can set a new password
+        through the standard /reset flow. The admin never types a temporary
+        password.
+      operationId: adminResetUserPassword
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StepUpRequest" }
+      responses:
+        "204":
+          description: Password reset email queued; target's refresh tokens revoked.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "423":
+          description: Step-up rate-limited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/users/{id}/role:
+    patch:
+      summary: Promote or demote a user (admin, step-up)
+      operationId: adminSetUserRole
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminSetUserRoleRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "423":
+          description: Step-up rate-limited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/groups:
+    get:
+      summary: List all groups across the instance (admin)
+      operationId: adminListGroups
+      tags: [admin]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminGroupListResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/groups/{id}:
+    delete:
+      summary: Soft-delete any group (admin, step-up)
+      operationId: adminDeleteGroup
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StepUpRequest" }
+      responses:
+        "204":
+          description: Deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "423":
+          description: Step-up rate-limited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/smtp:
+    get:
+      summary: Get SMTP configuration (admin)
+      operationId: adminGetSmtpConfig
+      tags: [admin]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmtpConfig" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+    put:
+      summary: Update SMTP configuration (admin)
+      operationId: adminUpdateSmtpConfig
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SmtpConfigUpdateRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmtpConfig" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/smtp/password:
+    get:
+      summary: Reveal the stored SMTP password (admin)
+      description: |
+        Decrypts and returns the SMTP password as cleartext. Admin-only and
+        audit-logged as `admin_view_smtp_password`. The cleartext is never
+        returned by `GET /v1/admin/smtp` - admins must use this dedicated
+        endpoint, which makes the action explicit and reviewable.
+      operationId: adminRevealSmtpPassword
+      tags: [admin]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmtpPasswordResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: SMTP is not configured, or no password is stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/smtp/test:
+    post:
+      summary: Test the current SMTP configuration (admin)
+      operationId: adminTestSmtpConfig
+      tags: [admin]
+      responses:
+        "200":
+          description: Result of the connection test.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmtpTestResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/smtp/send-test:
+    post:
+      summary: Send a real test email to the admin's own address (admin)
+      description: |
+        Sends a plain-text test email through the configured SMTP server to
+        the calling admin's verified email address. Synchronous: the SMTP
+        result is reflected directly in the response (no outbox round-trip),
+        so failures surface immediately in the admin UI.
+      operationId: adminSendSmtpTestEmail
+      tags: [admin]
+      responses:
+        "200":
+          description: Result of the send attempt.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmtpTestResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/email-outbox:
+    get:
+      summary: Email outbox health (admin)
+      description: |
+        Counts of pending and dead-lettered outbound emails, plus the most
+        recent dead letters (newest first, at most 50). A row is dead-lettered
+        once it has failed `max_attempts` times; the worker no longer retries
+        it. Recipients are never returned.
+      operationId: adminGetEmailOutbox
+      tags: [admin]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminEmailOutboxStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/email-outbox/retry:
+    post:
+      summary: Requeue dead-lettered emails (admin)
+      description: |
+        Resets every dead-lettered row to zero attempts, due now, so the next
+        worker tick retries it. Audit-logged as `admin_retry_email_outbox`.
+      operationId: adminRetryEmailOutbox
+      tags: [admin]
+      responses:
+        "200":
+          description: Requeued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminEmailOutboxRetryResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+  /v1/admin/audit:
+    get:
+      summary: List admin audit entries (admin)
+      operationId: adminListAuditLog
+      tags: [admin]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
+        - name: action
+          in: query
+          schema: { type: string, maxLength: 64, pattern: "^[a-z_.]+$" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAuditListResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Short-lived JWT access token for SPA / native clients, obtained from
+        `/v1/auth/token` and refreshed via `/v1/auth/refresh`. Sent as
+        `Authorization: Bearer <token>` on every authenticated endpoint.
+        Follows RFC8725: HS256 only (the algorithm is pinned, never read from
+        the token), and `exp` and `iat` are required and validated.
+
+  parameters:
+    GroupId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ExpenseId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RecurringId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SettlementId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RefreshCookie:
+      in: cookie
+      name: dts_refresh
+      required: false
+      description: Rotating refresh token set by the API (web clients). Native clients send it in the body instead.
+      schema: { type: string, maxLength: 128, pattern: "^[A-Za-z0-9_-]+$" }
+
+  # Sent by the rate-limited endpoints (setup and the credential /auth routes).
+  headers:
+    RateLimitLimit:
+      description: Requests allowed per one-minute window for this client IP.
+      schema: { type: integer, format: int32, minimum: 1 }
+    RateLimitRemaining:
+      description: Requests left in the current window.
+      schema: { type: integer, format: int32, minimum: 0 }
+    RateLimitReset:
+      description: Seconds until the current window resets.
+      schema: { type: integer, format: int32, minimum: 1, maximum: 60 }
+
+  responses:
+    BadRequest:
+      description: Invalid input (malformed JSON, failed validation, or unknown field).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing or invalid bearer access token.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Authenticated but not permitted for this resource.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Resource does not exist (or is hidden by soft-delete).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Request conflicts with existing state (e.g. duplicate email).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: Rate limited. Retry after the `Retry-After` header.
+      headers:
+        Retry-After:
+          description: Seconds until the client may retry.
+          schema: { type: integer, format: int32, minimum: 1, maximum: 60 }
+        RateLimit-Limit: { $ref: "#/components/headers/RateLimitLimit" }
+        RateLimit-Remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+        RateLimit-Reset: { $ref: "#/components/headers/RateLimitReset" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ServiceUnavailable:
+      description: Server is not ready (e.g. DB unreachable).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InternalServerError:
+      description: Unexpected server error. The request id in `X-Request-Id` identifies it in the logs.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    SetupRequired:
+      description: Instance is in first-run setup mode; visit /setup.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+    User:
+      type: object
+      required: [id, email, display_name, created_at, has_avatar, week_start]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email, maxLength: 254 }
+        display_name: { type: string }
+        created_at: { type: string, format: date-time }
+        has_avatar:
+          type: boolean
+          description: True when the user has uploaded a pixel avatar. Fetch it at `/v1/users/{id}/avatar`.
+        avatar_updated_at:
+          type: string
+          format: date-time
+          description: Cache-buster for the avatar URL. Changes on every upload/delete.
+        deleted_at:
+          type: string
+          format: date-time
+          description: Set when the account has been soft-deleted; `display_name` is then a tombstone.
+        week_start:
+          type: integer
+          format: int32
+          enum: [0, 1]
+          description: First day of the week in calendar UIs. 0 = Sunday, 1 = Monday.
+        is_admin:
+          type: boolean
+          readOnly: true
+          description: True when the user has the admin role. Read-only; promotion only happens via the bootstrap path or an admin endpoint.
+        email_verified_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the email address was confirmed. Null until the user verifies, or set automatically at registration when SMTP is unconfigured.
+
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        week_start:
+          type: integer
+          format: int32
+          enum: [0, 1]
+          description: First day of the week. 0 = Sunday, 1 = Monday.
+
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [old_password, new_password]
+      properties:
+        old_password: { type: string, minLength: 1, maxLength: 256 }
+        new_password: { type: string, minLength: 10, maxLength: 256 }
+
+    SetAvatarRequest:
+      type: object
+      additionalProperties: false
+      required: [png_base64]
+      properties:
+        png_base64:
+          type: string
+          minLength: 1
+          maxLength: 1500
+          description: Base64-encoded PNG. Decoded size must be <= 1024 bytes and the image exactly 8x8 pixels.
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, display_name]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 10, maxLength: 256 }
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+      example:
+        email: alice@example.com
+        password: correct-horse-battery-staple
+        display_name: Alice
+
+    RegisterResponse:
+      type: object
+      required: [user, verification_required]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        verification_required:
+          type: boolean
+          description: True when the user must POST a 6-digit code to `/v1/auth/verify` before logging in. False when SMTP is unconfigured and the account was auto-verified.
+
+    VerifyEmailRequest:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          pattern: "^[0-9]{6}$"
+          description: 6-digit numeric code received by email.
+      example:
+        email: alice@example.com
+        code: "482193"
+
+    PasswordResetRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+      example:
+        email: alice@example.com
+
+    PasswordResetConfirm:
+      type: object
+      additionalProperties: false
+      required: [email, code, new_password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          pattern: "^[0-9]{6}$"
+          description: 6-digit numeric code received by email.
+        new_password: { type: string, minLength: 10, maxLength: 256 }
+      example:
+        email: alice@example.com
+        code: "482193"
+        new_password: correct-horse-battery-staple
+
+    ResendVerificationRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+      example:
+        email: alice@example.com
+
+    ChangeEmailRequest:
+      type: object
+      additionalProperties: false
+      required: [new_email, password]
+      properties:
+        new_email: { type: string, format: email, maxLength: 254 }
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The caller's current password (step-up).
+      example:
+        new_email: alice.new@example.com
+        password: correct-horse-battery-staple
+
+    ConfirmEmailChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          pattern: "^[0-9]{6}$"
+          description: 6-digit code received at the new address.
+      example:
+        code: "917544"
+
+    NotificationPrefs:
+      type: object
+      additionalProperties: false
+      description: |
+        Per-user, per-event email opt-in flags. All default to false (off).
+        The server only emails when the corresponding flag is true AND SMTP is
+        configured.
+      properties:
+        notify_recurring_run:
+          type: boolean
+          description: Email me when a recurring expense is materialized in one of my groups.
+        notify_settlement:
+          type: boolean
+          description: Email me when a settlement is recorded in one of my groups.
+        notify_group_added:
+          type: boolean
+          description: Email me when I am added to a new group.
+
+    SetupStatus:
+      type: object
+      additionalProperties: false
+      required: [locked]
+      properties:
+        locked:
+          type: boolean
+          description: True after the install ceremony has been completed; false while it is still pending.
+
+    SetupCompleteRequest:
+      type: object
+      additionalProperties: false
+      required: [token, email, password, display_name]
+      properties:
+        token: { type: string, minLength: 1, maxLength: 256 }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 10, maxLength: 256 }
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 256 }
+
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+          description: "Short-lived JWT. Send as `Authorization: Bearer <access_token>`."
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
+        refresh_token:
+          type: string
+          maxLength: 128
+          pattern: "^[A-Za-z0-9_-]+$"
+          description: |
+            Rotating refresh token. Only present for native clients (no cookie
+            jar); web clients receive it as the `dts_refresh` httpOnly cookie
+            and this field is omitted.
+
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        refresh_token:
+          type: string
+          maxLength: 128
+          pattern: "^[A-Za-z0-9_-]+$"
+          description: |
+            Refresh token for native clients. Web clients omit this and rely on
+            the `dts_refresh` httpOnly cookie instead.
+
+    Group:
+      type: object
+      required:
+        [
+          id,
+          name,
+          default_currency,
+          created_by,
+          created_at,
+          members,
+          unread_count,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        default_currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          description: ISO-4217 code used when expenses omit currency
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        unread_count:
+          type: integer
+          minimum: 0
+          description: |
+            Number of activity-feed events in this group the caller has not yet
+            seen, excluding the caller's own actions. Computed against the
+            member's last-read marker; drops to 0 after opening the activity log
+            (POST /v1/groups/{id}/activity/read).
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/GroupMember" }
+        default_split:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: |
+            Optional 2-member percentage split that prefills the create-expense form.
+            Automatically cleared by the server when the group grows past 2 members.
+          items: { $ref: "#/components/schemas/DefaultSplitEntry" }
+
+    DefaultSplitEntry:
+      type: object
+      required: [user_id, basis_points]
+      additionalProperties: false
+      properties:
+        user_id: { type: string, format: uuid }
+        basis_points:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+          description: 0..10000; the two entries must sum to exactly 10000.
+
+    GroupMember:
+      type: object
+      required: [user_id, display_name, joined_at, has_avatar]
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        joined_at: { type: string, format: date-time }
+        has_avatar: { type: boolean }
+        avatar_updated_at: { type: string, format: date-time }
+        deleted_at:
+          type: string
+          format: date-time
+          description: Set when the user has soft-deleted their account; `display_name` is a tombstone.
+
+    CreateGroupRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        default_currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          default: "EUR"
+      example:
+        name: Trip to Lisbon
+        default_currency: EUR
+
+    UpdateGroupRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        default_currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        default_split:
+          type: array
+          maxItems: 2
+          nullable: true
+          description: |
+            Set the default 2-member split. Pass an empty array (or null) to clear it.
+            Only valid when the group has exactly 2 members.
+          items: { $ref: "#/components/schemas/DefaultSplitEntry" }
+        created_by:
+          type: string
+          format: uuid
+          description: |
+            Transfer group ownership to another member. Only the current owner
+            may set this; the target must already be a member of the group.
+
+    AddMemberRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+
+    SplitMode:
+      type: string
+      enum: [equal, exact, percent, shares]
+
+    SplitInput:
+      type: object
+      additionalProperties: false
+      required: [user_id]
+      properties:
+        user_id: { type: string, format: uuid }
+        # For mode=exact: value is the absolute amount in cents.
+        # For mode=percent: value is 0..10000 (basis points, 10000 = 100%).
+        # For mode=shares: value is an integer share weight.
+        # For mode=equal: value is ignored (server splits evenly).
+        value: { type: integer, format: int64, minimum: 0, maximum: 100000000000 }
+
+    Split:
+      type: object
+      required: [user_id, share_cents]
+      properties:
+        user_id: { type: string, format: uuid }
+        share_cents: { type: integer, format: int64, minimum: 0 }
+
+    CreateExpenseRequest:
+      type: object
+      additionalProperties: false
+      required: [description, amount_cents, payer_id, mode, splits]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency:
+          {
+            type: string,
+            minLength: 3,
+            maxLength: 3,
+            description: "Defaults to group.default_currency if omitted",
+          }
+        payer_id: { type: string, format: uuid }
+        incurred_at: { type: string, format: date-time }
+        category_id:
+          type: string
+          format: uuid
+          description: "Defaults to the `other` category when omitted."
+        notes:
+          {
+            type: string,
+            maxLength: 2000,
+            description: "Optional free-form notes about the expense.",
+          }
+        mode: { $ref: "#/components/schemas/SplitMode" }
+        splits:
+          type: array
+          maxItems: 500
+          minItems: 1
+          items: { $ref: "#/components/schemas/SplitInput" }
+      example:
+        description: Hotel
+        amount_cents: 20000
+        payer_id: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
+        mode: equal
+        splits:
+          - user_id: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
+          - user_id: 9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24
+
+    UpdateExpenseRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        category_id: { type: string, format: uuid }
+        notes:
+          {
+            type: string,
+            maxLength: 2000,
+            description: "Optional free-form notes about the expense.",
+          }
+        payer_id:
+          type: string
+          format: uuid
+          description: New payer; must be a current group member.
+        mode:
+          allOf:
+            - $ref: "#/components/schemas/SplitMode"
+          description: |
+            Must be supplied together with `splits`. When both are present, the server
+            re-resolves per-user shares. When neither is present, existing splits are
+            rescaled proportionally if `amount_cents` changes.
+        splits:
+          type: array
+          maxItems: 500
+          minItems: 1
+          items: { $ref: "#/components/schemas/SplitInput" }
+          description: Must be supplied together with `mode`.
+        incurred_at:
+          type: string
+          format: date-time
+          description: |
+            When the expense was incurred (independent of when it was recorded).
+            Defaults to the creation time if omitted on create, then immutable
+            unless explicitly set here.
+
+    Expense:
+      type: object
+      required:
+        [
+          id,
+          group_id,
+          description,
+          amount_cents,
+          currency,
+          payer_id,
+          created_by,
+          incurred_at,
+          created_at,
+          splits,
+          category_id,
+          notes,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        description: { type: string }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency: { type: string }
+        payer_id: { type: string, format: uuid }
+        created_by:
+          type: string
+          format: uuid
+          description: |
+            User who recorded the expense. Distinct from `payer_id` (who fronted
+            the money) - any group member may create an expense on behalf of any
+            other member, and the history attributes the action to this user.
+        incurred_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        category_id: { type: string, format: uuid }
+        notes: { type: string }
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the expense was soft-deleted; null/absent when active.
+        splits:
+          type: array
+          items: { $ref: "#/components/schemas/Split" }
+
+    Category:
+      type: object
+      required: [id, slug, label, group_label]
+      properties:
+        id: { type: string, format: uuid }
+        slug:
+          {
+            type: string,
+            description: "Stable machine identifier (e.g. `groceries`). The frontend maps this to an icon.",
+          }
+        label: { type: string, description: "Human-readable name." }
+        group_label:
+          {
+            type: string,
+            description: "Section header for the picker (e.g. `Entertainment`, `No category`).",
+          }
+
+    ImportSplitwiseRequest:
+      type: object
+      additionalProperties: false
+      required: [csv, group_name, default_currency, members]
+      properties:
+        csv:
+          type: string
+          maxLength: 262144
+          description: Raw CSV text exactly as exported by Splitwise. Hard cap 256 KiB.
+        group_name: { type: string, minLength: 1, maxLength: 80 }
+        default_currency: { type: string, minLength: 3, maxLength: 3 }
+        members:
+          type: array
+          minItems: 2
+          maxItems: 32
+          description: One entry per CSV user column, in column order. Must match the header exactly.
+          items: { $ref: "#/components/schemas/ImportSplitwiseMember" }
+        dry_run:
+          type: boolean
+          default: false
+          description: When true, parses the CSV and returns the preview without writing anything.
+      example:
+        csv: "Date,Description,Category,Cost,Currency,Alice,Bob\n2024-01-01,Coffee,Dining out,4.00,EUR,2.00,-2.00\n"
+        group_name: Prost
+        default_currency: EUR
+        members:
+          - csv_name: Alice
+            email: alice@example.com
+          - csv_name: Bob
+            email: bob@example.com
+        dry_run: true
+
+    ImportSplitwiseMember:
+      type: object
+      additionalProperties: false
+      required: [csv_name, email]
+      properties:
+        csv_name:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 80,
+            description: Name as it appears in the CSV column header.,
+          }
+        email: { type: string, format: email, maxLength: 254 }
+
+    ImportSplitwiseResponse:
+      type: object
+      required:
+        [
+          group_name,
+          default_currency,
+          members,
+          expense_count,
+          settlement_count,
+          skipped_count,
+          skipped,
+          balances,
+          preview,
+          settlement_preview,
+          csv_currencies,
+        ]
+      properties:
+        group_id:
+          type: string
+          format: uuid
+          description: "Set only when the import was committed (`dry_run: false`)."
+        group_name: { type: string }
+        default_currency: { type: string, minLength: 3, maxLength: 3 }
+        members:
+          type: array
+          minItems: 2
+          maxItems: 32
+          items: { $ref: "#/components/schemas/ImportSplitwiseMember" }
+        expense_count:
+          type: integer
+          description: Number of valid expenses parsed from the CSV.
+        settlement_count:
+          type: integer
+          description: Number of valid settlements parsed from the CSV (rows whose Splitwise category is "Payment").
+        skipped_count:
+          type: integer
+          description: Number of rows skipped (malformed, structurally invalid, or the trailing "Total balance" row).
+        skipped:
+          type: array
+          maxItems: 50
+          description: Raw CSV records (rejoined with commas) for rows that were skipped, capped at 50 entries. Useful for surfacing why an import didn't include certain rows.
+          items: { type: string }
+        balances:
+          type: array
+          minItems: 2
+          maxItems: 32
+          description: Projected net balance per member after the import, derived from the expenses AND settlements that will actually be created (sign convention matches /v1/groups/{id}/balances).
+          items: { $ref: "#/components/schemas/ImportSplitwiseBalance" }
+        preview:
+          type: array
+          maxItems: 6
+          items: { $ref: "#/components/schemas/ImportSplitwisePreviewRow" }
+        settlement_preview:
+          type: array
+          maxItems: 6
+          items:
+            { $ref: "#/components/schemas/ImportSplitwiseSettlementPreview" }
+        csv_currencies:
+          type: array
+          description: |
+            Distinct ISO currency codes seen in the CSV, in first-seen order.
+            DoTheSplit groups are single-currency, so a length > 1 means the
+            CSV mixes currencies and the imported values will be stored under
+            the chosen `default_currency` regardless of their original code.
+            UI clients should warn the user in that case.
+          items: { type: string, minLength: 3, maxLength: 3 }
+
+    ImportSplitwiseBalance:
+      type: object
+      required: [csv_name, net_cents]
+      properties:
+        csv_name:
+          {
+            type: string,
+            description: Member name as it appears in the CSV header.,
+          }
+        net_cents:
+          type: integer
+          format: int64
+          description: Net cents; positive = member is owed, negative = member owes.
+
+    ImportSplitwisePreviewRow:
+      type: object
+      required:
+        [
+          description,
+          incurred_at,
+          amount_cents,
+          currency,
+          category_slug,
+          payer_csv_name,
+        ]
+      properties:
+        description: { type: string }
+        incurred_at: { type: string, format: date-time }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        category_slug: { type: string }
+        payer_csv_name: { type: string }
+
+    ImportSplitwiseSettlementPreview:
+      type: object
+      required:
+        [note, settled_at, amount_cents, currency, from_csv_name, to_csv_name]
+      properties:
+        note: { type: string }
+        settled_at: { type: string, format: date-time }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        from_csv_name:
+          { type: string, description: Member who paid (CSV column header). }
+        to_csv_name:
+          {
+            type: string,
+            description: Member who received the payment (CSV column header).,
+          }
+
+    ImportGroupExpensesRequest:
+      type: object
+      additionalProperties: false
+      required: [csv]
+      properties:
+        csv:
+          type: string
+          maxLength: 262144
+          description: Raw CSV text. DoTheSplit-shaped header. Hard cap 256 KiB.
+        dry_run:
+          type: boolean
+          default: false
+          description: When true, parses the CSV and returns the preview without writing anything.
+      example:
+        csv: "Date,Description,Category,Cost,Currency,Payer,Notes\n2026-06-01,Pizza,Food,42.00,EUR,Alice,Friday night\n2026-06-03,Taxi,,18.50,,,\n"
+        dry_run: true
+
+    ImportGroupExpensesResponse:
+      type: object
+      required: [expense_count, skipped_count, skipped, preview, csv_currencies]
+      properties:
+        expense_count:
+          type: integer
+          description: Number of valid expenses parsed from the CSV.
+        skipped_count:
+          type: integer
+          description: Number of rows skipped (malformed, unknown payer, empty description, etc.).
+        skipped:
+          type: array
+          maxItems: 50
+          description: Raw CSV records (rejoined with commas) for skipped rows, capped at 50 entries.
+          items: { type: string }
+        preview:
+          type: array
+          maxItems: 6
+          items: { $ref: "#/components/schemas/ImportGroupExpensesPreviewRow" }
+        csv_currencies:
+          type: array
+          description: |
+            Distinct ISO currency codes seen in the CSV, in first-seen order.
+            DoTheSplit groups are single-currency; rows with a different
+            currency code (or none at all) are stored under the group's
+            `default_currency`. UI clients should warn when length > 1.
+          items: { type: string, minLength: 3, maxLength: 3 }
+
+    ImportGroupExpensesPreviewRow:
+      type: object
+      required:
+        [
+          description,
+          incurred_at,
+          amount_cents,
+          currency,
+          category_slug,
+          payer_display_name,
+        ]
+      properties:
+        description: { type: string }
+        incurred_at: { type: string, format: date-time }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        category_slug: { type: string }
+        payer_display_name:
+          {
+            type: string,
+            description: Display name of the resolved member who paid this row.,
+          }
+
+    ExpenseRevision:
+      type: object
+      required:
+        [id, expense_id, edited_by, edited_at, field, old_value, new_value]
+      properties:
+        id: { type: string, format: uuid }
+        expense_id: { type: string, format: uuid }
+        edited_by: { type: string, format: uuid }
+        edited_at: { type: string, format: date-time }
+        field:
+          type: string
+          enum:
+            [
+              description,
+              amount_cents,
+              category_id,
+              payer_id,
+              splits,
+              incurred_at,
+              notes,
+            ]
+          description: Which field was changed.
+        old_value: { type: string, description: "Previous value, stringified." }
+        new_value: { type: string, description: "New value, stringified." }
+
+    Balance:
+      type: object
+      required: [user_id, display_name, net_cents]
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        net_cents:
+          {
+            type: integer,
+            format: int64,
+            description: "positive = owed to user; negative = user owes",
+          }
+
+    SimplifiedDebt:
+      type: object
+      required: [from_user_id, to_user_id, amount_cents]
+      properties:
+        from_user_id: { type: string, format: uuid }
+        to_user_id: { type: string, format: uuid }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+
+    BalancesResponse:
+      type: object
+      required: [net, simplified]
+      properties:
+        net:
+          type: array
+          items: { $ref: "#/components/schemas/Balance" }
+        simplified:
+          type: array
+          items: { $ref: "#/components/schemas/SimplifiedDebt" }
+
+    CreateSettlementRequest:
+      type: object
+      additionalProperties: false
+      required: [to_user_id, amount_cents]
+      properties:
+        from_user_id:
+          type: string
+          format: uuid
+          description: |
+            Member who is paying. Optional, defaults to the authenticated user
+            when omitted. Must be a current group member, and must differ from
+            `to_user_id`.
+        to_user_id: { type: string, format: uuid }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        note: { type: string, maxLength: 200 }
+        settled_at: { type: string, format: date-time }
+
+    UpdateSettlementRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        from_user_id: { type: string, format: uuid }
+        to_user_id: { type: string, format: uuid }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        note: { type: string, maxLength: 200 }
+        settled_at: { type: string, format: date-time }
+
+    Settlement:
+      type: object
+      required:
+        [
+          id,
+          group_id,
+          from_user_id,
+          to_user_id,
+          amount_cents,
+          settled_at,
+          created_at,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        from_user_id: { type: string, format: uuid }
+        to_user_id: { type: string, format: uuid }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        note: { type: string }
+        settled_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the settlement was soft-deleted; null/absent when active.
+
+    TransactionItem:
+      type: object
+      required: [kind, occurred_at]
+      properties:
+        kind:
+          type: string
+          enum: [expense, settlement]
+        occurred_at: { type: string, format: date-time }
+        cadence:
+          allOf: [{ $ref: "#/components/schemas/Cadence" }]
+          description: "When kind=expense and the expense matches a recurring template by content, the template's cadence. Omitted otherwise."
+        expense:
+          allOf: [{ $ref: "#/components/schemas/Expense" }]
+          description: "Present iff kind=expense."
+        settlement:
+          allOf: [{ $ref: "#/components/schemas/Settlement" }]
+          description: "Present iff kind=settlement."
+
+    TransactionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/TransactionItem" }
+        next_cursor:
+          type: string
+          description: "Pass to the next request as `cursor`. Absent when there are no more items."
+
+    ActivityActor:
+      type: object
+      required: [user_id, display_name, has_avatar]
+      description: The member who performed the action. Omitted for system/recurring rows.
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        has_avatar: { type: boolean }
+        avatar_updated_at: { type: string, format: date-time }
+
+    ActivityItem:
+      type: object
+      required:
+        [
+          id,
+          action,
+          occurred_at,
+          target_id,
+          target_kind,
+          description,
+          amount_cents,
+          currency,
+          recurring,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Activity event id; also the cursor tiebreaker.
+        action:
+          type: string
+          enum:
+            - expense.created
+            - expense.updated
+            - expense.deleted
+            - expense.restored
+            - settlement.created
+            - settlement.updated
+            - settlement.deleted
+            - settlement.restored
+        occurred_at:
+          type: string
+          format: date-time
+          description: When the action happened (the event timestamp, not the expense/settlement date).
+        actor:
+          allOf: [{ $ref: "#/components/schemas/ActivityActor" }]
+          description: The member who performed the action. Omitted for system/recurring rows.
+        target_id: { type: string, format: uuid }
+        target_kind:
+          type: string
+          enum: [expense, settlement]
+        description:
+          type: string
+          description: Expense description, or settlement note (may be empty). Survives soft-delete.
+        from_user_id:
+          type: string
+          format: uuid
+          description: 'Settlements only: the member who paid. Lets the client render "X paid Y".'
+        to_user_id:
+          type: string
+          format: uuid
+          description: "Settlements only: the member who was paid."
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        category_slug:
+          type: string
+          description: "Category slug at the time of the action (the new slug on a category change). Expenses only."
+        category_group_label:
+          type: string
+          description: "Category group label, used for the icon fallback. Expenses only."
+        recurring:
+          type: boolean
+          description: 'True when the expense was generated from a recurring template; the client prefixes "New recurring expense:".'
+
+    ActivityPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ActivityItem" }
+        next_cursor:
+          type: string
+          description: "Pass to the next request as `cursor`. Absent when there are no more items."
+
+    SearchGroupRef:
+      type: object
+      required: [id, name, default_currency, members]
+      description: |
+        Group descriptor returned alongside search results so the client can
+        render the "GroupA" section heading, payer/recipient avatars, and the
+        per-group filter without a follow-up `/v1/groups` round-trip.
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        default_currency: { type: string, minLength: 3, maxLength: 3 }
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/GroupMember" }
+
+    SearchResponse:
+      type: object
+      required: [query, items, groups, available_category_ids]
+      description: |
+        Flat list of matching expenses and settlements, newest first across
+        all groups. The client groups them by `group_id` for display. The
+        `groups` field is the set of groups the caller is a member of (or the
+        subset they filtered to) and is what the per-group filter chip row
+        is built from - it is *not* limited to groups that produced a hit.
+        `available_category_ids` lists every distinct category present among
+        the expenses that match `q` + `group_id` (independent of the active
+        `category_id` filter), so the client can hide categories that have
+        no hits in the current search from the category picker.
+      properties:
+        query: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/TransactionItem" }
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/SearchGroupRef" }
+        available_category_ids:
+          type: array
+          items: { type: string, format: uuid }
+          description: |
+            Distinct expense categories matching `q` + `group_id`, ignoring
+            the active `category_id` filter. Empty when no expenses match.
+
+    Cadence:
+      type: string
+      enum: [daily, weekly, biweekly, monthly, yearly]
+
+    CreateRecurringExpenseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          description,
+          amount_cents,
+          payer_id,
+          mode,
+          splits,
+          cadence,
+          next_run_at,
+        ]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency:
+          {
+            type: string,
+            minLength: 3,
+            maxLength: 3,
+            description: "Defaults to group.default_currency if omitted",
+          }
+        payer_id: { type: string, format: uuid }
+        category_id:
+          {
+            type: string,
+            format: uuid,
+            description: "Defaults to the `other` category when omitted.",
+          }
+        mode: { $ref: "#/components/schemas/SplitMode" }
+        splits:
+          type: array
+          maxItems: 500
+          minItems: 1
+          items: { $ref: "#/components/schemas/SplitInput" }
+        cadence: { $ref: "#/components/schemas/Cadence" }
+        next_run_at: { type: string, format: date-time }
+
+    RecurringExpense:
+      type: object
+      required:
+        [
+          id,
+          group_id,
+          description,
+          amount_cents,
+          currency,
+          payer_id,
+          category_id,
+          mode,
+          splits,
+          cadence,
+          next_run_at,
+          created_at,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        description: { type: string }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        currency: { type: string }
+        payer_id: { type: string, format: uuid }
+        category_id: { type: string, format: uuid }
+        mode: { $ref: "#/components/schemas/SplitMode" }
+        splits:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/SplitInput" }
+        cadence: { $ref: "#/components/schemas/Cadence" }
+        next_run_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    StepUpRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The admin's own password, re-entered for the destructive action.
+
+    AdminUser:
+      type: object
+      required:
+        [id, email, display_name, role, created_at, has_avatar, week_start]
+      properties:
+        id: { type: string, format: uuid }
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          nullable: true
+          description: Decrypted email. Null for soft-deleted users (their encrypted email is scrambled at delete time).
+        display_name: { type: string }
+        role:
+          type: string
+          enum: [user, admin]
+        created_at: { type: string, format: date-time }
+        deleted_at:
+          type: string
+          format: date-time
+          description: Set when the account is soft-deleted.
+        has_avatar: { type: boolean }
+        week_start: { type: integer, format: int32, enum: [0, 1] }
+
+    AdminUserListResponse:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminUser" }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }
+
+    AdminUserCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [email, display_name]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        role:
+          type: string
+          enum: [user, admin]
+          default: user
+      example:
+        email: "alice@example.org"
+        display_name: "Alice"
+        role: "user"
+
+    AdminSetUserRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [role, password]
+      properties:
+        role:
+          type: string
+          enum: [user, admin]
+        password:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The admin's own password (step-up).
+
+    AdminGroup:
+      type: object
+      required:
+        [
+          id,
+          name,
+          default_currency,
+          created_by,
+          created_at,
+          member_count,
+          expense_count,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        default_currency: { type: string, minLength: 3, maxLength: 3 }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        member_count: { type: integer, minimum: 0 }
+        expense_count: { type: integer, minimum: 0 }
+
+    AdminGroupListResponse:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminGroup" }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }
+
+    SmtpTlsMode:
+      type: string
+      enum: [none, starttls, tls]
+
+    SmtpConfig:
+      type: object
+      required: [host, port, from_address, tls_mode, password_set]
+      properties:
+        host: { type: string }
+        port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
+        username:
+          type: string
+          nullable: true
+        from_address: { type: string, format: email, maxLength: 254 }
+        tls_mode: { $ref: "#/components/schemas/SmtpTlsMode" }
+        password_set:
+          type: boolean
+          description: True when an encrypted password is stored. The cleartext is never returned.
+        updated_at: { type: string, format: date-time }
+        updated_by:
+          type: string
+          format: uuid
+          nullable: true
+
+    SmtpConfigUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [host, port, from_address, tls_mode]
+      properties:
+        host: { type: string, minLength: 1, maxLength: 253 }
+        port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
+        username:
+          type: string
+          maxLength: 254
+          nullable: true
+        from_address: { type: string, format: email, maxLength: 254 }
+        tls_mode: { $ref: "#/components/schemas/SmtpTlsMode" }
+        smtp_password:
+          type: string
+          maxLength: 256
+          nullable: true
+          description: SMTP password. Pass null to leave the existing one untouched; pass empty string to clear it; pass a non-empty value to set a new one.
+        allow_plaintext_credentials:
+          type: boolean
+          default: false
+          description: Required when tls_mode='none' and a username/password is provided.
+
+    SmtpPasswordResponse:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          description: Cleartext SMTP password. Empty string when no password is stored.
+
+    SmtpTestResponse:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean }
+        error:
+          type: string
+          description: Short, non-sensitive error code on failure (e.g. "dial_timeout", "auth_failed", "tls_handshake_failed").
+
+    AdminEmailOutboxItem:
+      type: object
+      required: [id, template, attempts, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        template:
+          type: string
+          description: Email template key (e.g. "verify_email", "password_reset").
+        attempts: { type: integer }
+        last_error:
+          type: string
+          nullable: true
+          description: Last SMTP or encoding error, truncated to 500 characters.
+        created_at: { type: string, format: date-time }
+
+    AdminEmailOutboxStatus:
+      type: object
+      required: [pending, failed, max_attempts, failed_items]
+      properties:
+        pending:
+          type: integer
+          description: Unsent rows still eligible for (re)delivery.
+        failed:
+          type: integer
+          description: Dead-lettered rows (attempts reached max_attempts).
+        max_attempts: { type: integer }
+        failed_items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminEmailOutboxItem" }
+
+    AdminEmailOutboxRetryResponse:
+      type: object
+      required: [requeued]
+      properties:
+        requeued: { type: integer }
+
+    AdminAuditEntry:
+      type: object
+      required: [id, actor_user_id, action, success, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        actor_user_id: { type: string, format: uuid }
+        target_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        target_group_id:
+          type: string
+          format: uuid
+          nullable: true
+        action: { type: string }
+        ip:
+          type: string
+          nullable: true
+        user_agent:
+          type: string
+          nullable: true
+        success: { type: boolean }
+        metadata:
+          type: object
+          additionalProperties: true
+          nullable: true
+        created_at: { type: string, format: date-time }
+
+    AdminAuditListResponse:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminAuditEntry" }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }

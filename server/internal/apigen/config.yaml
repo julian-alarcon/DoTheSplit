@@ -6,6 +6,11 @@ output-options:
   skip-prune: true
   # format: uuid uses the Go 1.27 standard library type, not google/uuid.
   type-mapping:
+    # format: int32 documents the wire range; Go keeps plain int, as before.
+    integer:
+      formats:
+        int32:
+          type: int
     string:
       formats:
         uuid:

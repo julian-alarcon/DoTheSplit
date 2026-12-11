@@ -3,6 +3,7 @@ package middleware
 
 import (
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -27,19 +28,45 @@ func newFixedWindowLimiter(perMin int) *fixedWindowLimiter {
 	return &fixedWindowLimiter{perMin: perMin, hits: map[string]*window{}}
 }
 
+// quota is the outcome of one hit: whether it is allowed, the hits left in the
+// window and the time until the window resets.
+type quota struct {
+	allowed   bool
+	remaining int
+	reset     time.Duration
+}
+
 // allow records a hit for key and reports whether it is within the limit. The
 // limit is inclusive: with perMin=10 the 11th hit inside a minute is rejected,
 // matching the previous ulule "10-M" behavior.
-func (l *fixedWindowLimiter) allow(key string, now time.Time) bool {
+func (l *fixedWindowLimiter) allow(key string, now time.Time) quota {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	w := l.hits[key]
 	if w == nil || now.Sub(w.start) >= time.Minute {
-		l.hits[key] = &window{start: now, count: 1}
-		return true
+		w = &window{start: now}
+		l.hits[key] = w
 	}
 	w.count++
-	return w.count <= l.perMin
+	return quota{
+		allowed:   w.count <= l.perMin,
+		remaining: max(l.perMin-w.count, 0),
+		// Clamped: a racing request can read the clock just before another
+		// one opens the window.
+		reset: min(w.start.Add(time.Minute).Sub(now), time.Minute),
+	}
+}
+
+// setQuotaHeaders writes the RateLimit-* headers (and Retry-After when the hit
+// was rejected). Reset is whole seconds, rounded up so clients never retry early.
+func setQuotaHeaders(h http.Header, perMin int, q quota) {
+	reset := strconv.Itoa(max(int((q.reset+time.Second-1)/time.Second), 1))
+	h.Set("RateLimit-Limit", strconv.Itoa(perMin))
+	h.Set("RateLimit-Remaining", strconv.Itoa(q.remaining))
+	h.Set("RateLimit-Reset", reset)
+	if !q.allowed {
+		h.Set("Retry-After", reset)
+	}
 }
 
 // LoginRateLimiter returns a middleware limiting auth endpoints to perMin
@@ -66,7 +93,9 @@ func ipRateLimiter(prefix string, perMin int, ip *TrustedProxies) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			key := prefix + ":" + ip.ClientIP(r)
-			if !lim.allow(key, time.Now()) {
+			q := lim.allow(key, time.Now())
+			setQuotaHeaders(w.Header(), perMin, q)
+			if !q.allowed {
 				writeJSONError(w, http.StatusTooManyRequests, "rate_limited", "too many requests")
 				return
 			}

@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"reflect"
@@ -44,7 +43,7 @@ func newSavepointStore(t *testing.T) (*Store, *recordingPublisher) {
 // savepoint join the parent and reach the publisher only on the outer commit;
 // a rolled-back savepoint's signals never do.
 func TestSavepointSignalsPublishedOnlyAfterOuterCommit(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	store, pub := newSavepointStore(t)
 
 	tx, err := store.Begin(ctx)
@@ -112,7 +111,7 @@ func TestSavepointSignalsPublishedOnlyAfterOuterCommit(t *testing.T) {
 // TestSavepointSignalsDroppedOnOuterRollback: a released savepoint's signals
 // are still discarded when the outer transaction rolls back.
 func TestSavepointSignalsDroppedOnOuterRollback(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	store, pub := newSavepointStore(t)
 
 	tx, err := store.Begin(ctx)

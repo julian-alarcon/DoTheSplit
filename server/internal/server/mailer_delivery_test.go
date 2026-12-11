@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -15,7 +14,7 @@ import (
 // claimed again.
 func TestOutboxDeliversAndMarksSent(t *testing.T) {
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	smtpSrv := startFakeSMTP(t)
 	configureFakeSMTP(t, ts, smtpSrv)
 
@@ -85,7 +84,7 @@ func TestOutboxDeliversAndMarksSent(t *testing.T) {
 // again, even once the SMTP server recovers.
 func TestOutboxRetryBackoffAndDeadLetter(t *testing.T) {
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	smtpSrv := startFakeSMTP(t)
 	smtpSrv.setReject(true)
 	configureFakeSMTP(t, ts, smtpSrv)
@@ -168,7 +167,7 @@ func TestOutboxRetryBackoffAndDeadLetter(t *testing.T) {
 // claimed, so the row keeps its attempts for when the admin fixes the config.
 func TestOutboxWaitsWhileSMTPUnconfigured(t *testing.T) {
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	if err := ts.mailerSvc.Enqueue(ctx, nil, "dest@test.dev", "smtp_test",
 		service.TemplateVars{DisplayName: "Dest"}); err != nil {

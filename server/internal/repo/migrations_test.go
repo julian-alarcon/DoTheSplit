@@ -24,7 +24,7 @@ func TestMigrationRoundTrip(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 
-	ctx := context.Background()
+	ctx := t.Context()
 	pool, _ := startPG(ctx, t)
 
 	up := readMigrationsFiltered(t, ".up.sql", false)
@@ -81,7 +81,7 @@ func TestGroupDeleteCascades(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 
-	ctx := context.Background()
+	ctx := t.Context()
 	pool, _ := startPG(ctx, t)
 
 	for _, sql := range readMigrationsFiltered(t, ".up.sql", false) {

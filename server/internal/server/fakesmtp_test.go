@@ -2,7 +2,6 @@ package server_test
 
 import (
 	"bufio"
-	"context"
 	"net"
 	"strings"
 	"sync"
@@ -127,7 +126,7 @@ func (f *fakeSMTP) handle(conn net.Conn) {
 // configureFakeSMTP points the instance's SMTP config at f.
 func configureFakeSMTP(t *testing.T, ts *testStack, f *fakeSMTP) {
 	t.Helper()
-	if err := ts.raw().SeedSMTPConfigAt(context.Background(), f.Host, f.Port); err != nil {
+	if err := ts.raw().SeedSMTPConfigAt(t.Context(), f.Host, f.Port); err != nil {
 		t.Fatalf("ts.raw(...).SeedSMTPConfigAt: %v", err)
 	}
 }

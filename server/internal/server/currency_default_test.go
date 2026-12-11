@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -74,7 +73,7 @@ func TestEmptyCurrencyUsesGroupDefault(t *testing.T) {
 		t.Fatalf(`tmpl["currency"] = %v, want %v`, tmpl["currency"], "JPY")
 	}
 
-	created, err := ts.recurringSvc.Tick(context.Background())
+	created, err := ts.recurringSvc.Tick(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

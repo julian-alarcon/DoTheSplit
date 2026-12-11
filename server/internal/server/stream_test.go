@@ -36,7 +36,7 @@ func TestActivityStream(t *testing.T) {
 	// --- Non-member is rejected with 403 before any stream output. ---
 	_, cookieC := registerUser(t, base, "stream-c@test.dev", "passwordpassword", "StreamC")
 	t.Run("non_member_forbidden", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, "GET", base+"/v1/groups/"+groupID+"/events", nil)
 		if err != nil {
@@ -54,7 +54,7 @@ func TestActivityStream(t *testing.T) {
 	})
 
 	// --- Member B opens the stream; A creates an expense; B receives it. ---
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", base+"/v1/groups/"+groupID+"/events", nil)
 	if err != nil {

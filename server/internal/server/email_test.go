@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"net/http"
 	"testing"
@@ -13,8 +12,8 @@ import (
 // exercised here.
 func configureSMTP(t *testing.T, ts *testStack) {
 	t.Helper()
-	if err := ts.raw().SeedSMTPConfig(context.Background()); err != nil {
-		t.Fatalf("ts.raw().SeedSMTPConfig(context.Background()): %v", err)
+	if err := ts.raw().SeedSMTPConfig(t.Context()); err != nil {
+		t.Fatalf("ts.raw().SeedSMTPConfig(t.Context()): %v", err)
 	}
 }
 
@@ -25,7 +24,7 @@ func configureSMTP(t *testing.T, ts *testStack) {
 func pinVerificationCode(t *testing.T, ts *testStack, known string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(known))
-	n, err := ts.raw().PinLatestCodeHash(context.Background(), "register", sum[:])
+	n, err := ts.raw().PinLatestCodeHash(t.Context(), "register", sum[:])
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -40,7 +39,7 @@ func pinVerificationCode(t *testing.T, ts *testStack, known string) {
 func pinPasswordResetCode(t *testing.T, ts *testStack, known string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(known))
-	n, err := ts.raw().PinLatestCodeHash(context.Background(), "password_reset", sum[:])
+	n, err := ts.raw().PinLatestCodeHash(t.Context(), "password_reset", sum[:])
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -335,7 +334,7 @@ func TestPasswordResetExpired(t *testing.T) {
 	knownCode := "999999"
 	pinPasswordResetCode(t, ts, knownCode)
 	// Force-expire the token.
-	if err := ts.raw().ExpireActiveTokens(context.Background(), "password_reset"); err != nil {
+	if err := ts.raw().ExpireActiveTokens(t.Context(), "password_reset"); err != nil {
 		t.Fatalf("ts.raw(...).ExpireActiveTokens: %v", err)
 	}
 
@@ -365,7 +364,7 @@ func TestPasswordResetEnumerationSafe(t *testing.T) {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
 	}
 
-	n, err := ts.raw().CountVerificationTokens(context.Background(), "password_reset", "", false)
+	n, err := ts.raw().CountVerificationTokens(t.Context(), "password_reset", "", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"net/http"
 	"testing"
@@ -12,7 +11,7 @@ import (
 func pinChangeEmailCode(t *testing.T, ts *testStack, known string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(known))
-	n, err := ts.raw().PinLatestCodeHash(context.Background(), "change_email", sum[:])
+	n, err := ts.raw().PinLatestCodeHash(t.Context(), "change_email", sum[:])
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -43,7 +42,7 @@ func loginWithRefresh(t *testing.T, base, email, pw string) (*http.Cookie, *http
 func TestEmailChangeHappyPath(t *testing.T) {
 	ts := setup(t)
 	base := ts.srv.URL
-	ctx := context.Background()
+	ctx := t.Context()
 
 	registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 	registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
@@ -148,7 +147,7 @@ func TestEmailChangeRequestErrors(t *testing.T) {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
 	}
 
-	n, err := ts.raw().CountVerificationTokens(context.Background(), "change_email", "", false)
+	n, err := ts.raw().CountVerificationTokens(t.Context(), "change_email", "", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -185,7 +184,7 @@ func TestEmailChangeConfirmErrors(t *testing.T) {
 		t.Fatalf(`out["code"] = %v, want %v`, out["code"], "invalid_code")
 	}
 
-	if err := ts.raw().ExpireActiveTokens(context.Background(), "change_email"); err != nil {
+	if err := ts.raw().ExpireActiveTokens(t.Context(), "change_email"); err != nil {
 		t.Fatalf("ts.raw(...).ExpireActiveTokens: %v", err)
 	}
 	resp, out = request(t, "POST", base+"/v1/me/email/change-confirm", map[string]any{
@@ -255,7 +254,7 @@ func TestEmailChangeConfirmRace(t *testing.T) {
 func TestResendVerification(t *testing.T) {
 	ts := setup(t)
 	base := ts.srv.URL
-	ctx := context.Background()
+	ctx := t.Context()
 
 	registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 	configureSMTP(t, ts)

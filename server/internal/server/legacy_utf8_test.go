@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"net/http"
 	"testing"
 )
@@ -29,7 +28,7 @@ func TestLegacyInvalidUTF8Description(t *testing.T) {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", exp, resp.StatusCode, http.StatusCreated)
 	}
 	expenseID := exp["id"].(string)
-	if err := ts.raw().SetExpenseDescription(context.Background(), expenseID, "Caf\xe9"); err != nil {
+	if err := ts.raw().SetExpenseDescription(t.Context(), expenseID, "Caf\xe9"); err != nil {
 		t.Fatalf("ts.raw(...).SetExpenseDescription: %v", err)
 	}
 

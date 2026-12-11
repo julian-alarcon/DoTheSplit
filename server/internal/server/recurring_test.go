@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"errors"
 	"math"
 	"net/http"
@@ -79,7 +78,7 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 
 	// Run the worker's tick path directly. The in-process worker calls exactly
 	// this method on each tick.
-	created, err := ts.recurringSvc.Tick(context.Background())
+	created, err := ts.recurringSvc.Tick(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -103,7 +102,7 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 	}
 
 	// next_run_at must have advanced by exactly one cadence step (24h).
-	nextRun, err := ts.raw().RecurringNextRun(context.Background(), templateID)
+	nextRun, err := ts.raw().RecurringNextRun(t.Context(), templateID)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -114,7 +113,7 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 
 	// Idempotency: ticking again immediately materializes nothing because
 	// next_run_at is now in the future.
-	created, err = ts.recurringSvc.Tick(context.Background())
+	created, err = ts.recurringSvc.Tick(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -184,7 +183,7 @@ func TestRecurringTickCadenceVariants(t *testing.T) {
 			}
 			templateID := body["id"].(string)
 
-			created, err := ts.recurringSvc.Tick(context.Background())
+			created, err := ts.recurringSvc.Tick(t.Context())
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -192,7 +191,7 @@ func TestRecurringTickCadenceVariants(t *testing.T) {
 				t.Fatalf("created = %v, want >= %v", created, 1)
 			}
 
-			nextRun, err := ts.raw().RecurringNextRun(context.Background(), templateID)
+			nextRun, err := ts.raw().RecurringNextRun(t.Context(), templateID)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -213,7 +212,7 @@ func TestRecurringTickIsolatesFailingTemplate(t *testing.T) {
 	}
 	ts := setup(t)
 	base := ts.srv.URL
-	ctx := context.Background()
+	ctx := t.Context()
 
 	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
@@ -390,7 +389,7 @@ func TestRecurringRunEmailsOptedInMembers(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, create := recurringNotifyFixture(t, ts)
 	configureSMTP(t, ts)
 
@@ -453,7 +452,7 @@ func TestRecurringCatchUpRunsSendOneEmail(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, create := recurringNotifyFixture(t, ts)
 	configureSMTP(t, ts)
 
@@ -487,7 +486,7 @@ func TestRecurringRunNoEmailWithoutSMTP(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, create := recurringNotifyFixture(t, ts)
 
 	create(time.Now().Add(-1 * time.Minute).UTC())

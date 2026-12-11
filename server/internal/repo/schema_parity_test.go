@@ -38,7 +38,7 @@ func TestSchemaParity(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
-	ctx := context.Background()
+	ctx := t.Context()
 
 	pool, _ := startPG(ctx, t)
 	for _, q := range readMigrationsFiltered(t, ".up.sql", false) {

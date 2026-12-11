@@ -143,7 +143,7 @@ func newTestStore(t *testing.T, hub *realtime.Hub) *testEngine {
 
 func newPostgresTestStore(t *testing.T) *testEngine {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	pgc, err := tcpg.Run(ctx,
 		"postgres:18.7-alpine", // keep in sync with docker-compose.postgres.yml (Renovate groups them)
 		tcpg.WithDatabase("dts"),
@@ -204,7 +204,7 @@ func newSQLiteTestStore(t *testing.T, hub *realtime.Hub) *testEngine {
 	// A shared-cache in-memory database, unique per test, so the api goroutines
 	// and the test share one DB and it lives until every connection closes.
 	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", sanitizeName(t.Name()))
-	store, err := litestore.Open(context.Background(), dsn, hubPublisher{hub})
+	store, err := litestore.Open(t.Context(), dsn, hubPublisher{hub})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -306,7 +306,7 @@ func setup(t *testing.T, opts ...setupOpt) *testStack {
 	// Mirror the production startup hook so the test instance starts in
 	// the same state cmd/server/main.go produces. Capture the cleartext token
 	// for tests that exercise the install ceremony directly.
-	setupTok, _, _, err := setupSvc.EnsureToken(context.Background())
+	setupTok, _, _, err := setupSvc.EnsureToken(t.Context())
 	if err != nil {
 		t.Fatalf("setup ensure token: %v", err)
 	}

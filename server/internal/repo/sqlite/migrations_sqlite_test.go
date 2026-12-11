@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 	"time"
@@ -17,11 +16,11 @@ func openTestDB(t *testing.T) *sql.DB {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if err := db.PingContext(context.Background()); err != nil {
-		t.Fatalf("db.PingContext(context.Background()): %v", err)
+	if err := db.PingContext(t.Context()); err != nil {
+		t.Fatalf("db.PingContext(t.Context()): %v", err)
 	}
-	if err := applyMigrations(context.Background(), db); err != nil {
-		t.Fatalf("applyMigrations(context.Background(), db): %v", err)
+	if err := applyMigrations(t.Context(), db); err != nil {
+		t.Fatalf("applyMigrations(t.Context(), db): %v", err)
 	}
 	return db
 }
@@ -29,7 +28,7 @@ func openTestDB(t *testing.T) *sql.DB {
 // TestSQLiteMigrationRoundTrip applies the up migration, then the down, then up
 // again, catching a malformed down migration before it bites a real rollback.
 func TestSQLiteMigrationRoundTrip(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	db, err := sql.Open("sqlite", withPragmas("file:roundtrip?mode=memory&cache=shared"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -140,7 +139,7 @@ func TestSQLiteGroupDeleteCascades(t *testing.T) {
 
 func mustExec(t *testing.T, db *sql.DB, q string, args ...any) {
 	t.Helper()
-	_, err := db.ExecContext(context.Background(), q, args...)
+	_, err := db.ExecContext(t.Context(), q, args...)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

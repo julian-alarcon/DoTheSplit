@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -24,7 +23,7 @@ func TestWorkerRunOnceDrainsOutboxDespiteRecurringError(t *testing.T) {
 	}
 	ts := setup(t)
 	base := ts.srv.URL
-	ctx := context.Background()
+	ctx := t.Context()
 
 	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{

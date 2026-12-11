@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"net/http"
 	"reflect"
 	"testing"
@@ -295,7 +294,7 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tmpl, resp.StatusCode, http.StatusCreated)
 	}
 
-	created, err := ts.recurringSvc.Tick(context.Background())
+	created, err := ts.recurringSvc.Tick(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

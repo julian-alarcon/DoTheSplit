@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -207,7 +206,7 @@ func TestAdminResetSendsEmail(t *testing.T) {
 	}
 
 	// A password_reset token row exists for the target.
-	n, err := ts.raw().CountVerificationTokens(context.Background(), "password_reset", targetID, true)
+	n, err := ts.raw().CountVerificationTokens(t.Context(), "password_reset", targetID, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -387,7 +386,7 @@ func TestRegisterRejectsRoleField(t *testing.T) {
 	}
 
 	// And confirm no user was created with that email.
-	n, err := ts.raw().CountActiveUsers(context.Background())
+	n, err := ts.raw().CountActiveUsers(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -460,7 +459,7 @@ func TestAdminSetRoleStepUp(t *testing.T) {
 func TestAdminEmailOutboxDeadLetters(t *testing.T) {
 	ts := setup(t)
 	base := ts.srv.URL
-	ctx := context.Background()
+	ctx := t.Context()
 
 	_, adminCookie := registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 	configureSMTP(t, ts)

@@ -46,10 +46,11 @@ var testHTTPClient = &http.Client{
 	// SELECT … FOR UPDATE waits. 90s caps a hung test without flaking on
 	// the heavy concurrent paths (TestAdminBootstrapRace).
 	Timeout: 90 * time.Second,
-	Transport: &http.Transport{
+	// Every exchange is checked against docs/openapi.yaml (contract_test.go).
+	Transport: contractTransport{next: &http.Transport{
 		DisableKeepAlives:   true,
 		MaxIdleConnsPerHost: -1,
-	},
+	}},
 }
 
 // readPostgresMigrations concatenates every *.up.sql file in migrations/ in

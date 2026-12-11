@@ -4,7 +4,7 @@
 # --- Stage 1: build the Vue SPA static bundle -------------------------------
 # Plain `-alpine` (not `-alpine3.NN`): images stop being published for an Alpine
 # minor once it ages out, which silently froze Renovate updates on alpine3.22.
-FROM node:24.24.0-alpine AS web
+FROM node:26.14.0-alpine AS web
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN npm ci --ignore-scripts

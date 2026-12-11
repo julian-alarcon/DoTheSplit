@@ -3,6 +3,8 @@ package sqlite
 import (
 	"context"
 	"time"
+
+	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
 // Engine-correct counterparts to the postgres package's test-support methods,
@@ -10,13 +12,17 @@ import (
 // package doc comments for intent.
 
 func (s *Store) SeedSMTPConfig(ctx context.Context) error {
+	return s.SeedSMTPConfigAt(ctx, "localhost", 2525)
+}
+
+func (s *Store) SeedSMTPConfigAt(ctx context.Context, host string, port int) error {
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO smtp_config (id, host, port, from_address, tls_mode, updated_at)
-		VALUES (1, 'localhost', 2525, 'noreply@example.test', 'none', ?)
+		VALUES (1, ?, ?, 'noreply@example.test', 'none', ?)
 		ON CONFLICT (id) DO UPDATE SET
 			host = excluded.host, port = excluded.port,
 			from_address = excluded.from_address, tls_mode = excluded.tls_mode
-	`, tsVal(time.Now().UTC()))
+	`, host, port, tsVal(time.Now().UTC()))
 	return err
 }
 
@@ -112,4 +118,35 @@ func (s *Store) OutboxBodies(ctx context.Context, template string) ([]string, er
 		out = append(out, b)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) OutboxRows(ctx context.Context, template string) ([]repo.OutboxRow, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, template, attempts, last_error, sent_at, next_attempt_at, created_at
+		FROM email_outbox WHERE template = ? ORDER BY created_at, id`, template)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []repo.OutboxRow
+	for rows.Next() {
+		var o repo.OutboxRow
+		var next, created string
+		var sent *string
+		if err := rows.Scan(&o.ID, &o.Template, &o.Attempts, &o.LastError, &sent, &next, &created); err != nil {
+			return nil, err
+		}
+		o.SentAt = scanTSPtr(sent)
+		o.NextAttemptAt = scanTS(next)
+		o.CreatedAt = scanTS(created)
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) MakeOutboxDue(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE email_outbox SET next_attempt_at = ? WHERE sent_at IS NULL`,
+		tsVal(time.Now().UTC().Add(-time.Second)))
+	return err
 }

@@ -88,3 +88,75 @@ test("admin can create a new group", async ({ page }) => {
   await expect(page).toHaveURL(/\/groups\/[0-9a-f-]+/i);
   await expect(page.getByRole("heading", { name: "Smoke Trip" })).toBeVisible();
 });
+
+test("expense shows a balance and settling up clears it", async ({ page }) => {
+  test.skip(!TOKEN, "SETUP_TOKEN env var required");
+
+  // Second member, registered over the API (no SMTP on the e2e stack, so it
+  // auto-verifies). A retry finds it already registered (409), which is fine.
+  const bobEmail = "bob-e2e@test.dev";
+  const reg = await page.request.post("/v1/auth/register", {
+    data: { email: bobEmail, password: PASSWORD, display_name: "Bob E2E" },
+  });
+  expect([201, 409]).toContain(reg.status());
+
+  // Same resting-state race as the group test: fresh context, so log in.
+  await page.goto("/groups");
+  const newGroupLink = page.getByRole("link", { name: /new group/i }).first();
+  const loginButton = page.getByRole("button", { name: /log in/i });
+  await expect(newGroupLink.or(loginButton)).toBeVisible();
+  if (await loginButton.isVisible()) {
+    await page.getByLabel("Email").fill(ADMIN_EMAIL);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await loginButton.click();
+    await expect(page).toHaveURL(/\/groups\/?$/);
+  }
+
+  // A fresh group per run keeps balances meaningful across retries.
+  const groupName = `Money Flow ${Date.now()}`;
+  await page.getByRole("link", { name: /new group/i }).first().click();
+  await expect(page).toHaveURL(/\/groups\/new$/);
+  await page.getByLabel("Group name").fill(groupName);
+  await page.getByLabel("Add members (optional)").fill(bobEmail);
+  await page.getByRole("button", { name: /create group/i }).click();
+  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]+$/i);
+  await expect(page.getByRole("heading", { name: groupName })).toBeVisible();
+  await expect(page.getByText(/2 members/)).toBeVisible();
+
+  // Admin pays 40.00, split equally: Bob owes the admin 20.00.
+  await page.getByLabel("What was it?").fill("Dinner");
+  const amount = page.getByLabel(/^Amount \(/);
+  await amount.fill("40");
+  await amount.blur();
+  await page.getByRole("button", { name: /^add expense$/i }).click();
+
+  // Scope to the Balances panel (the one holding "Settle up"): the add-expense
+  // split preview also renders "owes you" rows.
+  const balances = page
+    .locator("section")
+    .filter({ has: page.getByRole("link", { name: /settle up/i }) });
+  const owesYou = balances.locator("li", { hasText: "owes you" });
+  await expect(owesYou).toHaveCount(1);
+  await expect(owesYou).toContainText("Bob");
+  await expect(owesYou).toContainText(/20[.,]00/);
+
+  // Settle up via the suggested transfer (prefills Bob -> admin, 20.00).
+  await page.getByRole("link", { name: /settle up/i }).click();
+  await expect(page).toHaveURL(/\/settle$/);
+  await page.getByRole("button", { name: /Bob E2E/ }).click();
+  await page.getByRole("button", { name: /record payment/i }).click();
+
+  // Back on the dashboard with nothing owed either way.
+  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]+$/i);
+  // The settlement row appears in the same reload that refreshes balances, so
+  // waiting for it rules out reading the empty pre-load "settled" state.
+  await expect(page.locator('a[href*="/settlements/"]')).toHaveCount(1);
+  await expect(
+    balances.getByText(
+      /settled up|squeaky clean|square with everyone|zero balances|debt-free|everyone's even|nothing owed|balances at zero|all paid up|perfectly balanced/i,
+    ),
+  ).toBeVisible();
+  await expect(
+    balances.locator("li", { hasText: /owes you|you owe/i }),
+  ).toHaveCount(0);
+});

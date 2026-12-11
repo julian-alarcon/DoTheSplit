@@ -1,5 +1,6 @@
 import { reactive, readonly } from "vue";
 import { api, baseUrl } from "@/lib/api/client";
+import { stepUpHeader } from "@/lib/api/step-up";
 import type { components } from "@/lib/api/schema";
 import { clearAccessToken, setAccessToken } from "@/lib/api/token-store";
 
@@ -33,7 +34,7 @@ async function login(email: string, password: string): Promise<{ ok: boolean; co
     const code = response.status === 403 ? "email_unverified" : "invalid_credentials";
     return { ok: false, code };
   }
-  setAccessToken(data.access_token, data.expires_in);
+  setAccessToken(data.accessToken, data.expiresIn);
   await fetchMe();
   // We just established a session, so the boot refresh is unnecessary - and
   // worse, a second refresh racing the rotating cookie would spend the same
@@ -52,7 +53,7 @@ async function completeSetup(input: {
   token: string;
   email: string;
   password: string;
-  display_name: string;
+  displayName: string;
 }): Promise<{ ok: boolean; code?: string }> {
   const { error, response } = await api.POST("/v1/setup/admin", { body: input });
   if (error) {
@@ -73,7 +74,7 @@ async function completeSetup(input: {
 async function register(input: {
   email: string;
   password: string;
-  display_name: string;
+  displayName: string;
 }): Promise<{ ok: boolean; verificationRequired?: boolean; code?: string }> {
   const { data, error, response } = await api.POST("/v1/auth/register", {
     body: input,
@@ -82,7 +83,7 @@ async function register(input: {
     const code = response.status === 409 ? "email_taken" : "bad_request";
     return { ok: false, code };
   }
-  if (data.verification_required) return { ok: true, verificationRequired: true };
+  if (data.verificationRequired) return { ok: true, verificationRequired: true };
   const res = await login(input.email, input.password);
   return { ok: res.ok, verificationRequired: false, code: res.code };
 }
@@ -128,7 +129,7 @@ async function confirmPasswordReset(
   newPassword: string,
 ): Promise<{ ok: boolean; code?: string }> {
   const { error, response } = await api.POST("/v1/auth/password-reset/confirm", {
-    body: { email, code, new_password: newPassword },
+    body: { email, code, newPassword: newPassword },
   });
   if (error) {
     if (response.status === 410) return { ok: false, code: "code_expired" };
@@ -141,8 +142,8 @@ async function confirmPasswordReset(
 // --- Account settings (all refresh `me` on success) -------------------------
 
 async function updateProfile(patch: {
-  display_name?: string;
-  week_start?: 0 | 1;
+  displayName?: string;
+  weekStart?: 0 | 1;
 }): Promise<{ ok: boolean }> {
   const { error } = await api.PATCH("/v1/me", { body: patch });
   if (!error) await fetchMe();
@@ -156,9 +157,9 @@ async function changePassword(
   // The change revokes every token chain (including ours); the API returns a
   // fresh access token + rotated refresh cookie so we stay logged in.
   const { data, error } = await api.POST("/v1/me/password", {
-    body: { old_password: oldPassword, new_password: newPassword },
+    body: { oldPassword: oldPassword, newPassword: newPassword },
   });
-  if (!error && data) setAccessToken(data.access_token, data.expires_in);
+  if (!error && data) setAccessToken(data.accessToken, data.expiresIn);
   return { ok: !error };
 }
 
@@ -167,7 +168,7 @@ async function requestEmailChange(
   password: string,
 ): Promise<{ ok: boolean; code?: string }> {
   const { error, response } = await api.POST("/v1/me/email/change-request", {
-    body: { new_email: newEmail, password },
+    body: { newEmail: newEmail, password },
   });
   if (error) {
     if (response.status === 409) return { ok: false, code: "email_taken" };
@@ -190,7 +191,7 @@ async function confirmEmailChange(code: string): Promise<{ ok: boolean; code?: s
 }
 
 async function setAvatar(pngBase64: string): Promise<{ ok: boolean }> {
-  const { error } = await api.PUT("/v1/me/avatar", { body: { png_base64: pngBase64 } });
+  const { error } = await api.PUT("/v1/me/avatar", { body: { pngBase64: pngBase64 } });
   if (!error) await fetchMe();
   return { ok: !error };
 }
@@ -224,7 +225,7 @@ async function recoverPassword(): Promise<{ ok: boolean; email?: string }> {
 }
 
 async function deleteAccount(password: string): Promise<{ ok: boolean; code?: string }> {
-  const { error, response } = await api.DELETE("/v1/me", { body: { password } });
+  const { error, response } = await api.DELETE("/v1/me", { params: { header: stepUpHeader(password) } });
   if (error) {
     if (response.status === 423) return { ok: false, code: "delete_locked" };
     return { ok: false, code: "delete_password" };
@@ -257,8 +258,8 @@ async function boot(): Promise<void> {
       headers: { "Content-Type": "application/json" },
     });
     if (res.ok) {
-      const body = (await res.json()) as { access_token: string; expires_in: number };
-      setAccessToken(body.access_token, body.expires_in);
+      const body = (await res.json()) as { accessToken: string; expiresIn: number };
+      setAccessToken(body.accessToken, body.expiresIn);
       await fetchMe();
     }
   } catch {

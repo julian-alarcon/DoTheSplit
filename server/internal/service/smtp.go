@@ -42,7 +42,7 @@ type SmtpUpdateInput struct {
 
 var (
 	ErrSmtpInvalid           = errors.New("invalid smtp configuration")
-	ErrSmtpPlaintextDisabled = errors.New("plaintext credentials require allow_plaintext_credentials=true")
+	ErrSmtpPlaintextDisabled = errors.New("plaintext credentials require allowPlaintextCredentials=true")
 )
 
 type SmtpService struct {
@@ -121,12 +121,12 @@ func validateSmtp(in SmtpUpdateInput) error {
 		return fmt.Errorf("%w: port out of range", ErrSmtpInvalid)
 	}
 	if !strings.Contains(in.FromAddress, "@") {
-		return fmt.Errorf("%w: from_address must be an email", ErrSmtpInvalid)
+		return fmt.Errorf("%w: fromAddress must be an email", ErrSmtpInvalid)
 	}
 	switch in.TLSMode {
 	case "none", "starttls", "tls":
 	default:
-		return fmt.Errorf("%w: tls_mode must be one of none|starttls|tls", ErrSmtpInvalid)
+		return fmt.Errorf("%w: tlsMode must be one of none|starttls|tls", ErrSmtpInvalid)
 	}
 	hasUser := in.Username != nil && *in.Username != ""
 	hasPass := in.Password != nil && *in.Password != ""

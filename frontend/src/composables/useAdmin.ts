@@ -3,6 +3,7 @@
 // actions (delete user/group, role change, password reset) take a step-up
 // password. Plain functions; views own their reactive state.
 import { api } from "@/lib/api/client";
+import { stepUpHeader } from "@/lib/api/step-up";
 import type { components } from "@/lib/api/schema";
 
 export type AdminUser = components["schemas"]["AdminUser"];
@@ -15,7 +16,7 @@ const PAGE = 50;
 
 export async function listUsers(offset: number, includeDeleted: boolean) {
   const { data, error } = await api.GET("/v1/admin/users", {
-    params: { query: { limit: PAGE, offset, include_deleted: includeDeleted } },
+    params: { query: { limit: PAGE, offset, includeDeleted: includeDeleted } },
   });
   if (error || !data) return { items: [] as AdminUser[], total: 0 };
   return { items: data.items, total: data.total };
@@ -30,7 +31,7 @@ export async function getUser(id: string): Promise<AdminUser | null> {
 
 export async function createUser(input: {
   email: string;
-  display_name: string;
+  displayName: string;
   role: "user" | "admin";
 }): Promise<{ ok: boolean; code?: string }> {
   const { error, response } = await api.POST("/v1/admin/users", { body: input });
@@ -80,8 +81,7 @@ export async function deleteUser(
   password: string,
 ): Promise<{ ok: boolean; code?: string }> {
   const { error, response } = await api.DELETE("/v1/admin/users/{id}", {
-    params: { path: { id } },
-    body: { password },
+    params: { path: { id }, header: stepUpHeader(password) },
   });
   return error ? { ok: false, code: stepUpCode(response.status) } : { ok: true };
 }
@@ -99,8 +99,7 @@ export async function deleteGroup(
   password: string,
 ): Promise<{ ok: boolean; code?: string }> {
   const { error, response } = await api.DELETE("/v1/admin/groups/{id}", {
-    params: { path: { id } },
-    body: { password },
+    params: { path: { id }, header: stepUpHeader(password) },
   });
   return error ? { ok: false, code: stepUpCode(response.status) } : { ok: true };
 }
@@ -120,11 +119,11 @@ export interface SmtpUpdateInput {
   host: string;
   port: number;
   username?: string | null;
-  from_address: string;
-  tls_mode: SmtpTlsMode;
+  fromAddress: string;
+  tlsMode: SmtpTlsMode;
   // null = keep existing, "" = clear, non-empty = set new.
-  smtp_password?: string | null;
-  allow_plaintext_credentials: boolean;
+  smtpPassword?: string | null;
+  allowPlaintextCredentials: boolean;
 }
 
 export async function updateSmtp(input: SmtpUpdateInput): Promise<{ ok: boolean }> {

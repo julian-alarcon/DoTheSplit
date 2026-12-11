@@ -40,10 +40,10 @@ function say(section: Section, tone: "success" | "error", text: string) {
 }
 
 const myId = computed(() => state.user?.id ?? "");
-const isCreator = computed(() => group.value?.created_by === myId.value);
+const isCreator = computed(() => group.value?.createdBy === myId.value);
 const members = computed(() => group.value?.members ?? []);
 const isPair = computed(() => members.value.length === 2);
-const hasDefaultSplit = computed(() => (group.value?.default_split?.length ?? 0) === 2);
+const hasDefaultSplit = computed(() => (group.value?.defaultSplit?.length ?? 0) === 2);
 
 // Rename + currency form.
 const name = ref("");
@@ -71,14 +71,14 @@ async function reload() {
   }
   group.value = g;
   name.value = g.name;
-  currency.value = g.default_currency;
-  const ds = g.default_split ?? [];
+  currency.value = g.defaultCurrency;
+  const ds = g.defaultSplit ?? [];
   if (ds.length === 2) {
-    const m0 = g.members[0]?.user_id;
-    const e0 = ds.find((e) => e.user_id === m0) ?? ds[0];
-    const e1 = ds.find((e) => e.user_id !== e0.user_id) ?? ds[1];
-    split1.value = (e0.basis_points / 100).toString();
-    split2.value = (e1.basis_points / 100).toString();
+    const m0 = g.members[0]?.userId;
+    const e0 = ds.find((e) => e.userId === m0) ?? ds[0];
+    const e1 = ds.find((e) => e.userId !== e0.userId) ?? ds[1];
+    split1.value = (e0.basisPoints / 100).toString();
+    split2.value = (e1.basisPoints / 100).toString();
   } else {
     split1.value = "50";
     split2.value = "50";
@@ -87,8 +87,8 @@ async function reload() {
 
 async function onSaveRename() {
   feedback.value = null;
-  const patch: { name: string; default_currency?: string } = { name: name.value };
-  if (!currencyLocked.value) patch.default_currency = currency.value;
+  const patch: { name: string; defaultCurrency?: string } = { name: name.value };
+  if (!currencyLocked.value) patch.defaultCurrency = currency.value;
   const res = await updateGroup(groupId.value, patch);
   if (!res.ok) return say("rename", "error", "Could not update the group. Check your input and try again.");
   await reload();
@@ -110,7 +110,7 @@ async function onRemoveMember() {
   const userId = removeTarget.value;
   removeTarget.value = null;
   if (!userId) return;
-  const removed = members.value.find((m) => m.user_id === userId)?.display_name;
+  const removed = members.value.find((m) => m.userId === userId)?.displayName;
   const res = await removeMember(groupId.value, userId);
   if (!res.ok) return say("members", "error", res.message || "Could not remove the member. Try again.");
   await reload();
@@ -123,9 +123,9 @@ async function onSaveSplit() {
   const bp2 = Math.round(Number(split2.value) * 100);
   if (bp1 + bp2 !== 10000) return say("split", "error", "The two percentages must sum to 100.");
   const res = await updateGroup(groupId.value, {
-    default_split: [
-      { user_id: members.value[0].user_id, basis_points: bp1 },
-      { user_id: members.value[1].user_id, basis_points: bp2 },
+    defaultSplit: [
+      { userId: members.value[0].userId, basisPoints: bp1 },
+      { userId: members.value[1].userId, basisPoints: bp2 },
     ],
   });
   if (!res.ok) return say("split", "error", "Could not save the default split.");
@@ -135,7 +135,7 @@ async function onSaveSplit() {
 
 async function onClearSplit() {
   feedback.value = null;
-  const res = await updateGroup(groupId.value, { default_split: [] });
+  const res = await updateGroup(groupId.value, { defaultSplit: [] });
   if (!res.ok) return say("split", "error", "Could not clear the default split.");
   await reload();
   say("split", "success", "Default split cleared. New expenses use an equal split.");
@@ -151,8 +151,8 @@ async function onLeave() {
 async function onTransfer() {
   if (!newOwnerId.value) return;
   feedback.value = null;
-  const owner = members.value.find((m) => m.user_id === newOwnerId.value)?.display_name;
-  const res = await updateGroup(groupId.value, { created_by: newOwnerId.value });
+  const owner = members.value.find((m) => m.userId === newOwnerId.value)?.displayName;
+  const res = await updateGroup(groupId.value, { createdBy: newOwnerId.value });
   if (!res.ok) return say("transfer", "error", "Could not transfer ownership. Try again.");
   await reload();
   // The Transfer section disappears once we're no longer the creator, so
@@ -177,7 +177,7 @@ async function load() {
   ]);
   if (groupId.value !== target) return;
   currencyLocked.value = locked;
-  myNetCents.value = bal.net.find((b) => b.user_id === myId.value)?.net_cents ?? 0;
+  myNetCents.value = bal.net.find((b) => b.userId === myId.value)?.netCents ?? 0;
   loaded.value = true;
 }
 
@@ -191,7 +191,7 @@ watch(groupId, load);
     <h1 class="mb-2 text-2xl font-semibold">Group settings</h1>
     <p class="mb-6 text-sm text-subtle-foreground">
       {{ members.length }} member{{ members.length === 1 ? "" : "s" }} ·
-      default currency {{ group.default_currency }}
+      default currency {{ group.defaultCurrency }}
     </p>
 
     <!-- Rename & currency -->
@@ -217,24 +217,24 @@ watch(groupId, load);
       <h2 class="mb-3 font-medium">Members</h2>
       <Alert v-if="feedback?.section === 'members'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <ul class="mb-3 flex list-none flex-col gap-2 text-sm">
-        <li v-for="m in members" :key="m.user_id" class="flex items-center justify-between gap-2">
+        <li v-for="m in members" :key="m.userId" class="flex items-center justify-between gap-2">
           <span class="flex min-w-0 items-center gap-2">
             <MemberAvatar
-              :user-id="m.user_id"
-              :display-name="m.display_name"
-              :has-avatar="m.has_avatar"
-              :avatar-updated-at="m.avatar_updated_at"
+              :user-id="m.userId"
+              :display-name="m.displayName"
+              :has-avatar="m.hasAvatar"
+              :avatar-updated-at="m.avatarUpdatedAt"
               :size="20"
             />
-            <span class="truncate">{{ m.display_name }}</span>
+            <span class="truncate">{{ m.displayName }}</span>
           </span>
           <span class="flex shrink-0 items-center gap-2">
-            <span v-if="m.user_id === group.created_by" class="text-xs uppercase tracking-wider text-muted-foreground">creator</span>
+            <span v-if="m.userId === group.createdBy" class="text-xs uppercase tracking-wider text-muted-foreground">creator</span>
             <button
-              v-if="isCreator && m.user_id !== group.created_by"
+              v-if="isCreator && m.userId !== group.createdBy"
               type="button"
               class="btn-danger-outline btn-sm"
-              @click="removeTarget = m.user_id"
+              @click="removeTarget = m.userId"
             >
               <Icon name="trash" /><span>Remove</span>
             </button>
@@ -268,12 +268,12 @@ watch(groupId, load);
       </p>
       <form v-if="isPair" class="flex flex-col gap-2" @submit.prevent="onSaveSplit">
         <div class="flex items-center gap-2 text-sm">
-          <span class="flex-1">{{ members[0].display_name }}</span>
+          <span class="flex-1">{{ members[0].displayName }}</span>
           <input v-model="split1" type="number" step="0.01" min="0" max="100" required class="field-input-num w-20" />
           <span class="text-sm text-subtle-foreground">%</span>
         </div>
         <div class="flex items-center gap-2 text-sm">
-          <span class="flex-1">{{ members[1].display_name }}</span>
+          <span class="flex-1">{{ members[1].displayName }}</span>
           <input v-model="split2" type="number" step="0.01" min="0" max="100" required class="field-input-num w-20" />
           <span class="text-sm text-subtle-foreground">%</span>
         </div>
@@ -318,7 +318,7 @@ watch(groupId, load);
       <Alert v-if="feedback?.section === 'leave'" :tone="feedback.tone" class="mb-3">{{ feedback.text }}</Alert>
       <p class="mb-3 text-sm text-subtle-foreground">Removes you from this group. Your past expenses, splits, and settlements stay in the ledger.</p>
       <Alert v-if="myNetCents !== 0" tone="info" class="mb-3">
-        You have a non-zero balance of <span class="[font-family:var(--font-mono)]">{{ formatMoney(myNetCents, group.default_currency) }}</span> in this group.
+        You have a non-zero balance of <span class="[font-family:var(--font-mono)]">{{ formatMoney(myNetCents, group.defaultCurrency) }}</span> in this group.
         {{ myNetCents > 0 ? "Leaving without settling up means others won't be reminded to pay you back." : "Leaving without settling up means you won't be reminded to pay your share." }}
         Consider settling up first.
       </Alert>
@@ -341,8 +341,8 @@ watch(groupId, load);
           <span>New owner <span class="text-destructive">*</span></span>
           <select v-model="newOwnerId" required class="field-select">
             <option value="">Pick a member…</option>
-            <option v-for="m in members.filter((x) => x.user_id !== group!.created_by)" :key="m.user_id" :value="m.user_id">
-              {{ m.display_name }}
+            <option v-for="m in members.filter((x) => x.userId !== group!.createdBy)" :key="m.userId" :value="m.userId">
+              {{ m.displayName }}
             </option>
           </select>
         </label>

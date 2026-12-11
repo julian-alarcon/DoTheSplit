@@ -185,7 +185,7 @@ func (s *AdminService) CreateUser(ctx context.Context, actorID uuid.UUID, email,
 	email = strings.TrimSpace(email)
 	displayName = strings.TrimSpace(displayName)
 	if email == "" || displayName == "" {
-		return nil, errors.New("email and display_name required")
+		return nil, errors.New("email and displayName required")
 	}
 	switch role {
 	case "", "user":

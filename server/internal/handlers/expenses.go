@@ -83,7 +83,7 @@ func (s *Server) CreateExpense(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "forbidden", "not a group member")
 		return
 	case errors.Is(err, service.ErrUnknownCategory):
-		writeErr(w, http.StatusBadRequest, "bad_request", "unknown category_id")
+		writeErr(w, http.StatusBadRequest, "bad_request", "unknown categoryId")
 		return
 	case errors.Is(err, service.ErrPayerNotMember), errors.Is(err, service.ErrSplitNotMember),
 		errors.Is(err, service.ErrBadSplit):
@@ -163,7 +163,7 @@ func (s *Server) UpdateExpense(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "forbidden", "not a group member")
 		return
 	case errors.Is(err, service.ErrUnknownCategory):
-		writeErr(w, http.StatusBadRequest, "bad_request", "unknown category_id")
+		writeErr(w, http.StatusBadRequest, "bad_request", "unknown categoryId")
 		return
 	case errors.Is(err, service.ErrPayerNotMember):
 		writeErr(w, http.StatusBadRequest, "bad_request", "payer is not a group member")
@@ -208,7 +208,7 @@ func (s *Server) ListExpenseRevisions(w http.ResponseWriter, r *http.Request) {
 			ExpenseId: rev.ExpenseID,
 			EditedBy:  rev.EditedBy,
 			EditedAt:  rev.EditedAt,
-			Field:     apigen.ExpenseRevisionField(rev.Field),
+			Field:     apigen.ExpenseRevisionField(camelCase(rev.Field)),
 			OldValue:  rev.OldValue,
 			NewValue:  rev.NewValue,
 		})

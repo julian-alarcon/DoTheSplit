@@ -62,13 +62,13 @@ func TestExportGroupCSV_GoldenPath(t *testing.T) {
 
 	// Two expenses, each split equally, plus a partial settlement.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
-		"description":  "Hotel",
-		"amount_cents": 20000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"notes":        "good view",
+		"description": "Hotel",
+		"amountCents": 20000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"notes":       "good view",
 		"splits": []map[string]any{
-			{"user_id": userA["id"]}, {"user_id": userB["id"]},
+			{"userId": userA["id"]}, {"userId": userB["id"]},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
@@ -76,12 +76,12 @@ func TestExportGroupCSV_GoldenPath(t *testing.T) {
 	}
 
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
-		"description":  "Coffee",
-		"amount_cents": 600,
-		"payer_id":     userB["id"],
-		"mode":         "equal",
+		"description": "Coffee",
+		"amountCents": 600,
+		"payerId":     userB["id"],
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": userA["id"]}, {"user_id": userB["id"]},
+			{"userId": userA["id"]}, {"userId": userB["id"]},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
@@ -89,10 +89,10 @@ func TestExportGroupCSV_GoldenPath(t *testing.T) {
 	}
 
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/settlements", map[string]any{
-		"from_user_id": userB["id"],
-		"to_user_id":   userA["id"],
-		"amount_cents": 5000,
-		"note":         "partial",
+		"fromUserId":  userB["id"],
+		"toUserId":    userA["id"],
+		"amountCents": 5000,
+		"note":        "partial",
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)

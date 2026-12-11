@@ -96,7 +96,7 @@ test("expense shows a balance and settling up clears it", async ({ page }) => {
   // auto-verifies). A retry finds it already registered (409), which is fine.
   const bobEmail = "bob-e2e@test.dev";
   const reg = await page.request.post("/v1/auth/register", {
-    data: { email: bobEmail, password: PASSWORD, display_name: "Bob E2E" },
+    data: { email: bobEmail, password: PASSWORD, displayName: "Bob E2E" },
   });
   expect([201, 409]).toContain(reg.status());
 

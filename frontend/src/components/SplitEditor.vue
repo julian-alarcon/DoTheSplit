@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Split editor. Opens a <dialog> to choose a split mode (equal / exact /
 // percent) across a subset of members, with a live per-member preview. The
-// committed payload ({ mode, splits:[{user_id, value?}] }) is exposed via
+// committed payload ({ mode, splits:[{userId, value?}] }) is exposed via
 // v-model so the parent posts it directly (same rounding, two-person labels,
 // prefill behaviour).
 //
@@ -16,20 +16,20 @@ import Icon from "@/components/Icon.vue";
 type Mode = "equal" | "exact" | "percent";
 
 interface Member {
-  user_id: string;
-  display_name: string;
+  userId: string;
+  displayName: string;
 }
 interface InitialSplit {
-  user_id: string;
-  share_cents: number;
+  userId: string;
+  shareCents: number;
 }
 interface DefaultSplitEntry {
-  user_id: string;
-  basis_points: number;
+  userId: string;
+  basisPoints: number;
 }
 export interface SplitPayload {
   mode: Mode;
-  splits: Array<{ user_id: string; value?: number }>;
+  splits: Array<{ userId: string; value?: number }>;
 }
 
 const { members, currency = "EUR", amountCents = 0, payerId, currentUserId, initialSplits, defaultSplit } = defineProps<{
@@ -75,31 +75,31 @@ const dirty = ref(false);
 // notes-only edit close without committing (and dirtying) the split.
 const splitTouched = ref(false);
 
-const memberByID = computed(() => new Map(members.map((m) => [m.user_id, m])));
+const memberByID = computed(() => new Map(members.map((m) => [m.userId, m])));
 
 function hasUsableDefault(): boolean {
   if (groupDefault.value.length !== 2 || members.length !== 2) return false;
-  const ids = new Set(members.map((m) => m.user_id));
-  return groupDefault.value.every((e) => ids.has(e.user_id));
+  const ids = new Set(members.map((m) => m.userId));
+  return groupDefault.value.every((e) => ids.has(e.userId));
 }
 
 function initState() {
   state.splice(0, state.length);
   if (initial.value.length === 0) {
     if (hasUsableDefault()) {
-      const byID = new Map(groupDefault.value.map((e) => [e.user_id, e.basis_points]));
+      const byID = new Map(groupDefault.value.map((e) => [e.userId, e.basisPoints]));
       for (const m of members)
-        state.push({ userID: m.user_id, included: true, value: byID.get(m.user_id) ?? 0 });
+        state.push({ userID: m.userId, included: true, value: byID.get(m.userId) ?? 0 });
       mode.value = "percent";
       return;
     }
-    for (const m of members) state.push({ userID: m.user_id, included: true, value: 0 });
+    for (const m of members) state.push({ userID: m.userId, included: true, value: 0 });
     mode.value = "equal";
     return;
   }
-  const byID = new Map(initial.value.map((s) => [s.user_id, s.share_cents]));
+  const byID = new Map(initial.value.map((s) => [s.userId, s.shareCents]));
   for (const m of members)
-    state.push({ userID: m.user_id, included: byID.has(m.user_id), value: byID.get(m.user_id) ?? 0 });
+    state.push({ userID: m.userId, included: byID.has(m.userId), value: byID.get(m.userId) ?? 0 });
   mode.value = "exact";
 }
 
@@ -164,14 +164,14 @@ function computedShares(amount: number): Map<string, number> {
 
 function twoPersonLabel(userID: string): string {
   const m = memberByID.value.get(userID);
-  const fallback = m?.display_name ?? userID;
+  const fallback = m?.displayName ?? userID;
   if (!currentUserId || state.length !== 2) return fallback;
   const payerID = payerId ?? "";
   if (userID === payerID) return `${fallback} paid`;
   if (payerID === currentUserId) return `${fallback} owes you`;
   if (userID === currentUserId) {
     const other = memberByID.value.get(payerID);
-    return other ? `You owe ${other.display_name}` : fallback;
+    return other ? `You owe ${other.displayName}` : fallback;
   }
   return fallback;
 }
@@ -241,7 +241,7 @@ const summary = computed(() => {
   const parts: string[] = [];
   for (const s of state) {
     if (!s.included) continue;
-    const name = memberByID.value.get(s.userID)?.display_name ?? s.userID;
+    const name = memberByID.value.get(s.userID)?.displayName ?? s.userID;
     parts.push(`${name}: ${formatMoney(shares.value.get(s.userID) ?? 0, currency)}`);
   }
   return parts.join(" · ");
@@ -253,7 +253,7 @@ function buildPayload(): SplitPayload {
     splits: state
       .filter((s) => s.included)
       .map((s) =>
-        mode.value === "equal" ? { user_id: s.userID } : { user_id: s.userID, value: s.value },
+        mode.value === "equal" ? { userId: s.userID } : { userId: s.userID, value: s.value },
       ),
   };
 }
@@ -392,7 +392,7 @@ defineExpose({ dirty, hasInitial, reset });
               type="checkbox"
               class="shrink-0 accent-primary"
               :checked="s.included"
-              :aria-label="`Include ${memberByID.get(s.userID)?.display_name ?? s.userID}`"
+              :aria-label="`Include ${memberByID.get(s.userID)?.displayName ?? s.userID}`"
               @change="onToggle(s, ($event.target as HTMLInputElement).checked)"
             />
             <span class="min-w-0 flex-1 truncate text-sm">{{ twoPersonLabel(s.userID) }}</span>

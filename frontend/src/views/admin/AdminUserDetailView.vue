@@ -24,7 +24,7 @@ const resetOpen = ref(false);
 const deleteOpen = ref(false);
 
 const isSelf = computed(() => target.value?.id === state.user?.id);
-const isDeleted = computed(() => !!target.value?.deleted_at);
+const isDeleted = computed(() => !!target.value?.deletedAt);
 const actionable = computed(() => !isSelf.value && !isDeleted.value);
 const targetRole = computed(() => target.value?.role ?? "user");
 const newRole = computed<"user" | "admin">(() => (targetRole.value === "admin" ? "user" : "admin"));
@@ -94,9 +94,9 @@ onMounted(load);
 <template>
   <AppLayout v-if="target" :back="{ to: '/admin/users', label: 'Users' }">
     <header class="mb-6 flex items-center gap-4">
-      <MemberAvatar :user-id="target.id" :display-name="target.display_name" :has-avatar="target.has_avatar" :size="48" />
+      <MemberAvatar :user-id="target.id" :display-name="target.displayName" :has-avatar="target.hasAvatar" :size="48" />
       <div class="min-w-0">
-        <h1 class="truncate text-2xl font-semibold">{{ target.display_name }}</h1>
+        <h1 class="truncate text-2xl font-semibold">{{ target.displayName }}</h1>
         <p class="truncate text-sm text-muted-foreground">{{ target.email ?? "(email scrubbed)" }}</p>
       </div>
     </header>
@@ -111,10 +111,10 @@ onMounted(load);
           <dt class="text-muted-foreground">Role</dt>
           <dd><span class="rounded-sm bg-muted px-1.5 py-px">{{ targetRole }}</span></dd>
           <dt class="text-muted-foreground">Created</dt>
-          <dd>{{ fmtDate(target.created_at) }}</dd>
+          <dd>{{ fmtDate(target.createdAt) }}</dd>
           <template v-if="isDeleted">
             <dt class="text-muted-foreground">Deleted</dt>
-            <dd class="text-destructive">{{ fmtDate(target.deleted_at) }}</dd>
+            <dd class="text-destructive">{{ fmtDate(target.deletedAt) }}</dd>
           </template>
         </dl>
         <p v-if="isSelf" class="mt-3 text-xs text-muted-foreground">

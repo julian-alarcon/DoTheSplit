@@ -26,13 +26,13 @@ export async function createSettlement(
   input: CreateSettlementInput,
 ): Promise<{ ok: boolean }> {
   const body: components["schemas"]["CreateSettlementRequest"] = {
-    from_user_id: input.fromUserId,
-    to_user_id: input.toUserId,
-    amount_cents: input.amountCents,
+    fromUserId: input.fromUserId,
+    toUserId: input.toUserId,
+    amountCents: input.amountCents,
   };
   if (input.note) body.note = input.note;
   if (/^\d{4}-\d{2}-\d{2}$/.test(input.settledAt)) {
-    body.settled_at = `${input.settledAt}T12:00:00Z`;
+    body.settledAt = `${input.settledAt}T12:00:00Z`;
   }
   const { error } = await api.POST("/v1/groups/{id}/settlements", {
     params: { path: { id: groupId } },
@@ -54,13 +54,13 @@ export async function updateSettlement(
   input: UpdateSettlementInput,
 ): Promise<{ ok: boolean }> {
   const body: components["schemas"]["UpdateSettlementRequest"] = {
-    from_user_id: input.fromUserId,
-    to_user_id: input.toUserId,
-    amount_cents: input.amountCents,
+    fromUserId: input.fromUserId,
+    toUserId: input.toUserId,
+    amountCents: input.amountCents,
     note: input.note ?? "",
   };
   if (/^\d{4}-\d{2}-\d{2}$/.test(input.settledAt)) {
-    body.settled_at = `${input.settledAt}T12:00:00Z`;
+    body.settledAt = `${input.settledAt}T12:00:00Z`;
   }
   const { error } = await api.PATCH("/v1/settlements/{id}", {
     params: { path: { id } },

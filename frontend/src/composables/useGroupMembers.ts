@@ -9,10 +9,10 @@ type GroupMember = components["schemas"]["GroupMember"];
 
 export function useGroupMembers(members: MaybeRefOrGetter<GroupMember[]>) {
   const memberByID = computed(
-    () => new Map(toValue(members).map((m) => [m.user_id, m])),
+    () => new Map(toValue(members).map((m) => [m.userId, m])),
   );
   const nameByID = computed(
-    () => new Map(toValue(members).map((m) => [m.user_id, m.display_name])),
+    () => new Map(toValue(members).map((m) => [m.userId, m.displayName])),
   );
   const nameOf = (id: string) => nameByID.value.get(id) ?? "?";
   return { memberByID, nameByID, nameOf };

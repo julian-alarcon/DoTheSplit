@@ -34,26 +34,26 @@ const saveError = ref(false);
 const deleteConfirm = ref(false);
 const restoreConfirm = ref(false);
 
-const memberByID = computed(() => new Map((group.value?.members ?? []).map((m) => [m.user_id, m])));
-const nameByID = computed(() => new Map((group.value?.members ?? []).map((m) => [m.user_id, m.display_name])));
-const currency = computed(() => group.value?.default_currency ?? "EUR");
+const memberByID = computed(() => new Map((group.value?.members ?? []).map((m) => [m.userId, m])));
+const nameByID = computed(() => new Map((group.value?.members ?? []).map((m) => [m.userId, m.displayName])));
+const currency = computed(() => group.value?.defaultCurrency ?? "EUR");
 const moneyFmt = computed(() => moneyFormatter(currency.value));
 
 const viewerId = computed(() => state.user?.id);
-const isMember = computed(() => (group.value?.members ?? []).some((m) => m.user_id === viewerId.value));
-const isDeleted = computed(() => !!settlement.value?.deleted_at);
+const isMember = computed(() => (group.value?.members ?? []).some((m) => m.userId === viewerId.value));
+const isDeleted = computed(() => !!settlement.value?.deletedAt);
 const canEdit = computed(() => isMember.value && !isDeleted.value);
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 const deletedAtFmt = computed(() =>
-  settlement.value?.deleted_at ? dateTimeFmt.format(new Date(settlement.value.deleted_at)) : "",
+  settlement.value?.deletedAt ? dateTimeFmt.format(new Date(settlement.value.deletedAt)) : "",
 );
 const settledAtDiffers = computed(() => {
   const s = settlement.value;
   if (!s) return false;
-  return localDateOf(s.created_at) !== utcDateOf(s.settled_at);
+  return localDateOf(s.createdAt) !== utcDateOf(s.settledAt);
 });
 
 const form = ref({
@@ -64,7 +64,7 @@ const form = ref({
   settledAt: "",
 });
 const submitting = ref(false);
-const weekStart = computed<0 | 1>(() => (state.user?.week_start === 0 ? 0 : 1));
+const weekStart = computed<0 | 1>(() => (state.user?.weekStart === 0 ? 0 : 1));
 
 async function onSave() {
   saveError.value = false;
@@ -91,17 +91,17 @@ async function onRestore() {
 
 async function reload() {
   const s = await getSettlement(settlementId.value);
-  if (!s || s.group_id !== groupId.value) {
+  if (!s || s.groupId !== groupId.value) {
     await router.replace(`/groups/${groupId.value}`);
     return;
   }
   settlement.value = s;
   form.value = {
-    fromUserId: s.from_user_id,
-    toUserId: s.to_user_id,
-    amountCents: s.amount_cents,
+    fromUserId: s.fromUserId,
+    toUserId: s.toUserId,
+    amountCents: s.amountCents,
     note: s.note ?? "",
-    settledAt: new Date(s.settled_at).toISOString().slice(0, 10),
+    settledAt: new Date(s.settledAt).toISOString().slice(0, 10),
   };
 }
 
@@ -124,8 +124,8 @@ onMounted(async () => {
       <div>
         <h1 class="text-2xl font-semibold">Settlement</h1>
         <p class="text-sm text-muted-foreground">
-          {{ dateFmt.format(new Date(settlement.settled_at)) }} ·
-          {{ moneyFmt.format(settlement.amount_cents / 100) }}
+          {{ dateFmt.format(new Date(settlement.settledAt)) }} ·
+          {{ moneyFmt.format(settlement.amountCents / 100) }}
         </p>
       </div>
     </div>
@@ -142,13 +142,13 @@ onMounted(async () => {
         <label class="field-select-row">
           <span>Paid by</span>
           <select v-model="form.fromUserId" class="field-select">
-            <option v-for="m in group.members" :key="m.user_id" :value="m.user_id">{{ m.display_name }}</option>
+            <option v-for="m in group.members" :key="m.userId" :value="m.userId">{{ m.displayName }}</option>
           </select>
         </label>
         <label class="field-select-row">
           <span>Paid to</span>
           <select v-model="form.toUserId" class="field-select">
-            <option v-for="m in group.members" :key="m.user_id" :value="m.user_id">{{ m.display_name }}</option>
+            <option v-for="m in group.members" :key="m.userId" :value="m.userId">{{ m.displayName }}</option>
           </select>
         </label>
         <CurrencyInput
@@ -172,35 +172,35 @@ onMounted(async () => {
           <dt class="text-subtle-foreground">From</dt>
           <dd class="flex items-center gap-1.5">
             <MemberAvatar
-              :user-id="settlement.from_user_id"
-              :display-name="nameByID.get(settlement.from_user_id) ?? '?'"
-              :has-avatar="memberByID.get(settlement.from_user_id)?.has_avatar"
-              :avatar-updated-at="memberByID.get(settlement.from_user_id)?.avatar_updated_at"
+              :user-id="settlement.fromUserId"
+              :display-name="nameByID.get(settlement.fromUserId) ?? '?'"
+              :has-avatar="memberByID.get(settlement.fromUserId)?.hasAvatar"
+              :avatar-updated-at="memberByID.get(settlement.fromUserId)?.avatarUpdatedAt"
               :size="20"
             />
-            <span>{{ nameByID.get(settlement.from_user_id) ?? "?" }}</span>
+            <span>{{ nameByID.get(settlement.fromUserId) ?? "?" }}</span>
           </dd>
         </div>
         <div class="flex flex-col gap-1 border-t border-border py-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
           <dt class="text-subtle-foreground">To</dt>
           <dd class="flex items-center gap-1.5">
             <MemberAvatar
-              :user-id="settlement.to_user_id"
-              :display-name="nameByID.get(settlement.to_user_id) ?? '?'"
-              :has-avatar="memberByID.get(settlement.to_user_id)?.has_avatar"
-              :avatar-updated-at="memberByID.get(settlement.to_user_id)?.avatar_updated_at"
+              :user-id="settlement.toUserId"
+              :display-name="nameByID.get(settlement.toUserId) ?? '?'"
+              :has-avatar="memberByID.get(settlement.toUserId)?.hasAvatar"
+              :avatar-updated-at="memberByID.get(settlement.toUserId)?.avatarUpdatedAt"
               :size="20"
             />
-            <span>{{ nameByID.get(settlement.to_user_id) ?? "?" }}</span>
+            <span>{{ nameByID.get(settlement.toUserId) ?? "?" }}</span>
           </dd>
         </div>
         <div class="flex flex-col gap-1 border-t border-border py-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
           <dt class="text-subtle-foreground">Amount</dt>
-          <dd class="[font-family:var(--font-mono)]">{{ moneyFmt.format(settlement.amount_cents / 100) }}</dd>
+          <dd class="[font-family:var(--font-mono)]">{{ moneyFmt.format(settlement.amountCents / 100) }}</dd>
         </div>
         <div class="flex flex-col gap-1 border-t border-border py-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
           <dt class="text-subtle-foreground">Date</dt>
-          <dd>{{ dateFmt.format(new Date(settlement.settled_at)) }}</dd>
+          <dd>{{ dateFmt.format(new Date(settlement.settledAt)) }}</dd>
         </div>
         <div v-if="settlement.note" class="flex flex-col gap-1 border-t border-border py-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
           <dt class="text-subtle-foreground">Note</dt>
@@ -214,10 +214,10 @@ onMounted(async () => {
       <ul class="flex list-none flex-col text-sm">
         <li class="flex flex-col gap-1 py-2 first:pt-0 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-2">
           <span class="font-medium">Recorded</span>
-          <span class="text-xs text-subtle-foreground">{{ dateTimeFmt.format(new Date(settlement.created_at)) }}</span>
+          <span class="text-xs text-subtle-foreground">{{ dateTimeFmt.format(new Date(settlement.createdAt)) }}</span>
         </li>
         <li v-if="settledAtDiffers" class="py-2 text-xs text-muted-foreground">
-          Backdated to {{ dateFmt.format(new Date(settlement.settled_at)) }}.
+          Backdated to {{ dateFmt.format(new Date(settlement.settledAt)) }}.
         </li>
       </ul>
     </section>

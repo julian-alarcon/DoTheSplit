@@ -43,13 +43,13 @@ onMounted(load);
       <li v-for="e in items" :key="e.id" class="rounded-md border p-3 text-sm" :class="e.success ? 'border-border bg-card' : 'border-[color-mix(in_oklch,var(--destructive)_50%,var(--border))] bg-[color-mix(in_oklch,var(--destructive)_8%,var(--card))]'">
         <div class="flex flex-wrap items-center gap-2">
           <code class="rounded-sm bg-muted px-1.5 py-px text-xs [font-family:var(--font-mono)]">{{ e.action }}</code>
-          <span class="text-xs text-muted-foreground">{{ fmtTs(e.created_at) }}</span>
+          <span class="text-xs text-muted-foreground">{{ fmtTs(e.createdAt) }}</span>
           <span v-if="!e.success" class="text-xs font-medium text-destructive">FAILED</span>
         </div>
         <div class="mt-1 text-xs text-muted-foreground [&_code]:[font-family:var(--font-mono)]">
-          actor <code>{{ e.actor_user_id.slice(0, 8) }}</code>
-          <template v-if="e.target_user_id"> · target user <code>{{ e.target_user_id.slice(0, 8) }}</code></template>
-          <template v-if="e.target_group_id"> · target group <code>{{ e.target_group_id.slice(0, 8) }}</code></template>
+          actor <code>{{ e.actorUserId.slice(0, 8) }}</code>
+          <template v-if="e.targetUserId"> · target user <code>{{ e.targetUserId.slice(0, 8) }}</code></template>
+          <template v-if="e.targetGroupId"> · target group <code>{{ e.targetGroupId.slice(0, 8) }}</code></template>
           <template v-if="e.ip"> · ip {{ e.ip }}</template>
         </div>
         <pre v-if="e.metadata" class="mt-2 overflow-x-auto rounded-sm bg-muted p-2 text-xs [font-family:var(--font-mono)]">{{ JSON.stringify(e.metadata, null, 2) }}</pre>

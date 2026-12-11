@@ -55,8 +55,8 @@ func TestStrictJSONBodyShape(t *testing.T) {
 		{"empty body", "POST", base + "/v1/auth/token", ``,
 			"empty or truncated body", nil},
 		{"nested unknown field", "PATCH", groupURL,
-			`{"default_split":[{"user_id":"00000000-0000-0000-0000-000000000002","basis_points":10000,"weight":1}]}`,
-			`unknown field "weight" at "/default_split/0"`, alice},
+			`{"defaultSplit":[{"userId":"00000000-0000-0000-0000-000000000002","basisPoints":10000,"weight":1}]}`,
+			`unknown field "weight" at "/defaultSplit/0"`, alice},
 		{"wrong type", "PATCH", groupURL, `{"name":42}`,
 			`invalid value at "/name"`, alice},
 	} {

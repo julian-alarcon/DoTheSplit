@@ -24,18 +24,18 @@ const props = defineProps<{
 
 const { memberByID, nameByID } = useGroupMembers(() => props.members);
 
-const isSettlement = computed(() => props.item.target_kind === "settlement");
+const isSettlement = computed(() => props.item.targetKind === "settlement");
 const href = computed(() =>
   isSettlement.value
-    ? `/groups/${props.groupId}/settlements/${props.item.target_id}`
-    : `/groups/${props.groupId}/expenses/${props.item.target_id}`,
+    ? `/groups/${props.groupId}/settlements/${props.item.targetId}`
+    : `/groups/${props.groupId}/expenses/${props.item.targetId}`,
 );
 
 const who = computed(() => {
   const { actor, recurring } = props.item;
   if (!actor) return recurring ? "Recurring" : "System";
-  if (actor.user_id === props.viewerId) return "You";
-  return shortName(actor.display_name);
+  if (actor.userId === props.viewerId) return "You";
+  return shortName(actor.displayName);
 });
 
 const verb = computed(() => {
@@ -56,8 +56,8 @@ const dateFmt = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-const fromMember = computed(() => (props.item.from_user_id ? memberByID.value.get(props.item.from_user_id) : undefined));
-const toMember = computed(() => (props.item.to_user_id ? memberByID.value.get(props.item.to_user_id) : undefined));
+const fromMember = computed(() => (props.item.fromUserId ? memberByID.value.get(props.item.fromUserId) : undefined));
+const toMember = computed(() => (props.item.toUserId ? memberByID.value.get(props.item.toUserId) : undefined));
 </script>
 
 <template>
@@ -67,17 +67,17 @@ const toMember = computed(() => (props.item.to_user_id ? memberByID.value.get(pr
         <span v-if="isSettlement" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300" title="Settlement">
           <Icon name="arrow-right" :size="16" />
         </span>
-        <span v-else class="inline-flex h-8 w-8 shrink-0 items-center justify-center" :title="item.category_slug ?? ''">
-          <CategoryIcon :slug="item.category_slug" :group-label="item.category_group_label" :size="32" />
+        <span v-else class="inline-flex h-8 w-8 shrink-0 items-center justify-center" :title="item.categorySlug ?? ''">
+          <CategoryIcon :slug="item.categorySlug" :group-label="item.categoryGroupLabel" :size="32" />
         </span>
         <div class="flex min-w-0 flex-col gap-0.5">
           <div class="flex min-w-0 items-center gap-1.5 text-sm">
             <MemberAvatar
               v-if="item.actor"
-              :user-id="item.actor.user_id"
-              :display-name="item.actor.display_name"
-              :has-avatar="item.actor.has_avatar"
-              :avatar-updated-at="item.actor.avatar_updated_at"
+              :user-id="item.actor.userId"
+              :display-name="item.actor.displayName"
+              :has-avatar="item.actor.hasAvatar"
+              :avatar-updated-at="item.actor.avatarUpdatedAt"
               :size="16"
             />
             <span class="min-w-0 truncate">
@@ -90,33 +90,33 @@ const toMember = computed(() => (props.item.to_user_id ? memberByID.value.get(pr
           <div v-if="isSettlement" class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
             <span class="inline-flex min-w-0 items-center gap-1">
               <MemberAvatar
-                :user-id="item.from_user_id ?? ''"
-                :display-name="fromMember?.display_name ?? '?'"
-                :has-avatar="fromMember?.has_avatar"
-                :avatar-updated-at="fromMember?.avatar_updated_at"
+                :user-id="item.fromUserId ?? ''"
+                :display-name="fromMember?.displayName ?? '?'"
+                :has-avatar="fromMember?.hasAvatar"
+                :avatar-updated-at="fromMember?.avatarUpdatedAt"
                 :size="16"
               />
-              <span class="truncate font-medium">{{ shortName(nameByID.get(item.from_user_id ?? "")) }}</span>
+              <span class="truncate font-medium">{{ shortName(nameByID.get(item.fromUserId ?? "")) }}</span>
             </span>
             <span class="text-muted-foreground">paid</span>
             <span class="inline-flex min-w-0 items-center gap-1">
               <MemberAvatar
-                :user-id="item.to_user_id ?? ''"
-                :display-name="toMember?.display_name ?? '?'"
-                :has-avatar="toMember?.has_avatar"
-                :avatar-updated-at="toMember?.avatar_updated_at"
+                :user-id="item.toUserId ?? ''"
+                :display-name="toMember?.displayName ?? '?'"
+                :has-avatar="toMember?.hasAvatar"
+                :avatar-updated-at="toMember?.avatarUpdatedAt"
                 :size="16"
               />
-              <span class="truncate font-medium">{{ shortName(nameByID.get(item.to_user_id ?? "")) }}</span>
+              <span class="truncate font-medium">{{ shortName(nameByID.get(item.toUserId ?? "")) }}</span>
             </span>
             <span v-if="item.description" class="min-w-0 basis-full truncate text-[11px] text-muted-foreground">{{ item.description }}</span>
           </div>
           <span v-else class="min-w-0 truncate text-sm font-medium">&ldquo;{{ item.description }}&rdquo;</span>
 
-          <span class="text-[11px] tabular-nums text-muted-foreground">{{ dateFmt.format(new Date(item.occurred_at)) }}</span>
+          <span class="text-[11px] tabular-nums text-muted-foreground">{{ dateFmt.format(new Date(item.occurredAt)) }}</span>
         </div>
       </div>
-      <span class="shrink-0 text-base tabular-nums [font-family:var(--font-mono)]">{{ formatMoney(item.amount_cents, item.currency) }}</span>
+      <span class="shrink-0 text-base tabular-nums [font-family:var(--font-mono)]">{{ formatMoney(item.amountCents, item.currency) }}</span>
     </RouterLink>
   </li>
 </template>

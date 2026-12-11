@@ -25,7 +25,7 @@ const loaded = ref(false);
 const error = ref(false);
 const submitting = ref(false);
 
-const currency = computed(() => group.value?.default_currency ?? "EUR");
+const currency = computed(() => group.value?.defaultCurrency ?? "EUR");
 const members = computed(() => group.value?.members ?? []);
 const { memberByID, nameByID } = useGroupMembers(members);
 
@@ -36,12 +36,12 @@ const form = ref({
   note: "",
   settledAt: todayISO(),
 });
-const weekStart = computed<0 | 1>(() => (state.user?.week_start === 0 ? 0 : 1));
+const weekStart = computed<0 | 1>(() => (state.user?.weekStart === 0 ? 0 : 1));
 
 function applySuggestion(d: SimplifiedDebt) {
-  form.value.fromUserId = d.from_user_id;
-  form.value.toUserId = d.to_user_id;
-  form.value.amountCents = d.amount_cents;
+  form.value.fromUserId = d.fromUserId;
+  form.value.toUserId = d.toUserId;
+  form.value.amountCents = d.amountCents;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -76,7 +76,7 @@ async function load() {
   const bal = await getBalances(target);
   if (groupId.value !== target) return;
   simplified.value = bal.simplified;
-  form.value.fromUserId = state.user?.id ?? members.value[0]?.user_id ?? "";
+  form.value.fromUserId = state.user?.id ?? members.value[0]?.userId ?? "";
   loaded.value = true;
 }
 
@@ -106,7 +106,7 @@ watch(groupId, load);
         <label class="field-select-row">
           <span>Paid by <span class="text-destructive">*</span></span>
           <select v-model="form.fromUserId" required class="field-select">
-            <option v-for="m in members" :key="m.user_id" :value="m.user_id">{{ m.display_name }}</option>
+            <option v-for="m in members" :key="m.userId" :value="m.userId">{{ m.displayName }}</option>
           </select>
         </label>
 
@@ -114,7 +114,7 @@ watch(groupId, load);
           <span>Paid to <span class="text-destructive">*</span></span>
           <select v-model="form.toUserId" required class="field-select">
             <option value="">Pick a member…</option>
-            <option v-for="m in members" :key="m.user_id" :value="m.user_id">{{ m.display_name }}</option>
+            <option v-for="m in members" :key="m.userId" :value="m.userId">{{ m.displayName }}</option>
           </select>
         </label>
 
@@ -142,7 +142,7 @@ watch(groupId, load);
         <h2 class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Suggested transfers</h2>
         <p class="mb-3 text-xs text-muted-foreground">Tap one to prefill the form above.</p>
         <ul class="flex list-none flex-col gap-2 text-sm">
-          <li v-for="d in simplified" :key="`${d.from_user_id}-${d.to_user_id}`">
+          <li v-for="d in simplified" :key="`${d.fromUserId}-${d.toUserId}`">
             <button
               type="button"
               class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-left transition-colors hover:bg-hover-surface"
@@ -151,24 +151,24 @@ watch(groupId, load);
             >
               <span class="flex min-w-0 items-center gap-2">
                 <MemberAvatar
-                  :user-id="d.from_user_id"
-                  :display-name="nameByID.get(d.from_user_id) ?? '?'"
-                  :has-avatar="memberByID.get(d.from_user_id)?.has_avatar"
-                  :avatar-updated-at="memberByID.get(d.from_user_id)?.avatar_updated_at"
+                  :user-id="d.fromUserId"
+                  :display-name="nameByID.get(d.fromUserId) ?? '?'"
+                  :has-avatar="memberByID.get(d.fromUserId)?.hasAvatar"
+                  :avatar-updated-at="memberByID.get(d.fromUserId)?.avatarUpdatedAt"
                   :size="18"
                 />
-                <span class="truncate">{{ nameByID.get(d.from_user_id) }}</span>
+                <span class="truncate">{{ nameByID.get(d.fromUserId) }}</span>
                 <Icon name="arrow-right" :size="12" class="text-muted-foreground" />
                 <MemberAvatar
-                  :user-id="d.to_user_id"
-                  :display-name="nameByID.get(d.to_user_id) ?? '?'"
-                  :has-avatar="memberByID.get(d.to_user_id)?.has_avatar"
-                  :avatar-updated-at="memberByID.get(d.to_user_id)?.avatar_updated_at"
+                  :user-id="d.toUserId"
+                  :display-name="nameByID.get(d.toUserId) ?? '?'"
+                  :has-avatar="memberByID.get(d.toUserId)?.hasAvatar"
+                  :avatar-updated-at="memberByID.get(d.toUserId)?.avatarUpdatedAt"
                   :size="18"
                 />
-                <span class="truncate">{{ nameByID.get(d.to_user_id) }}</span>
+                <span class="truncate">{{ nameByID.get(d.toUserId) }}</span>
               </span>
-              <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(d.amount_cents, currency) }}</span>
+              <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(d.amountCents, currency) }}</span>
             </button>
           </li>
         </ul>

@@ -23,7 +23,7 @@ func TestRestoreExpenseAndSettlement(t *testing.T) {
 	bob, cookieB := registerUser(t, base, "rest-b@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Restore", "default_currency": "EUR",
+		"name": "Restore", "defaultCurrency": "EUR",
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -43,12 +43,12 @@ func TestRestoreExpenseAndSettlement(t *testing.T) {
 
 	// --- Expense: create, delete, restore ---
 	resp, exp := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Dinner",
-		"amount_cents": 2000,
-		"payer_id":     alice["id"],
-		"category_id":  categoryID,
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": alice["id"]}, {"user_id": bob["id"]}},
+		"description": "Dinner",
+		"amountCents": 2000,
+		"payerId":     alice["id"],
+		"categoryId":  categoryID,
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": alice["id"]}, {"userId": bob["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", exp, resp.StatusCode, http.StatusCreated)
@@ -71,8 +71,8 @@ func TestRestoreExpenseAndSettlement(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", deletedExp, resp.StatusCode, http.StatusOK)
 	}
-	if got, _ := deletedExp["deleted_at"].(string); got == "" {
-		t.Fatalf(`deleted expense must expose deleted_at: deletedExp["deleted_at"] = %v, want a non-empty string`, deletedExp["deleted_at"])
+	if got, _ := deletedExp["deletedAt"].(string); got == "" {
+		t.Fatalf(`deleted expense must expose deleted_at: deletedExp["deletedAt"] = %v, want a non-empty string`, deletedExp["deletedAt"])
 	}
 
 	// It is filtered out of the active group listing.
@@ -89,8 +89,8 @@ func TestRestoreExpenseAndSettlement(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", restoredExp, resp.StatusCode, http.StatusOK)
 	}
-	if restoredExp["deleted_at"] != nil {
-		t.Fatalf(`restored expense must have null deleted_at: restoredExp["deleted_at"] = %v, want nil`, restoredExp["deleted_at"])
+	if restoredExp["deletedAt"] != nil {
+		t.Fatalf(`restored expense must have null deleted_at: restoredExp["deletedAt"] = %v, want nil`, restoredExp["deletedAt"])
 	}
 
 	resp, listed = requestList(t, "GET", base+"/v1/groups/"+groupID+"/expenses", nil, cookieA)
@@ -103,9 +103,9 @@ func TestRestoreExpenseAndSettlement(t *testing.T) {
 
 	// --- Settlement: create, delete, restore ---
 	resp, settle := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-		"to_user_id":   alice["id"],
-		"amount_cents": 1500,
-		"note":         "payback",
+		"toUserId":    alice["id"],
+		"amountCents": 1500,
+		"note":        "payback",
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", settle, resp.StatusCode, http.StatusCreated)
@@ -121,16 +121,16 @@ func TestRestoreExpenseAndSettlement(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", deletedSt, resp.StatusCode, http.StatusOK)
 	}
-	if got, _ := deletedSt["deleted_at"].(string); got == "" {
-		t.Fatalf(`deleted settlement must expose deleted_at: deletedSt["deleted_at"] = %v, want a non-empty string`, deletedSt["deleted_at"])
+	if got, _ := deletedSt["deletedAt"].(string); got == "" {
+		t.Fatalf(`deleted settlement must expose deleted_at: deletedSt["deletedAt"] = %v, want a non-empty string`, deletedSt["deletedAt"])
 	}
 
 	resp, restoredSt := request(t, "POST", base+"/v1/settlements/"+settlementID+"/restore", nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", restoredSt, resp.StatusCode, http.StatusOK)
 	}
-	if restoredSt["deleted_at"] != nil {
-		t.Fatalf(`restored settlement must have null deleted_at: restoredSt["deleted_at"] = %v, want nil`, restoredSt["deleted_at"])
+	if restoredSt["deletedAt"] != nil {
+		t.Fatalf(`restored settlement must have null deleted_at: restoredSt["deletedAt"] = %v, want nil`, restoredSt["deletedAt"])
 	}
 
 	// Restoring it again is a conflict.
@@ -154,15 +154,15 @@ func TestRestoreExpenseAndSettlement(t *testing.T) {
 	if expRestored["description"] != "Dinner" {
 		t.Fatalf(`expRestored["description"] = %v, want %v`, expRestored["description"], "Dinner")
 	}
-	if !reflect.DeepEqual(expRestored["actor"].(map[string]any)["user_id"], bob["id"]) {
-		t.Fatalf(`expRestored["actor"].(map[string]any)["user_id"] = %v, want %v`, expRestored["actor"].(map[string]any)["user_id"], bob["id"])
+	if !reflect.DeepEqual(expRestored["actor"].(map[string]any)["userId"], bob["id"]) {
+		t.Fatalf(`expRestored["actor"].(map[string]any)["userId"] = %v, want %v`, expRestored["actor"].(map[string]any)["userId"], bob["id"])
 	}
 
 	stRestored := byAction["settlement.restored"]
 	if stRestored == nil {
 		t.Fatalf("settlement.restored event must be recorded: stRestored = nil, want non-nil")
 	}
-	if !reflect.DeepEqual(stRestored["actor"].(map[string]any)["user_id"], alice["id"]) {
-		t.Fatalf(`stRestored["actor"].(map[string]any)["user_id"] = %v, want %v`, stRestored["actor"].(map[string]any)["user_id"], alice["id"])
+	if !reflect.DeepEqual(stRestored["actor"].(map[string]any)["userId"], alice["id"]) {
+		t.Fatalf(`stRestored["actor"].(map[string]any)["userId"] = %v, want %v`, stRestored["actor"].(map[string]any)["userId"], alice["id"])
 	}
 }

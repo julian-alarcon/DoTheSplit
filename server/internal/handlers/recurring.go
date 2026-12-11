@@ -71,7 +71,7 @@ func (s *Server) CreateRecurringExpense(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusForbidden, "forbidden", "not a group member")
 		return
 	case errors.Is(err, service.ErrUnknownCategory):
-		writeErr(w, http.StatusBadRequest, "bad_request", "unknown category_id")
+		writeErr(w, http.StatusBadRequest, "bad_request", "unknown categoryId")
 		return
 	case err != nil:
 		writeErr(w, http.StatusBadRequest, "bad_request", err.Error())

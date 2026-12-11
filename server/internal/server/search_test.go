@@ -64,13 +64,13 @@ func TestSearchEndpoint(t *testing.T) {
 	t0 := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
 	mkExpense := func(group, cookieDescription, payerID, desc, notes string, amt int64, off int) string {
 		body := map[string]any{
-			"description":  desc,
-			"amount_cents": amt,
-			"payer_id":     payerID,
-			"mode":         "equal",
-			"incurred_at":  t0.Add(time.Duration(off) * time.Hour).Format(time.RFC3339Nano),
+			"description": desc,
+			"amountCents": amt,
+			"payerId":     payerID,
+			"mode":        "equal",
+			"incurredAt":  t0.Add(time.Duration(off) * time.Hour).Format(time.RFC3339Nano),
 			"splits": []map[string]any{
-				{"user_id": userA["id"]}, {"user_id": userB["id"]},
+				{"userId": userA["id"]}, {"userId": userB["id"]},
 			},
 		}
 		if notes != "" {
@@ -96,10 +96,10 @@ func TestSearchEndpoint(t *testing.T) {
 	// GroupBeta: 1 hit for "pizza" (in description) + 1 settlement note hit.
 	pizzaB := mkExpense(groupB, "A", userA["id"].(string), "Stone-baked pizza", "", 1500, 4)
 	resp, sBody := request(t, "POST", base+"/v1/groups/"+groupB+"/settlements", map[string]any{
-		"to_user_id":   userA["id"],
-		"amount_cents": 700,
-		"note":         "PIZZA tab leftovers",
-		"settled_at":   t0.Add(5 * time.Hour).Format(time.RFC3339Nano),
+		"toUserId":    userA["id"],
+		"amountCents": 700,
+		"note":        "PIZZA tab leftovers",
+		"settledAt":   t0.Add(5 * time.Hour).Format(time.RFC3339Nano),
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", sBody, resp.StatusCode, http.StatusCreated)
@@ -108,10 +108,10 @@ func TestSearchEndpoint(t *testing.T) {
 
 	// A non-matching settlement.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupB+"/settlements", map[string]any{
-		"to_user_id":   userA["id"],
-		"amount_cents": 200,
-		"note":         "rent",
-		"settled_at":   t0.Add(6 * time.Hour).Format(time.RFC3339Nano),
+		"toUserId":    userA["id"],
+		"amountCents": 200,
+		"note":        "rent",
+		"settledAt":   t0.Add(6 * time.Hour).Format(time.RFC3339Nano),
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -178,7 +178,7 @@ func TestSearchEndpoint(t *testing.T) {
 	}
 
 	// 2) group_id filter narrows to GroupBeta.
-	u := base + "/v1/search?q=pizza&group_id=" + url.QueryEscape(groupB)
+	u := base + "/v1/search?q=pizza&groupId=" + url.QueryEscape(groupB)
 	resp, body = request(t, "GET", u, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -198,7 +198,7 @@ func TestSearchEndpoint(t *testing.T) {
 	// 3) Stray group_id the actor doesn't belong to is silently ignored: when
 	// they pass *only* the foreign id, the effective set is empty, which
 	// returns an empty result without 4xx.
-	u = base + "/v1/search?q=pizza&group_id=" + url.QueryEscape(groupC)
+	u = base + "/v1/search?q=pizza&groupId=" + url.QueryEscape(groupC)
 	resp, body = request(t, "GET", u, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -267,14 +267,14 @@ func TestSearchEndpoint(t *testing.T) {
 
 	mkExpenseCat := func(group, payerID, desc string, amt int64, off int, catID string) string {
 		body := map[string]any{
-			"description":  desc,
-			"amount_cents": amt,
-			"payer_id":     payerID,
-			"category_id":  catID,
-			"mode":         "equal",
-			"incurred_at":  t0.Add(time.Duration(off) * time.Hour).Format(time.RFC3339Nano),
+			"description": desc,
+			"amountCents": amt,
+			"payerId":     payerID,
+			"categoryId":  catID,
+			"mode":        "equal",
+			"incurredAt":  t0.Add(time.Duration(off) * time.Hour).Format(time.RFC3339Nano),
 			"splits": []map[string]any{
-				{"user_id": userA["id"]}, {"user_id": userB["id"]},
+				{"userId": userA["id"]}, {"userId": userB["id"]},
 			},
 		}
 		resp, e := request(t, "POST", base+"/v1/groups/"+group+"/expenses", body, cookieA)
@@ -288,7 +288,7 @@ func TestSearchEndpoint(t *testing.T) {
 
 	// 7) category_id narrows to expenses in that category; settlement is
 	// excluded even though its note matches the substring.
-	u = base + "/v1/search?q=pizza&category_id=" + url.QueryEscape(groceriesID)
+	u = base + "/v1/search?q=pizza&categoryId=" + url.QueryEscape(groceriesID)
 	resp, body = request(t, "GET", u, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -302,7 +302,7 @@ func TestSearchEndpoint(t *testing.T) {
 	}
 
 	// 8) Unknown category id silently yields zero matches.
-	u = base + "/v1/search?q=pizza&category_id=" + url.QueryEscape("00000000-0000-0000-0000-000000000001")
+	u = base + "/v1/search?q=pizza&categoryId=" + url.QueryEscape("00000000-0000-0000-0000-000000000001")
 	resp, body = request(t, "GET", u, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -314,8 +314,8 @@ func TestSearchEndpoint(t *testing.T) {
 	// 9) q + group_id + category_id intersect: only pizzaTrain (in GroupBeta
 	// AND tagged 'train') survives.
 	u = base + "/v1/search?q=pizza" +
-		"&group_id=" + url.QueryEscape(groupB) +
-		"&category_id=" + url.QueryEscape(trainID)
+		"&groupId=" + url.QueryEscape(groupB) +
+		"&categoryId=" + url.QueryEscape(trainID)
 	resp, body = request(t, "GET", u, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -330,7 +330,7 @@ func TestSearchEndpoint(t *testing.T) {
 
 	// 10) Malformed category_id is a 400 (not silently dropped) - matches the
 	// group_id parsing convention in the same handler.
-	resp, _ = request(t, "GET", base+"/v1/search?q=pizza&category_id=not-a-uuid", nil, cookieA)
+	resp, _ = request(t, "GET", base+"/v1/search?q=pizza&categoryId=not-a-uuid", nil, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
 	}
@@ -342,7 +342,7 @@ func TestSearchEndpoint(t *testing.T) {
 	// baked pizza" expenses were created without an explicit category, so
 	// they default to "other"; pizzaGroceries → groceries; pizzaTrain → train.
 	collectAvailable := func(body map[string]any) []string {
-		raw, _ := body["available_category_ids"].([]any)
+		raw, _ := body["availableCategoryIds"].([]any)
 		out := make([]string, 0, len(raw))
 		for _, x := range raw {
 			out = append(out, x.(string))
@@ -363,7 +363,7 @@ func TestSearchEndpoint(t *testing.T) {
 	// 12) `available_category_ids` is INDEPENDENT of the active category
 	// filter - the client needs to know what other categories the user could
 	// switch to even after they've narrowed.
-	u = base + "/v1/search?q=pizza&category_id=" + url.QueryEscape(groceriesID)
+	u = base + "/v1/search?q=pizza&categoryId=" + url.QueryEscape(groceriesID)
 	resp, body = request(t, "GET", u, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -374,7 +374,7 @@ func TestSearchEndpoint(t *testing.T) {
 
 	// 13) But it DOES respect the group_id filter: GroupBeta only contains
 	// pizzaB (other) and pizzaTrain (train); groceries is GroupAlpha-only.
-	u = base + "/v1/search?q=pizza&group_id=" + url.QueryEscape(groupB)
+	u = base + "/v1/search?q=pizza&groupId=" + url.QueryEscape(groupB)
 	resp, body = request(t, "GET", u, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -391,7 +391,7 @@ func TestSearchEndpoint(t *testing.T) {
 	if got := collectAvailable(body); len(got) != 0 {
 		t.Fatalf("collectAvailable(body) = %v, want empty", got)
 	}
-	if body["available_category_ids"] == nil {
-		t.Fatalf(`body["available_category_ids"] = nil, want non-nil`)
+	if body["availableCategoryIds"] == nil {
+		t.Fatalf(`body["availableCategoryIds"] = nil, want non-nil`)
 	}
 }

@@ -52,7 +52,7 @@ const inviteFailed = computed(() => {
   return typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : 0;
 });
 
-const currency = computed(() => group.value?.default_currency ?? "EUR");
+const currency = computed(() => group.value?.defaultCurrency ?? "EUR");
 const members = computed(() => group.value?.members ?? []);
 const { memberByID, nameByID } = useGroupMembers(members);
 const categoryByID = computed(
@@ -79,10 +79,10 @@ function cadenceFor(item: TransactionItem): string | undefined {
   return recurring.value.find(
     (r) =>
       r.description === e.description &&
-      r.amount_cents === e.amount_cents &&
-      r.payer_id === e.payer_id &&
+      r.amountCents === e.amountCents &&
+      r.payerId === e.payerId &&
       r.currency === e.currency &&
-      r.category_id === e.category_id,
+      r.categoryId === e.categoryId,
   )?.cadence;
 }
 
@@ -92,13 +92,13 @@ const myDebts = computed<ViewerDebt[]>(() =>
   simplified.value
     .filter(
       (d) =>
-        d.from_user_id === viewerId.value || d.to_user_id === viewerId.value,
+        d.fromUserId === viewerId.value || d.toUserId === viewerId.value,
     )
     .map((d) => ({
       otherID:
-        d.from_user_id === viewerId.value ? d.to_user_id : d.from_user_id,
-      amountCents: d.amount_cents,
-      theyOweMe: d.to_user_id === viewerId.value,
+        d.fromUserId === viewerId.value ? d.toUserId : d.fromUserId,
+      amountCents: d.amountCents,
+      theyOweMe: d.toUserId === viewerId.value,
     })),
 );
 
@@ -136,7 +136,7 @@ const settledIcon =
 const feedRows = computed(() =>
   withMonthHeaders(
     transactions.value,
-    (item) => item.expense?.incurred_at ?? item.settlement?.settled_at ?? "",
+    (item) => item.expense?.incurredAt ?? item.settlement?.settledAt ?? "",
     typeof navigator !== "undefined" ? navigator.language : "en-US",
   ),
 );
@@ -146,18 +146,18 @@ type ViewerStake =
   | { kind: "owes"; cents: number }
   | { kind: "none" };
 function viewerStake(e: {
-  payer_id: string;
-  amount_cents: number;
-  splits: Array<{ user_id: string; share_cents: number }>;
+  payerId: string;
+  amountCents: number;
+  splits: Array<{ userId: string; shareCents: number }>;
 }): ViewerStake {
   const me = viewerId.value;
   if (!me) return { kind: "none" };
-  const myShare = e.splits.find((s) => s.user_id === me)?.share_cents ?? 0;
-  const iPaid = e.payer_id === me;
-  const involved = iPaid || e.splits.some((s) => s.user_id === me);
+  const myShare = e.splits.find((s) => s.userId === me)?.shareCents ?? 0;
+  const iPaid = e.payerId === me;
+  const involved = iPaid || e.splits.some((s) => s.userId === me);
   if (!involved) return { kind: "none" };
   if (iPaid) {
-    const lent = e.amount_cents - myShare;
+    const lent = e.amountCents - myShare;
     return lent > 0 ? { kind: "lent", cents: lent } : { kind: "none" };
   }
   return myShare > 0 ? { kind: "owes", cents: myShare } : { kind: "none" };
@@ -215,7 +215,7 @@ function pickCategory(c: Category) {
 function isNewGroupRow(i: number): boolean {
   return (
     i === 0 ||
-    categories.value[i - 1].group_label !== categories.value[i].group_label
+    categories.value[i - 1].groupLabel !== categories.value[i].groupLabel
   );
 }
 
@@ -258,7 +258,7 @@ function resetForm() {
   splitEditor.value?.reset();
 }
 
-const weekStart = computed<0 | 1>(() => (state.user?.week_start === 0 ? 0 : 1));
+const weekStart = computed<0 | 1>(() => (state.user?.weekStart === 0 ? 0 : 1));
 
 async function reload() {
   // Capture the group the load was started for; if the user navigates to a
@@ -283,25 +283,25 @@ const { start: startStream, stop: stopStream } = useGroupStream();
 let reloadTimer: ReturnType<typeof setTimeout> | null = null;
 
 function onActivitySignal(signal: ActivitySignal) {
-  if (signal.actor_id && signal.actor_id === viewerId.value) return;
+  if (signal.actorId && signal.actorId === viewerId.value) return;
   if (reloadTimer) clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
     reloadTimer = null;
     void reload();
-    // The unread badge reads group.unread_count, which only loadDashboard's
+    // The unread badge reads group.unreadCount, which only loadDashboard's
     // sibling group fetch refreshes - re-fetch the group so the count tracks
     // live signals instead of only updating on a full page refresh.
     void refreshUnreadCount();
   }, 400);
 }
 
-// Refresh just the group's unread_count from a live signal, without disturbing
+// Refresh just the group's unreadCount from a live signal, without disturbing
 // the rest of group.value mid-render. getGroup re-lists groups (one round-trip).
 async function refreshUnreadCount() {
   const target = groupId.value;
   const { group: g } = await getGroup(target);
   if (groupId.value !== target || !g || !group.value) return;
-  group.value.unread_count = g.unread_count;
+  group.value.unreadCount = g.unreadCount;
 }
 
 async function loadGroup() {
@@ -322,7 +322,7 @@ async function loadGroup() {
   }
   group.value = g;
   await reload();
-  form.value.payerId = viewerId.value || members.value[0]?.user_id || "";
+  form.value.payerId = viewerId.value || members.value[0]?.userId || "";
   form.value.categoryId = defaultCategory.value?.id ?? "";
   loaded.value = true;
   startStream(target, onActivitySignal);
@@ -364,8 +364,8 @@ onUnmounted(() => {
           :to="`/groups/${groupId}/activity`"
           class="btn-secondary btn-sm h-9"
           :aria-label="
-            group.unread_count > 0
-              ? `Activity (${group.unread_count} unread)`
+            group.unreadCount > 0
+              ? `Activity (${group.unreadCount} unread)`
               : 'Activity'
           "
           title="Activity"
@@ -373,9 +373,9 @@ onUnmounted(() => {
           <Icon name="bell" />
           <span class="hidden sm:inline">Activity</span>
           <span
-            v-if="group.unread_count > 0"
+            v-if="group.unreadCount > 0"
             class="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold tabular-nums text-primary-foreground"
-            >{{ group.unread_count }}</span
+            >{{ group.unreadCount }}</span
           >
         </RouterLink>
         <RouterLink
@@ -458,9 +458,9 @@ onUnmounted(() => {
                     <MemberAvatar
                       :user-id="d.otherID"
                       :display-name="nameByID.get(d.otherID) ?? '?'"
-                      :has-avatar="memberByID.get(d.otherID)?.has_avatar"
+                      :has-avatar="memberByID.get(d.otherID)?.hasAvatar"
                       :avatar-updated-at="
-                        memberByID.get(d.otherID)?.avatar_updated_at
+                        memberByID.get(d.otherID)?.avatarUpdatedAt
                       "
                       :size="18"
                     />
@@ -476,9 +476,9 @@ onUnmounted(() => {
                     <MemberAvatar
                       :user-id="d.otherID"
                       :display-name="nameByID.get(d.otherID) ?? '?'"
-                      :has-avatar="memberByID.get(d.otherID)?.has_avatar"
+                      :has-avatar="memberByID.get(d.otherID)?.hasAvatar"
                       :avatar-updated-at="
-                        memberByID.get(d.otherID)?.avatar_updated_at
+                        memberByID.get(d.otherID)?.avatarUpdatedAt
                       "
                       :size="18"
                     />
@@ -524,7 +524,7 @@ onUnmounted(() => {
               <CategoryIcon
                 :slug="selectedCategory?.slug ?? defaultCategory?.slug"
                 :group-label="
-                  selectedCategory?.group_label ?? defaultCategory?.group_label
+                  selectedCategory?.groupLabel ?? defaultCategory?.groupLabel
                 "
                 :size="38"
               />
@@ -556,8 +556,8 @@ onUnmounted(() => {
           <label class="field-select-row">
             <span>Paid by</span>
             <select v-model="form.payerId" required class="field-select">
-              <option v-for="m in members" :key="m.user_id" :value="m.user_id">
-                {{ m.display_name }}
+              <option v-for="m in members" :key="m.userId" :value="m.userId">
+                {{ m.displayName }}
               </option>
             </select>
           </label>
@@ -571,7 +571,7 @@ onUnmounted(() => {
             :amount-cents="form.amountCents"
             :payer-id="form.payerId"
             :current-user-id="viewerId"
-            :default-split="group.default_split"
+            :default-split="group.defaultSplit"
           />
 
           <div class="flex items-center justify-end gap-2">
@@ -633,27 +633,27 @@ onUnmounted(() => {
                   <span
                     class="inline-flex w-7 shrink-0 flex-col items-center justify-center leading-none"
                     :title="
-                      categoryByID.get(row.item.expense.category_id)?.label ??
+                      categoryByID.get(row.item.expense.categoryId)?.label ??
                       ''
                     "
                   >
                     <CategoryIcon
                       :slug="
-                        categoryByID.get(row.item.expense.category_id)?.slug
+                        categoryByID.get(row.item.expense.categoryId)?.slug
                       "
                       :group-label="
-                        categoryByID.get(row.item.expense.category_id)
-                          ?.group_label
+                        categoryByID.get(row.item.expense.categoryId)
+                          ?.groupLabel
                       "
                       :size="28"
                     />
                     <span
                       class="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-muted-foreground"
-                      >{{ dayParts(row.item.expense.incurred_at).month }}</span
+                      >{{ dayParts(row.item.expense.incurredAt).month }}</span
                     >
                     <span
                       class="text-xs font-semibold tabular-nums text-muted-foreground"
-                      >{{ dayParts(row.item.expense.incurred_at).day }}</span
+                      >{{ dayParts(row.item.expense.incurredAt).day }}</span
                     >
                   </span>
                   <div class="flex min-w-0 flex-col gap-0.5">
@@ -680,21 +680,21 @@ onUnmounted(() => {
                     >
                       <span>paid by</span>
                       <MemberAvatar
-                        :user-id="row.item.expense.payer_id"
+                        :user-id="row.item.expense.payerId"
                         :display-name="
-                          nameByID.get(row.item.expense.payer_id) ?? '?'
+                          nameByID.get(row.item.expense.payerId) ?? '?'
                         "
                         :has-avatar="
-                          memberByID.get(row.item.expense.payer_id)?.has_avatar
+                          memberByID.get(row.item.expense.payerId)?.hasAvatar
                         "
                         :avatar-updated-at="
-                          memberByID.get(row.item.expense.payer_id)
-                            ?.avatar_updated_at
+                          memberByID.get(row.item.expense.payerId)
+                            ?.avatarUpdatedAt
                         "
                         :size="12"
                       />
                       <span class="truncate">{{
-                        shortName(nameByID.get(row.item.expense.payer_id))
+                        shortName(nameByID.get(row.item.expense.payerId))
                       }}</span>
                     </div>
                   </div>
@@ -739,7 +739,7 @@ onUnmounted(() => {
                     class="shrink-0 self-center text-lg tabular-nums [font-family:var(--font-mono)]"
                     >{{
                       rowMoney(
-                        row.item.expense.amount_cents,
+                        row.item.expense.amountCents,
                         row.item.expense.currency,
                       )
                     }}</span
@@ -764,12 +764,12 @@ onUnmounted(() => {
                     <span
                       class="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-muted-foreground"
                       >{{
-                        dayParts(row.item.settlement.settled_at).month
+                        dayParts(row.item.settlement.settledAt).month
                       }}</span
                     >
                     <span
                       class="text-xs font-semibold tabular-nums text-muted-foreground"
-                      >{{ dayParts(row.item.settlement.settled_at).day }}</span
+                      >{{ dayParts(row.item.settlement.settledAt).day }}</span
                     >
                   </span>
                   <div class="flex min-w-0 flex-col gap-0.5">
@@ -777,43 +777,43 @@ onUnmounted(() => {
                       class="flex min-w-0 flex-wrap items-center gap-1.5 font-medium"
                     >
                       <MemberAvatar
-                        :user-id="row.item.settlement.from_user_id"
+                        :user-id="row.item.settlement.fromUserId"
                         :display-name="
-                          nameByID.get(row.item.settlement.from_user_id) ?? '?'
+                          nameByID.get(row.item.settlement.fromUserId) ?? '?'
                         "
                         :has-avatar="
-                          memberByID.get(row.item.settlement.from_user_id)
-                            ?.has_avatar
+                          memberByID.get(row.item.settlement.fromUserId)
+                            ?.hasAvatar
                         "
                         :avatar-updated-at="
-                          memberByID.get(row.item.settlement.from_user_id)
-                            ?.avatar_updated_at
+                          memberByID.get(row.item.settlement.fromUserId)
+                            ?.avatarUpdatedAt
                         "
                         :size="16"
                       />
                       <span class="truncate">{{
                         shortName(
-                          nameByID.get(row.item.settlement.from_user_id),
+                          nameByID.get(row.item.settlement.fromUserId),
                         )
                       }}</span>
                       <span class="text-subtle-foreground">paid</span>
                       <MemberAvatar
-                        :user-id="row.item.settlement.to_user_id"
+                        :user-id="row.item.settlement.toUserId"
                         :display-name="
-                          nameByID.get(row.item.settlement.to_user_id) ?? '?'
+                          nameByID.get(row.item.settlement.toUserId) ?? '?'
                         "
                         :has-avatar="
-                          memberByID.get(row.item.settlement.to_user_id)
-                            ?.has_avatar
+                          memberByID.get(row.item.settlement.toUserId)
+                            ?.hasAvatar
                         "
                         :avatar-updated-at="
-                          memberByID.get(row.item.settlement.to_user_id)
-                            ?.avatar_updated_at
+                          memberByID.get(row.item.settlement.toUserId)
+                            ?.avatarUpdatedAt
                         "
                         :size="16"
                       />
                       <span class="truncate">{{
-                        shortName(nameByID.get(row.item.settlement.to_user_id))
+                        shortName(nameByID.get(row.item.settlement.toUserId))
                       }}</span>
                     </div>
                     <div
@@ -829,7 +829,7 @@ onUnmounted(() => {
                 <span
                   class="shrink-0 self-center text-lg tabular-nums [font-family:var(--font-mono)]"
                   >{{
-                    formatMoney(row.item.settlement.amount_cents, currency)
+                    formatMoney(row.item.settlement.amountCents, currency)
                   }}</span
                 >
               </RouterLink>
@@ -872,7 +872,7 @@ onUnmounted(() => {
         <ul class="flex max-h-[60vh] list-none flex-col gap-0.5 overflow-auto">
           <template v-for="(c, i) in categories" :key="c.id">
             <li v-if="isNewGroupRow(i)" class="field-category-group">
-              {{ c.group_label }}
+              {{ c.groupLabel }}
             </li>
             <li>
               <button
@@ -882,7 +882,7 @@ onUnmounted(() => {
               >
                 <CategoryIcon
                   :slug="c.slug"
-                  :group-label="c.group_label"
+                  :group-label="c.groupLabel"
                   :size="28"
                 />
                 <span>{{ c.label }}</span>

@@ -22,10 +22,10 @@ const passwordSet = ref(false);
 const form = ref({
   host: "",
   port: 587,
-  tls_mode: "starttls" as SmtpTlsMode,
+  tlsMode: "starttls" as SmtpTlsMode,
   username: "",
-  from_address: "",
-  smtp_password: "",
+  fromAddress: "",
+  smtpPassword: "",
 });
 const showPassword = ref(false);
 
@@ -33,7 +33,7 @@ const okMsg = ref<string | null>(null);
 const errMsg = ref<string | null>(null);
 const testMsg = ref<{ ok: boolean; msg: string } | null>(null);
 
-const tlsWarning = computed(() => form.value.tls_mode === "none");
+const tlsWarning = computed(() => form.value.tlsMode === "none");
 
 const testMessages: Record<string, string> = {
   dial_timeout: "Could not connect (dial timeout).",
@@ -61,11 +61,11 @@ async function onSave() {
   const res = await updateSmtp({
     host: form.value.host,
     port: Number(form.value.port),
-    tls_mode: form.value.tls_mode,
+    tlsMode: form.value.tlsMode,
     username: form.value.username || null,
-    from_address: form.value.from_address,
-    smtp_password: form.value.smtp_password,
-    allow_plaintext_credentials: form.value.tls_mode === "none",
+    fromAddress: form.value.fromAddress,
+    smtpPassword: form.value.smtpPassword,
+    allowPlaintextCredentials: form.value.tlsMode === "none",
   });
   if (!res.ok) {
     errMsg.value = "Could not save SMTP configuration.";
@@ -120,13 +120,13 @@ onMounted(async () => {
   if (config) {
     form.value.host = config.host;
     form.value.port = config.port;
-    form.value.tls_mode = config.tls_mode;
+    form.value.tlsMode = config.tlsMode;
     form.value.username = config.username ?? "";
-    form.value.from_address = config.from_address;
-    passwordSet.value = config.password_set;
+    form.value.fromAddress = config.fromAddress;
+    passwordSet.value = config.passwordSet;
     // Pre-load the stored cleartext so "what's in the field is what's saved".
     // The reveal is audit-logged server-side.
-    if (config.password_set) form.value.smtp_password = await revealSmtpPassword();
+    if (config.passwordSet) form.value.smtpPassword = await revealSmtpPassword();
   }
   loaded.value = true;
 });
@@ -155,7 +155,7 @@ onMounted(async () => {
       </label>
       <label class="field-select-row">
         <span>TLS mode</span>
-        <select v-model="form.tls_mode" class="field-select">
+        <select v-model="form.tlsMode" class="field-select">
           <option value="starttls">STARTTLS</option>
           <option value="tls">Implicit TLS</option>
           <option value="none">None (plaintext)</option>
@@ -169,12 +169,12 @@ onMounted(async () => {
         <span class="field-label">Username (optional)</span>
       </label>
       <label class="field">
-        <input v-model="form.from_address" type="email" required autocomplete="off" class="field-input" placeholder=" " />
+        <input v-model="form.fromAddress" type="email" required autocomplete="off" class="field-input" placeholder=" " />
         <span class="field-label" data-required>From address</span>
       </label>
       <label class="field relative">
         <input
-          v-model="form.smtp_password"
+          v-model="form.smtpPassword"
           :type="showPassword ? 'text' : 'password'"
           autocomplete="new-password"
           class="field-input pr-10"
@@ -201,7 +201,7 @@ onMounted(async () => {
     <section v-if="outbox" class="mt-8" aria-labelledby="outbox-heading">
       <h2 id="outbox-heading" class="mb-1 text-lg font-semibold">Email outbox</h2>
       <p class="mb-3 text-sm text-muted-foreground">
-        {{ outbox.pending }} pending, {{ outbox.failed }} failed. An email fails permanently after {{ outbox.max_attempts }} attempts.
+        {{ outbox.pending }} pending, {{ outbox.failed }} failed. An email fails permanently after {{ outbox.maxAttempts }} attempts.
       </p>
       <Alert v-if="outboxMsg" :tone="outboxMsg.ok ? 'success' : 'error'" class="mb-3">{{ outboxMsg.msg }}</Alert>
       <template v-if="outbox.failed > 0">
@@ -209,12 +209,12 @@ onMounted(async () => {
           {{ outbox.failed }} email{{ outbox.failed === 1 ? "" : "s" }} could not be delivered. Fix the SMTP settings above, then retry.
         </Alert>
         <ul class="mb-3 grid gap-2">
-          <li v-for="item in outbox.failed_items" :key="item.id" class="rounded-md border border-border bg-card px-3 py-2">
+          <li v-for="item in outbox.failedItems" :key="item.id" class="rounded-md border border-border bg-card px-3 py-2">
             <div class="flex flex-wrap items-center gap-2">
               <code class="rounded-sm bg-muted px-1.5 py-px text-xs [font-family:var(--font-mono)]">{{ item.template }}</code>
-              <span class="text-xs text-muted-foreground">{{ fmtTs(item.created_at) }}</span>
+              <span class="text-xs text-muted-foreground">{{ fmtTs(item.createdAt) }}</span>
             </div>
-            <div v-if="item.last_error" class="mt-1 text-xs break-words text-destructive">{{ item.last_error }}</div>
+            <div v-if="item.lastError" class="mt-1 text-xs break-words text-destructive">{{ item.lastError }}</div>
           </li>
         </ul>
         <div class="flex justify-end">

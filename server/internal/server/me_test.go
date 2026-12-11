@@ -49,21 +49,21 @@ func TestMeFlows(t *testing.T) {
 
 	// --- Rename ---
 	resp, _ := request(t, "PATCH", base+"/v1/me", map[string]any{
-		"display_name": "Alice Renamed",
+		"displayName": "Alice Renamed",
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
 	_, me := request(t, "GET", base+"/v1/me", nil, cookieA)
-	if me["display_name"] != "Alice Renamed" {
-		t.Fatalf(`me["display_name"] = %v, want %v`, me["display_name"], "Alice Renamed")
+	if me["displayName"] != "Alice Renamed" {
+		t.Fatalf(`me["displayName"] = %v, want %v`, me["displayName"], "Alice Renamed")
 	}
 
 	// --- Change password ---
 	// Wrong old password → 401
 	resp, _ = request(t, "POST", base+"/v1/me/password", map[string]any{
-		"old_password": "wrongwrongwrong",
-		"new_password": "newpasswordlong",
+		"oldPassword": "wrongwrongwrong",
+		"newPassword": "newpasswordlong",
 	}, cookieA)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
@@ -73,13 +73,13 @@ func TestMeFlows(t *testing.T) {
 	// revokes every refresh-token chain and mints a new one so the caller stays
 	// logged in; we capture the new access token for the rest of the test.
 	resp, pwOut := request(t, "POST", base+"/v1/me/password", map[string]any{
-		"old_password": "passwordpassword",
-		"new_password": "newpasswordlong",
+		"oldPassword": "passwordpassword",
+		"newPassword": "newpasswordlong",
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
-	newAccess, _ := pwOut["access_token"].(string)
+	newAccess, _ := pwOut["accessToken"].(string)
 	if newAccess == "" {
 		t.Fatalf("change-password must return a fresh access token: newAccess is empty, want non-empty")
 	}
@@ -107,13 +107,13 @@ func TestMeFlows(t *testing.T) {
 
 	// --- Avatar ---
 	_, me = request(t, "GET", base+"/v1/me", nil, newCookie)
-	if me["has_avatar"].(bool) {
-		t.Fatalf(`me["has_avatar"].(bool) = true, want false`)
+	if me["hasAvatar"].(bool) {
+		t.Fatalf(`me["hasAvatar"].(bool) = true, want false`)
 	}
 
 	// Bad: non-PNG.
 	resp, _ = request(t, "PUT", base+"/v1/me/avatar", map[string]any{
-		"png_base64": base64.StdEncoding.EncodeToString([]byte("not a png")),
+		"pngBase64": base64.StdEncoding.EncodeToString([]byte("not a png")),
 	}, newCookie)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
@@ -121,7 +121,7 @@ func TestMeFlows(t *testing.T) {
 
 	// Bad: PNG of the wrong size.
 	resp, _ = request(t, "PUT", base+"/v1/me/avatar", map[string]any{
-		"png_base64": makeWrongSizePNG(t, 16, 16),
+		"pngBase64": makeWrongSizePNG(t, 16, 16),
 	}, newCookie)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
@@ -129,7 +129,7 @@ func TestMeFlows(t *testing.T) {
 
 	// Bad: oversized blob (lots of base64 padding → decoded body > 1024 bytes).
 	resp, _ = request(t, "PUT", base+"/v1/me/avatar", map[string]any{
-		"png_base64": base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x00}, 1100)),
+		"pngBase64": base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x00}, 1100)),
 	}, newCookie)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
@@ -138,18 +138,18 @@ func TestMeFlows(t *testing.T) {
 	// Good: proper client-sized PNG.
 	goodPNG := makeClientSizedPNG(t, 0xff, 0x00, 0x66)
 	resp, _ = request(t, "PUT", base+"/v1/me/avatar", map[string]any{
-		"png_base64": goodPNG,
+		"pngBase64": goodPNG,
 	}, newCookie)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
 	}
 
 	_, me = request(t, "GET", base+"/v1/me", nil, newCookie)
-	if !me["has_avatar"].(bool) {
-		t.Fatalf(`me["has_avatar"].(bool) = false, want true`)
+	if !me["hasAvatar"].(bool) {
+		t.Fatalf(`me["hasAvatar"].(bool) = false, want true`)
 	}
-	if got, _ := me["avatar_updated_at"].(string); got == "" {
-		t.Fatalf(`me["avatar_updated_at"] = %v, want a non-empty string`, me["avatar_updated_at"])
+	if got, _ := me["avatarUpdatedAt"].(string); got == "" {
+		t.Fatalf(`me["avatarUpdatedAt"] = %v, want a non-empty string`, me["avatarUpdatedAt"])
 	}
 
 	// Download own avatar. The server upscales the validated client-sized PNG
@@ -202,8 +202,8 @@ func TestMeFlows(t *testing.T) {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
 	}
 	_, me = request(t, "GET", base+"/v1/me", nil, newCookie)
-	if me["has_avatar"].(bool) {
-		t.Fatalf(`me["has_avatar"].(bool) = true, want false`)
+	if me["hasAvatar"].(bool) {
+		t.Fatalf(`me["hasAvatar"].(bool) = true, want false`)
 	}
 	resp, _ = rawRequest(t, "GET", base+"/v1/users/"+myID+"/avatar", nil, newCookie)
 	if resp.StatusCode != http.StatusNotFound {
@@ -223,16 +223,15 @@ func TestDeleteMe(t *testing.T) {
 		map[string]any{"name": "Ledger"}, cookieA)
 	groupID := groupBody["id"].(string)
 	_, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Paid by future-deleted",
-		"amount_cents": 1000,
-		"payer_id":     userAID,
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userAID}},
+		"description": "Paid by future-deleted",
+		"amountCents": 1000,
+		"payerId":     userAID,
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userAID}},
 	}, cookieA)
 
 	// Wrong password is rejected and the account stays alive.
-	resp, _ := request(t, "DELETE", base+"/v1/me",
-		map[string]any{"password": "not-the-real-one"}, cookieA)
+	resp, _ := stepUpDelete(t, base+"/v1/me", "not-the-real-one", cookieA)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
 	}
@@ -242,8 +241,7 @@ func TestDeleteMe(t *testing.T) {
 	}
 
 	// Delete the account with the correct password.
-	resp, _ = request(t, "DELETE", base+"/v1/me",
-		map[string]any{"password": "passwordpassword"}, cookieA)
+	resp, _ = stepUpDelete(t, base+"/v1/me", "passwordpassword", cookieA)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
 	}

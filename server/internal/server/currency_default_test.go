@@ -22,13 +22,13 @@ func TestEmptyCurrencyUsesGroupDefault(t *testing.T) {
 	bob, _ := registerUser(t, base, "bob@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Tokyo", "default_currency": "JPY",
+		"name": "Tokyo", "defaultCurrency": "JPY",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
 	}
-	if group["default_currency"] != "JPY" {
-		t.Fatalf(`group["default_currency"] = %v, want %v`, group["default_currency"], "JPY")
+	if group["defaultCurrency"] != "JPY" {
+		t.Fatalf(`group["defaultCurrency"] = %v, want %v`, group["defaultCurrency"], "JPY")
 	}
 	groupID := group["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members", map[string]any{
@@ -38,11 +38,11 @@ func TestEmptyCurrencyUsesGroupDefault(t *testing.T) {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
 	}
 
-	splits := []map[string]any{{"user_id": alice["id"]}, {"user_id": bob["id"]}}
+	splits := []map[string]any{{"userId": alice["id"]}, {"userId": bob["id"]}}
 
 	// Expense without currency.
 	resp, exp := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description": "Ramen", "amount_cents": 2400, "payer_id": alice["id"],
+		"description": "Ramen", "amountCents": 2400, "payerId": alice["id"],
 		"mode": "equal", "splits": splits,
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
@@ -62,9 +62,9 @@ func TestEmptyCurrencyUsesGroupDefault(t *testing.T) {
 
 	// Recurring template without currency, and the expense it materializes.
 	resp, tmpl := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-		"description": "Rent", "amount_cents": 100000, "payer_id": alice["id"],
+		"description": "Rent", "amountCents": 100000, "payerId": alice["id"],
 		"mode": "equal", "splits": splits, "cadence": "monthly",
-		"next_run_at": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339),
+		"nextRunAt": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339),
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tmpl, resp.StatusCode, http.StatusCreated)

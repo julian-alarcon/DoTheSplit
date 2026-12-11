@@ -33,10 +33,10 @@ const confirmId = ref<string | null>(null);
 
 const categoryByID = computed(() => new Map(categories.value.map((c) => [c.id, c])));
 const memberByID = computed(
-  () => new Map((group.value?.members ?? []).map((m) => [m.user_id, m])),
+  () => new Map((group.value?.members ?? []).map((m) => [m.userId, m])),
 );
 const nameByID = computed(
-  () => new Map((group.value?.members ?? []).map((m) => [m.user_id, m.display_name])),
+  () => new Map((group.value?.members ?? []).map((m) => [m.userId, m.displayName])),
 );
 
 const cadenceLabels: Record<string, string> = {
@@ -106,15 +106,15 @@ watch(groupId, load);
         <li v-for="t in templates" :key="t.id" class="rounded-md border border-border bg-card p-3">
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <span class="flex w-7 flex-shrink-0 flex-col items-center justify-center text-center leading-none" :title="categoryByID.get(t.category_id)?.label ?? ''">
+              <span class="flex w-7 flex-shrink-0 flex-col items-center justify-center text-center leading-none" :title="categoryByID.get(t.categoryId)?.label ?? ''">
                 <CategoryIcon
-                  :slug="categoryByID.get(t.category_id)?.slug"
-                  :group-label="categoryByID.get(t.category_id)?.group_label"
+                  :slug="categoryByID.get(t.categoryId)?.slug"
+                  :group-label="categoryByID.get(t.categoryId)?.groupLabel"
                   :size="28"
                 />
                 <span class="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">Next run</span>
-                <span class="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ monthFmt.format(new Date(t.next_run_at)) }}</span>
-                <span class="text-xs font-semibold tabular-nums text-muted-foreground">{{ dayFmt.format(new Date(t.next_run_at)) }}</span>
+                <span class="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ monthFmt.format(new Date(t.nextRunAt)) }}</span>
+                <span class="text-xs font-semibold tabular-nums text-muted-foreground">{{ dayFmt.format(new Date(t.nextRunAt)) }}</span>
               </span>
               <div class="flex min-w-0 flex-col gap-1">
                 <div class="flex flex-wrap items-center gap-2">
@@ -127,18 +127,18 @@ watch(groupId, load);
                 <div class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   <span>Paid by</span>
                   <MemberAvatar
-                    :user-id="t.payer_id"
-                    :display-name="nameByID.get(t.payer_id) ?? '?'"
-                    :has-avatar="memberByID.get(t.payer_id)?.has_avatar"
-                    :avatar-updated-at="memberByID.get(t.payer_id)?.avatar_updated_at"
+                    :user-id="t.payerId"
+                    :display-name="nameByID.get(t.payerId) ?? '?'"
+                    :has-avatar="memberByID.get(t.payerId)?.hasAvatar"
+                    :avatar-updated-at="memberByID.get(t.payerId)?.avatarUpdatedAt"
                     :size="16"
                   />
-                  <span>{{ nameByID.get(t.payer_id) ?? "?" }}</span>
+                  <span>{{ nameByID.get(t.payerId) ?? "?" }}</span>
                 </div>
               </div>
             </div>
             <div class="flex flex-shrink-0 flex-col items-end gap-1.5">
-              <span class="text-sm [font-family:var(--font-mono)]">{{ formatMoney(t.amount_cents, t.currency) }}</span>
+              <span class="text-sm [font-family:var(--font-mono)]">{{ formatMoney(t.amountCents, t.currency) }}</span>
               <button type="button" class="btn-danger-outline btn-sm" @click="confirmId = t.id">
                 <Icon name="circle-stop" />
                 <span>Stop</span>

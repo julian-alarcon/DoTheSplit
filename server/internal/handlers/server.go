@@ -2,6 +2,7 @@
 package handlers
 
 import (
+	"encoding/base64"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
 	"github.com/julian-alarcon/dothesplit/server/internal/config"
@@ -122,6 +124,22 @@ func strictJSONError(err error) string {
 		return strings.TrimPrefix(serr.Error(), "jsontext: ")
 	}
 	return err.Error()
+}
+
+// stepUpHeader carries the re-entered password of the destructive DELETEs
+// (DELETE has no defined body semantics). The value is standard base64 of the
+// UTF-8 password, since header values must be ASCII.
+const stepUpHeader = "X-Step-Up-Password"
+
+// stepUpPassword decodes the step-up header, writing a 400 when it is missing
+// or malformed. The request validator has already checked its shape.
+func stepUpPassword(w http.ResponseWriter, r *http.Request) (string, bool) {
+	raw, err := base64.StdEncoding.DecodeString(r.Header.Get(stepUpHeader))
+	if err != nil || len(raw) == 0 || !utf8.Valid(raw) {
+		writeErr(w, http.StatusBadRequest, "bad_request", stepUpHeader+" must be the base64 of the UTF-8 password")
+		return "", false
+	}
+	return string(raw), true
 }
 
 // refreshCookieName is the httpOnly cookie carrying the rotating refresh token

@@ -33,7 +33,7 @@ async function onSubmit() {
     token: token.value,
     email: email.value,
     password: password.value,
-    display_name: displayName.value,
+    displayName: displayName.value,
   });
   submitting.value = false;
   if (res.ok) {

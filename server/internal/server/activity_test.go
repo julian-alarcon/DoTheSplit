@@ -46,7 +46,7 @@ func TestActivityFeed(t *testing.T) {
 	bob, cookieB := registerUser(t, base, "act-b@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Acts", "default_currency": "EUR",
+		"name": "Acts", "defaultCurrency": "EUR",
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -82,13 +82,13 @@ func TestActivityFeed(t *testing.T) {
 
 	// --- Expense lifecycle: create (A), update category (B), delete (A) ---
 	resp, exp := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Groceries run",
-		"amount_cents": 3000,
-		"payer_id":     alice["id"],
-		"category_id":  groceriesID,
-		"mode":         "equal",
+		"description": "Groceries run",
+		"amountCents": 3000,
+		"payerId":     alice["id"],
+		"categoryId":  groceriesID,
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": alice["id"]}, {"user_id": bob["id"]},
+			{"userId": alice["id"]}, {"userId": bob["id"]},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
@@ -97,7 +97,7 @@ func TestActivityFeed(t *testing.T) {
 	expenseID := exp["id"].(string)
 
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+expenseID, map[string]any{
-		"category_id": trainID,
+		"categoryId": trainID,
 	}, cookieB)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -118,9 +118,9 @@ func TestActivityFeed(t *testing.T) {
 
 	// --- Settlement lifecycle: create (B), update (A), delete (B) ---
 	resp, settle := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-		"to_user_id":   alice["id"],
-		"amount_cents": 1500,
-		"note":         "payback",
+		"toUserId":    alice["id"],
+		"amountCents": 1500,
+		"note":        "payback",
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", settle, resp.StatusCode, http.StatusCreated)
@@ -128,7 +128,7 @@ func TestActivityFeed(t *testing.T) {
 	settlementID := settle["id"].(string)
 
 	resp, _ = request(t, "PATCH", base+"/v1/settlements/"+settlementID, map[string]any{
-		"amount_cents": 1600,
+		"amountCents": 1600,
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -162,7 +162,7 @@ func TestActivityFeed(t *testing.T) {
 	// occurred_at strictly newest-first.
 	var lastAt string
 	for _, raw := range items {
-		at := raw.(map[string]any)["occurred_at"].(string)
+		at := raw.(map[string]any)["occurredAt"].(string)
 		if lastAt != "" {
 			if at > lastAt {
 				t.Fatalf("feed must be newest-first; %s after %s: at <= lastAt = false, want true", at, lastAt)
@@ -179,26 +179,26 @@ func TestActivityFeed(t *testing.T) {
 
 	// expense.created: actor Alice, links to the expense, description intact.
 	created := byAction["expense.created"]
-	if created["target_kind"] != "expense" {
-		t.Fatalf(`created["target_kind"] = %v, want %v`, created["target_kind"], "expense")
+	if created["targetKind"] != "expense" {
+		t.Fatalf(`created["targetKind"] = %v, want %v`, created["targetKind"], "expense")
 	}
-	if created["target_id"] != expenseID {
-		t.Fatalf(`created["target_id"] = %v, want %v`, created["target_id"], expenseID)
+	if created["targetId"] != expenseID {
+		t.Fatalf(`created["targetId"] = %v, want %v`, created["targetId"], expenseID)
 	}
 	if created["description"] != "Groceries run" {
 		t.Fatalf(`created["description"] = %v, want %v`, created["description"], "Groceries run")
 	}
-	if !reflect.DeepEqual(created["actor"].(map[string]any)["user_id"], alice["id"]) {
-		t.Fatalf(`created["actor"].(map[string]any)["user_id"] = %v, want %v`, created["actor"].(map[string]any)["user_id"], alice["id"])
+	if !reflect.DeepEqual(created["actor"].(map[string]any)["userId"], alice["id"]) {
+		t.Fatalf(`created["actor"].(map[string]any)["userId"] = %v, want %v`, created["actor"].(map[string]any)["userId"], alice["id"])
 	}
 
 	// expense.updated: actor Bob, new category slug surfaced.
 	updated := byAction["expense.updated"]
-	if !reflect.DeepEqual(updated["actor"].(map[string]any)["user_id"], bob["id"]) {
-		t.Fatalf(`updated["actor"].(map[string]any)["user_id"] = %v, want %v`, updated["actor"].(map[string]any)["user_id"], bob["id"])
+	if !reflect.DeepEqual(updated["actor"].(map[string]any)["userId"], bob["id"]) {
+		t.Fatalf(`updated["actor"].(map[string]any)["userId"] = %v, want %v`, updated["actor"].(map[string]any)["userId"], bob["id"])
 	}
-	if updated["category_slug"] != trainSlug {
-		t.Fatalf(`updated["category_slug"] = %v, want %v`, updated["category_slug"], trainSlug)
+	if updated["categorySlug"] != trainSlug {
+		t.Fatalf(`updated["categorySlug"] = %v, want %v`, updated["categorySlug"], trainSlug)
 	}
 
 	// expense.deleted: still resolves the (soft-deleted) description, actor Alice.
@@ -206,40 +206,40 @@ func TestActivityFeed(t *testing.T) {
 	if deleted["description"] != "Groceries run" {
 		t.Fatalf(`deleted event must keep the description: deleted["description"] = %v, want %v`, deleted["description"], "Groceries run")
 	}
-	if !reflect.DeepEqual(deleted["actor"].(map[string]any)["user_id"], alice["id"]) {
-		t.Fatalf(`deleted["actor"].(map[string]any)["user_id"] = %v, want %v`, deleted["actor"].(map[string]any)["user_id"], alice["id"])
+	if !reflect.DeepEqual(deleted["actor"].(map[string]any)["userId"], alice["id"]) {
+		t.Fatalf(`deleted["actor"].(map[string]any)["userId"] = %v, want %v`, deleted["actor"].(map[string]any)["userId"], alice["id"])
 	}
 
 	// settlement.created: actor Bob, note becomes the description, from/to
 	// surfaced so the feed can render "Bob paid Alice".
 	sCreated := byAction["settlement.created"]
-	if sCreated["target_kind"] != "settlement" {
-		t.Fatalf(`sCreated["target_kind"] = %v, want %v`, sCreated["target_kind"], "settlement")
+	if sCreated["targetKind"] != "settlement" {
+		t.Fatalf(`sCreated["targetKind"] = %v, want %v`, sCreated["targetKind"], "settlement")
 	}
 	if sCreated["description"] != "payback" {
 		t.Fatalf(`sCreated["description"] = %v, want %v`, sCreated["description"], "payback")
 	}
-	if !reflect.DeepEqual(sCreated["actor"].(map[string]any)["user_id"], bob["id"]) {
-		t.Fatalf(`sCreated["actor"].(map[string]any)["user_id"] = %v, want %v`, sCreated["actor"].(map[string]any)["user_id"], bob["id"])
+	if !reflect.DeepEqual(sCreated["actor"].(map[string]any)["userId"], bob["id"]) {
+		t.Fatalf(`sCreated["actor"].(map[string]any)["userId"] = %v, want %v`, sCreated["actor"].(map[string]any)["userId"], bob["id"])
 	}
-	if !reflect.DeepEqual(sCreated["from_user_id"], bob["id"]) {
-		t.Fatalf(`sCreated["from_user_id"] = %v, want %v`, sCreated["from_user_id"], bob["id"])
+	if !reflect.DeepEqual(sCreated["fromUserId"], bob["id"]) {
+		t.Fatalf(`sCreated["fromUserId"] = %v, want %v`, sCreated["fromUserId"], bob["id"])
 	}
-	if !reflect.DeepEqual(sCreated["to_user_id"], alice["id"]) {
-		t.Fatalf(`sCreated["to_user_id"] = %v, want %v`, sCreated["to_user_id"], alice["id"])
+	if !reflect.DeepEqual(sCreated["toUserId"], alice["id"]) {
+		t.Fatalf(`sCreated["toUserId"] = %v, want %v`, sCreated["toUserId"], alice["id"])
 	}
 
 	// settlement.updated: actor Alice.
-	if !reflect.DeepEqual(byAction["settlement.updated"]["actor"].(map[string]any)["user_id"], alice["id"]) {
-		t.Fatalf(`byAction["settlement.updated"]["actor"].(map[string]any)["user_id"] = %v, want %v`, byAction["settlement.updated"]["actor"].(map[string]any)["user_id"], alice["id"])
+	if !reflect.DeepEqual(byAction["settlement.updated"]["actor"].(map[string]any)["userId"], alice["id"]) {
+		t.Fatalf(`byAction["settlement.updated"]["actor"].(map[string]any)["userId"] = %v, want %v`, byAction["settlement.updated"]["actor"].(map[string]any)["userId"], alice["id"])
 	}
 	// settlement.deleted: still resolves, actor Bob.
-	if !reflect.DeepEqual(byAction["settlement.deleted"]["actor"].(map[string]any)["user_id"], bob["id"]) {
-		t.Fatalf(`byAction["settlement.deleted"]["actor"].(map[string]any)["user_id"] = %v, want %v`, byAction["settlement.deleted"]["actor"].(map[string]any)["user_id"], bob["id"])
+	if !reflect.DeepEqual(byAction["settlement.deleted"]["actor"].(map[string]any)["userId"], bob["id"]) {
+		t.Fatalf(`byAction["settlement.deleted"]["actor"].(map[string]any)["userId"] = %v, want %v`, byAction["settlement.deleted"]["actor"].(map[string]any)["userId"], bob["id"])
 	}
 
-	if body["next_cursor"] != nil {
-		t.Fatalf(`six items fit in one default page: body["next_cursor"] = %v, want nil`, body["next_cursor"])
+	if body["nextCursor"] != nil {
+		t.Fatalf(`six items fit in one default page: body["nextCursor"] = %v, want nil`, body["nextCursor"])
 	}
 }
 
@@ -257,7 +257,7 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 	bob, _ := registerUser(t, base, "actr-b@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Recur", "default_currency": "EUR",
+		"name": "Recur", "defaultCurrency": "EUR",
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -278,17 +278,17 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 	// A recurring template due in the past, then run the worker tick.
 	dueAt := time.Now().Add(-30 * time.Second).UTC()
 	resp, tmpl := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-		"payer_id":     alice["id"],
-		"category_id":  categoryID,
-		"amount_cents": 1000,
-		"currency":     "EUR",
-		"description":  "Rent",
-		"mode":         "equal",
+		"payerId":     alice["id"],
+		"categoryId":  categoryID,
+		"amountCents": 1000,
+		"currency":    "EUR",
+		"description": "Rent",
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": alice["id"]}, {"user_id": bob["id"]},
+			{"userId": alice["id"]}, {"userId": bob["id"]},
 		},
-		"cadence":     "monthly",
-		"next_run_at": dueAt.Format(time.RFC3339),
+		"cadence":   "monthly",
+		"nextRunAt": dueAt.Format(time.RFC3339),
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tmpl, resp.StatusCode, http.StatusCreated)
@@ -323,11 +323,11 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 	// Add two manual expenses so there are 3 events to paginate.
 	for range 2 {
 		resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-			"description":  "Manual",
-			"amount_cents": 500,
-			"payer_id":     alice["id"],
-			"mode":         "equal",
-			"splits":       []map[string]any{{"user_id": alice["id"]}, {"user_id": bob["id"]}},
+			"description": "Manual",
+			"amountCents": 500,
+			"payerId":     alice["id"],
+			"mode":        "equal",
+			"splits":      []map[string]any{{"userId": alice["id"]}, {"userId": bob["id"]}},
 		}, cookieA)
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -352,13 +352,13 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 		}
 		seen[id] = true
 		if page < 2 {
-			if body["next_cursor"] == nil {
-				t.Fatalf(`body["next_cursor"] = nil, want non-nil`)
+			if body["nextCursor"] == nil {
+				t.Fatalf(`body["nextCursor"] = nil, want non-nil`)
 			}
-			cursor = body["next_cursor"].(string)
+			cursor = body["nextCursor"].(string)
 		} else {
-			if body["next_cursor"] != nil {
-				t.Fatalf(`last page has no next_cursor: body["next_cursor"] = %v, want nil`, body["next_cursor"])
+			if body["nextCursor"] != nil {
+				t.Fatalf(`last page has no next_cursor: body["nextCursor"] = %v, want nil`, body["nextCursor"])
 			}
 		}
 	}

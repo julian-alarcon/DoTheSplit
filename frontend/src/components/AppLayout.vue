@@ -62,7 +62,7 @@ async function onLogout() {
 
         <div v-if="user" class="flex items-center gap-2 sm:gap-3">
           <RouterLink
-            v-if="user.is_admin"
+            v-if="user.isAdmin"
             to="/admin"
             class="inline-flex items-center gap-1.5 rounded-md border border-amber-400/60 bg-amber-50 px-2 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/40"
             aria-label="Admin"
@@ -86,13 +86,13 @@ async function onLogout() {
             >
               <MemberAvatar
                 :user-id="user.id"
-                :display-name="user.display_name"
-                :has-avatar="user.has_avatar"
-                :avatar-updated-at="user.avatar_updated_at"
+                :display-name="user.displayName"
+                :has-avatar="user.hasAvatar"
+                :avatar-updated-at="user.avatarUpdatedAt"
                 :size="24"
                 bordered
               />
-              <span class="hidden text-sm sm:inline">{{ user.display_name }}</span>
+              <span class="hidden text-sm sm:inline">{{ user.displayName }}</span>
               <Icon name="chevron-down" :size="12" />
             </button>
             <div

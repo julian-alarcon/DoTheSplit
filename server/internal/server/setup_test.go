@@ -24,10 +24,10 @@ func TestSetupHappyPath(t *testing.T) {
 
 	// Wrong token → 401.
 	resp, _ = request(t, "POST", base+"/v1/setup/admin", map[string]any{
-		"token":        "WRONG",
-		"email":        "admin@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Admin",
+		"token":       "WRONG",
+		"email":       "admin@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Admin",
 	}, nil)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
@@ -35,16 +35,16 @@ func TestSetupHappyPath(t *testing.T) {
 
 	// Right token → 201, role=admin.
 	resp, body = request(t, "POST", base+"/v1/setup/admin", map[string]any{
-		"token":        ts.setupToken,
-		"email":        "admin@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Admin",
+		"token":       ts.setupToken,
+		"email":       "admin@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Admin",
 	}, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
 	}
-	if body["is_admin"] != true {
-		t.Fatalf(`body["is_admin"] = %v, want %v`, body["is_admin"], true)
+	if body["isAdmin"] != true {
+		t.Fatalf(`body["isAdmin"] = %v, want %v`, body["isAdmin"], true)
 	}
 
 	// The SPA follows setup with a token login; do the same for a bearer cred.
@@ -55,8 +55,8 @@ func TestSetupHappyPath(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
-	if body["is_admin"] != true {
-		t.Fatalf(`body["is_admin"] = %v, want %v`, body["is_admin"], true)
+	if body["isAdmin"] != true {
+		t.Fatalf(`body["isAdmin"] = %v, want %v`, body["isAdmin"], true)
 	}
 
 	// Status now locked.
@@ -70,10 +70,10 @@ func TestSetupHappyPath(t *testing.T) {
 
 	// Replaying the ceremony returns 410 even with the original token.
 	resp, _ = request(t, "POST", base+"/v1/setup/admin", map[string]any{
-		"token":        ts.setupToken,
-		"email":        "second@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Second",
+		"token":       ts.setupToken,
+		"email":       "second@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Second",
 	}, nil)
 	if resp.StatusCode != http.StatusGone {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusGone)
@@ -88,9 +88,9 @@ func TestRegisterBlockedDuringSetup(t *testing.T) {
 
 	// Pre-setup: register is gated.
 	resp, body := request(t, "POST", base+"/v1/auth/register", map[string]any{
-		"email":        "early@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Early",
+		"email":       "early@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Early",
 	}, nil)
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
@@ -101,10 +101,10 @@ func TestRegisterBlockedDuringSetup(t *testing.T) {
 
 	// Consume setup via the proper path.
 	resp, _ = request(t, "POST", base+"/v1/setup/admin", map[string]any{
-		"token":        ts.setupToken,
-		"email":        "admin@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Admin",
+		"token":       ts.setupToken,
+		"email":       "admin@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Admin",
 	}, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -112,14 +112,14 @@ func TestRegisterBlockedDuringSetup(t *testing.T) {
 
 	// Post-setup: register works and the new user is NOT admin.
 	resp, body = request(t, "POST", base+"/v1/auth/register", map[string]any{
-		"email":        "second@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Second",
+		"email":       "second@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Second",
 	}, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
 	}
-	if v, ok := body["is_admin"]; ok {
+	if v, ok := body["isAdmin"]; ok {
 		if v != false {
 			t.Fatalf("second user must not be admin: v = %v, want %v", v, false)
 		}

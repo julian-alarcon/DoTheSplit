@@ -246,7 +246,7 @@ router.beforeEach(async (to) => {
   }
   // Admin pages require the role flag; non-admins land on /groups (the API
   // also enforces this, so this only avoids a 403 flash).
-  if (to.meta.admin === true && !state.user?.is_admin) {
+  if (to.meta.admin === true && !state.user?.isAdmin) {
     return { name: "groups" };
   }
   return true;

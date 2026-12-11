@@ -26,17 +26,17 @@ function flash(ok: string | null, err: string | null = null) {
 }
 
 // --- Display name ------------------------------------------------------------
-const displayName = ref(user.value.display_name);
+const displayName = ref(user.value.displayName);
 async function saveName() {
-  const res = await updateProfile({ display_name: displayName.value });
+  const res = await updateProfile({ displayName: displayName.value });
   flash(res.ok ? "Display name updated." : null, res.ok ? null : "Could not update your display name.");
 }
 
 // --- Avatar ------------------------------------------------------------------
 const { url: storedAvatarUrl } = useAvatarUrl(
   toRef(() => user.value.id),
-  toRef(() => user.value.has_avatar),
-  toRef(() => user.value.avatar_updated_at ?? ""),
+  toRef(() => user.value.hasAvatar),
+  toRef(() => user.value.avatarUpdatedAt ?? ""),
 );
 const previewUrl = ref<string | null>(null);
 const pendingB64 = ref<string | null>(null);
@@ -114,9 +114,9 @@ async function confirmEmail() {
 }
 
 // --- Preferences -------------------------------------------------------------
-const weekStart = ref<0 | 1>(user.value.week_start === 0 ? 0 : 1);
+const weekStart = ref<0 | 1>(user.value.weekStart === 0 ? 0 : 1);
 async function savePrefs() {
-  const res = await updateProfile({ week_start: weekStart.value });
+  const res = await updateProfile({ weekStart: weekStart.value });
   flash(res.ok ? "Preferences updated." : null, res.ok ? null : "Could not update your preferences.");
 }
 
@@ -140,9 +140,9 @@ async function onDelete(password: string) {
   <AppLayout>
     <div class="mx-auto flex max-w-2xl flex-col gap-2">
       <div class="mb-2 flex items-center gap-4">
-        <Avatar :display-name="user.display_name" :src="previewUrl ?? storedAvatarUrl" :size="56" />
+        <Avatar :display-name="user.displayName" :src="previewUrl ?? storedAvatarUrl" :size="56" />
         <div>
-          <h1 class="text-2xl font-semibold">{{ user.display_name }}</h1>
+          <h1 class="text-2xl font-semibold">{{ user.displayName }}</h1>
           <p class="text-sm text-muted-foreground">{{ user.email }}</p>
         </div>
       </div>
@@ -167,12 +167,12 @@ async function onDelete(password: string) {
         </p>
         <div class="flex items-center gap-4">
           <div class="shrink-0 overflow-hidden rounded-sm border border-border">
-            <Avatar :display-name="user.display_name" :src="previewUrl ?? storedAvatarUrl" :size="64" />
+            <Avatar :display-name="user.displayName" :src="previewUrl ?? storedAvatarUrl" :size="64" />
           </div>
           <input type="file" accept="image/*" class="field-file" @change="onFilePick" />
         </div>
         <div class="mt-3 flex justify-end gap-2">
-          <button v-if="user.has_avatar" type="button" class="btn-secondary" @click="removeAvatar">Remove avatar</button>
+          <button v-if="user.hasAvatar" type="button" class="btn-secondary" @click="removeAvatar">Remove avatar</button>
           <button type="button" class="btn-primary" :disabled="!pendingB64 || avatarBusy" @click="saveAvatar">Save avatar</button>
         </div>
       </section>

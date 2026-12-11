@@ -30,8 +30,8 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 	bob, _ := registerUser(t, base, "bob@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "Trip",
-		"default_currency": "EUR",
+		"name":            "Trip",
+		"defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -52,14 +52,14 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 	categoryID := cats[0]["id"].(string)
 
 	resp, expense := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Dinner",
-		"amount_cents": 2000,
-		"payer_id":     alice["id"],
-		"category_id":  categoryID,
-		"mode":         "equal",
+		"description": "Dinner",
+		"amountCents": 2000,
+		"payerId":     alice["id"],
+		"categoryId":  categoryID,
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": alice["id"]},
-			{"user_id": bob["id"]},
+			{"userId": alice["id"]},
+			{"userId": bob["id"]},
 		},
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
@@ -68,8 +68,8 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 	expenseID := expense["id"].(string)
 
 	resp, settlement := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-		"to_user_id":   bob["id"],
-		"amount_cents": 100,
+		"toUserId":    bob["id"],
+		"amountCents": 100,
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", settlement, resp.StatusCode, http.StatusCreated)
@@ -90,7 +90,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			method: "POST",
 			path:   "/v1/auth/register",
 			body: map[string]any{
-				"email": "x@test.dev", "password": "passwordpassword", "display_name": "X",
+				"email": "x@test.dev", "password": "passwordpassword", "displayName": "X",
 			},
 			extraField: "role", // mass-assignment regression
 		},
@@ -111,7 +111,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			method: "POST",
 			path:   "/v1/setup/admin",
 			body: map[string]any{
-				"token": "not-a-real-token", "email": "y@test.dev", "password": "passwordpassword", "display_name": "Y",
+				"token": "not-a-real-token", "email": "y@test.dev", "password": "passwordpassword", "displayName": "Y",
 			},
 			extraField: "role",
 		},
@@ -120,7 +120,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			method:     "POST",
 			path:       "/v1/auth/verify",
 			body:       map[string]any{"email": "alice@test.dev", "code": "123456"},
-			extraField: "user_id",
+			extraField: "userId",
 		},
 		{
 			name:       "resend_verification",
@@ -134,23 +134,23 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			method:     "POST",
 			path:       "/v1/auth/password-reset/request",
 			body:       map[string]any{"email": "alice@test.dev"},
-			extraField: "new_password",
+			extraField: "newPassword",
 		},
 		{
 			name:   "confirm_password_reset",
 			method: "POST",
 			path:   "/v1/auth/password-reset/confirm",
 			body: map[string]any{
-				"email": "alice@test.dev", "code": "123456", "new_password": "newpasswordnew",
+				"email": "alice@test.dev", "code": "123456", "newPassword": "newpasswordnew",
 			},
-			extraField: "user_id",
+			extraField: "userId",
 		},
 		{
 			name:       "change_email_request",
 			method:     "POST",
 			path:       "/v1/me/email/change-request",
 			auth:       aCookie,
-			body:       map[string]any{"new_email": "alice2@test.dev", "password": "passwordpassword"},
+			body:       map[string]any{"newEmail": "alice2@test.dev", "password": "passwordpassword"},
 			extraField: "skip_verification",
 		},
 		{
@@ -159,7 +159,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:       "/v1/me/email/change-confirm",
 			auth:       aCookie,
 			body:       map[string]any{"code": "123456"},
-			extraField: "new_email",
+			extraField: "newEmail",
 		},
 		// Authenticated me
 		{
@@ -168,9 +168,9 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/me",
 			auth:   aCookie,
 			body: map[string]any{
-				"display_name": "Alice Renamed",
+				"displayName": "Alice Renamed",
 			},
-			extraField: "is_admin",
+			extraField: "isAdmin",
 		},
 		{
 			name:   "change_password",
@@ -178,19 +178,9 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/me/password",
 			auth:   aCookie,
 			body: map[string]any{
-				"old_password": "passwordpassword", "new_password": "newpasswordnew",
+				"oldPassword": "passwordpassword", "newPassword": "newpasswordnew",
 			},
-			extraField: "user_id",
-		},
-		{
-			name:   "delete_me",
-			method: "DELETE",
-			path:   "/v1/me",
-			auth:   aCookie,
-			body: map[string]any{
-				"password": "passwordpassword",
-			},
-			extraField: "force",
+			extraField: "userId",
 		},
 		{
 			name:   "set_avatar",
@@ -198,7 +188,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/me/avatar",
 			auth:   aCookie,
 			body: map[string]any{
-				"png_base64": "iVBORw0KGgo=",
+				"pngBase64": "iVBORw0KGgo=",
 			},
 			extraField: "scale",
 		},
@@ -209,7 +199,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/groups",
 			auth:   aCookie,
 			body: map[string]any{
-				"name": "G2", "default_currency": "EUR",
+				"name": "G2", "defaultCurrency": "EUR",
 			},
 			extraField: "owner_id",
 		},
@@ -242,16 +232,16 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/groups/" + groupID + "/expenses",
 			auth:   aCookie,
 			body: map[string]any{
-				"description":  "T",
-				"amount_cents": 100,
-				"payer_id":     alice["id"],
-				"category_id":  categoryID,
-				"mode":         "equal",
+				"description": "T",
+				"amountCents": 100,
+				"payerId":     alice["id"],
+				"categoryId":  categoryID,
+				"mode":        "equal",
 				"splits": []map[string]any{
-					{"user_id": alice["id"]},
+					{"userId": alice["id"]},
 				},
 			},
-			extraField: "deleted_at",
+			extraField: "deletedAt",
 		},
 		{
 			name:   "update_expense",
@@ -261,7 +251,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			body: map[string]any{
 				"description": "Updated",
 			},
-			extraField: "group_id",
+			extraField: "groupId",
 		},
 		// Settlements
 		{
@@ -270,8 +260,8 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/groups/" + groupID + "/settlements",
 			auth:   aCookie,
 			body: map[string]any{
-				"to_user_id":   bob["id"],
-				"amount_cents": 100,
+				"toUserId":    bob["id"],
+				"amountCents": 100,
 			},
 			extraField: "approved_by",
 		},
@@ -281,9 +271,9 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/settlements/" + settlementID,
 			auth:   aCookie,
 			body: map[string]any{
-				"amount_cents": 250,
+				"amountCents": 250,
 			},
-			extraField: "group_id",
+			extraField: "groupId",
 		},
 		// Imports
 		{
@@ -292,12 +282,12 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/imports/splitwise",
 			auth:   aCookie,
 			body: map[string]any{
-				"csv":              "Date,Description,Category,Cost,Currency,Alice,Bob\n2024-01-01,A,Dining out,4.00,EUR,2.00,-2.00\n",
-				"group_name":       "G",
-				"default_currency": "EUR",
+				"csv":             "Date,Description,Category,Cost,Currency,Alice,Bob\n2024-01-01,A,Dining out,4.00,EUR,2.00,-2.00\n",
+				"groupName":       "G",
+				"defaultCurrency": "EUR",
 				"members": []map[string]any{
-					{"csv_name": "Alice", "email": "alice@test.dev"},
-					{"csv_name": "Bob", "email": "bob@test.dev"},
+					{"csvName": "Alice", "email": "alice@test.dev"},
+					{"csvName": "Bob", "email": "bob@test.dev"},
 				},
 			},
 			extraField: "auto_apply",
@@ -308,12 +298,12 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/imports/dothesplit",
 			auth:   aCookie,
 			body: map[string]any{
-				"csv":              "Date,Description,Category,Cost,Currency,Alice,Bob\n2024-01-01,A,Dining out,4.00,EUR,2.00,-2.00\n",
-				"group_name":       "G",
-				"default_currency": "EUR",
+				"csv":             "Date,Description,Category,Cost,Currency,Alice,Bob\n2024-01-01,A,Dining out,4.00,EUR,2.00,-2.00\n",
+				"groupName":       "G",
+				"defaultCurrency": "EUR",
 				"members": []map[string]any{
-					{"csv_name": "Alice", "email": "alice@test.dev"},
-					{"csv_name": "Bob", "email": "bob@test.dev"},
+					{"csvName": "Alice", "email": "alice@test.dev"},
+					{"csvName": "Bob", "email": "bob@test.dev"},
 				},
 			},
 			extraField: "auto_apply",
@@ -335,14 +325,14 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:   "/v1/groups/" + groupID + "/recurring-expenses",
 			auth:   aCookie,
 			body: map[string]any{
-				"description":  "Rent",
-				"amount_cents": 100,
-				"payer_id":     alice["id"],
-				"category_id":  categoryID,
-				"mode":         "equal",
-				"splits":       []map[string]any{{"user_id": alice["id"]}},
-				"cadence":      "monthly",
-				"next_run_at":  "2030-01-01T12:00:00Z",
+				"description": "Rent",
+				"amountCents": 100,
+				"payerId":     alice["id"],
+				"categoryId":  categoryID,
+				"mode":        "equal",
+				"splits":      []map[string]any{{"userId": alice["id"]}},
+				"cadence":     "monthly",
+				"nextRunAt":   "2030-01-01T12:00:00Z",
 			},
 			extraField: "owner",
 		},
@@ -353,7 +343,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			method:     "PATCH",
 			path:       "/v1/me/notifications",
 			auth:       aCookie,
-			body:       map[string]any{"notify_settlement": true},
+			body:       map[string]any{"notifySettlement": true},
 			extraField: "notify_everything",
 		},
 		{
@@ -361,16 +351,8 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			method:     "POST",
 			path:       "/v1/admin/users",
 			auth:       aCookie,
-			body:       map[string]any{"email": "new@test.dev", "display_name": "New"},
+			body:       map[string]any{"email": "new@test.dev", "displayName": "New"},
 			extraField: "password",
-		},
-		{
-			name:       "admin_delete_user",
-			method:     "DELETE",
-			path:       "/v1/admin/users/" + bob["id"].(string),
-			auth:       aCookie,
-			body:       map[string]any{"password": "passwordpassword"},
-			extraField: "hard",
 		},
 		{
 			name:       "admin_reset_user_password",
@@ -378,7 +360,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:       "/v1/admin/users/" + bob["id"].(string) + "/password",
 			auth:       aCookie,
 			body:       map[string]any{"password": "passwordpassword"},
-			extraField: "new_password",
+			extraField: "newPassword",
 		},
 		{
 			name:       "admin_set_user_role",
@@ -386,15 +368,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			path:       "/v1/admin/users/" + bob["id"].(string) + "/role",
 			auth:       aCookie,
 			body:       map[string]any{"role": "admin", "password": "passwordpassword"},
-			extraField: "is_admin",
-		},
-		{
-			name:       "admin_delete_group",
-			method:     "DELETE",
-			path:       "/v1/admin/groups/" + groupID,
-			auth:       aCookie,
-			body:       map[string]any{"password": "passwordpassword"},
-			extraField: "cascade",
+			extraField: "isAdmin",
 		},
 		{
 			name:   "admin_update_smtp",
@@ -403,7 +377,7 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			auth:   aCookie,
 			body: map[string]any{
 				"host": "mail.example.test", "port": 587,
-				"from_address": "noreply@example.test", "tls_mode": "starttls",
+				"fromAddress": "noreply@example.test", "tlsMode": "starttls",
 			},
 			extraField: "password",
 		},

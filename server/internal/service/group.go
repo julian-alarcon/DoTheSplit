@@ -17,7 +17,7 @@ var (
 	ErrNotCreator          = errors.New("only the group creator can perform this action")
 	ErrBadCurrency         = errors.New("default_currency must be a 3-letter code")
 	ErrCurrencyLocked      = errors.New("default_currency is locked once the group has expenses or settlements")
-	ErrBadDefaultSplit     = errors.New("invalid default_split")
+	ErrBadDefaultSplit     = errors.New("invalid defaultSplit")
 	ErrCannotRemoveCreator = errors.New("the group creator cannot leave or be removed; transfer ownership or delete the group")
 	ErrBalanceNotZero      = errors.New("member has a non-zero balance")
 	ErrNewOwnerNotMember   = errors.New("new owner must be an existing group member")
@@ -183,13 +183,13 @@ func validateDefaultSplit(split []repo.DefaultSplitEntry, members []repo.GroupMe
 			return fmt.Errorf("%w: duplicate user", ErrBadDefaultSplit)
 		}
 		if e.BasisPoints < 0 || e.BasisPoints > 10000 {
-			return fmt.Errorf("%w: basis_points must be 0..10000", ErrBadDefaultSplit)
+			return fmt.Errorf("%w: basisPoints must be 0..10000", ErrBadDefaultSplit)
 		}
 		seen[e.UserID] = true
 		sum += e.BasisPoints
 	}
 	if sum != 10000 {
-		return fmt.Errorf("%w: basis_points must sum to 10000", ErrBadDefaultSplit)
+		return fmt.Errorf("%w: basisPoints must sum to 10000", ErrBadDefaultSplit)
 	}
 	return nil
 }

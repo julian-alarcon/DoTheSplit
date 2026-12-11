@@ -26,8 +26,8 @@ const q = ref(typeof route.query.q === "string" ? route.query.q : "");
 // user's next action is typing. (The `autofocus` attribute only fires on a full
 // page load, not on SPA navigation.)
 const queryInput = useTemplateRef<HTMLInputElement>("queryInput");
-const groupFilter = ref(typeof route.query.group_id === "string" ? route.query.group_id : "");
-const categoryFilter = ref(typeof route.query.category_id === "string" ? route.query.category_id : "");
+const groupFilter = ref(typeof route.query.groupId === "string" ? route.query.groupId : "");
+const categoryFilter = ref(typeof route.query.categoryId === "string" ? route.query.categoryId : "");
 
 const items = ref<SearchItem[]>([]);
 const resultGroups = ref<SearchGroupRef[]>([]);
@@ -70,24 +70,24 @@ const yearFmt = new Intl.DateTimeFormat(undefined, { year: "numeric" });
 
 type ViewerStake = { kind: "lent"; cents: number } | { kind: "owes"; cents: number } | { kind: "none" };
 function viewerStake(e: {
-  payer_id: string;
-  amount_cents: number;
-  splits: Array<{ user_id: string; share_cents: number }>;
+  payerId: string;
+  amountCents: number;
+  splits: Array<{ userId: string; shareCents: number }>;
 }): ViewerStake {
   const me = viewerId.value;
   if (!me) return { kind: "none" };
-  const myShare = e.splits.find((s) => s.user_id === me)?.share_cents ?? 0;
-  const iPaid = e.payer_id === me;
-  if (!iPaid && !e.splits.some((s) => s.user_id === me)) return { kind: "none" };
+  const myShare = e.splits.find((s) => s.userId === me)?.shareCents ?? 0;
+  const iPaid = e.payerId === me;
+  if (!iPaid && !e.splits.some((s) => s.userId === me)) return { kind: "none" };
   if (iPaid) {
-    const lent = e.amount_cents - myShare;
+    const lent = e.amountCents - myShare;
     return lent > 0 ? { kind: "lent", cents: lent } : { kind: "none" };
   }
   return myShare > 0 ? { kind: "owes", cents: myShare } : { kind: "none" };
 }
 
 function groupForItem(item: SearchItem): SearchGroupRef | undefined {
-  const gid = item.expense?.group_id ?? item.settlement?.group_id;
+  const gid = item.expense?.groupId ?? item.settlement?.groupId;
   return gid ? groupByID.value.get(gid) : undefined;
 }
 
@@ -124,7 +124,7 @@ const rows = computed<Row[]>(() => {
 });
 
 function memberByID(g: SearchGroupRef) {
-  return new Map(g.members.map((m) => [m.user_id, m]));
+  return new Map(g.members.map((m) => [m.userId, m]));
 }
 
 async function runSearch() {
@@ -152,7 +152,7 @@ async function runSearch() {
   }
   items.value = data.items;
   resultGroups.value = data.groups;
-  availableCategoryIDs.value = data.available_category_ids;
+  availableCategoryIDs.value = data.availableCategoryIds;
   usedQuery.value = data.query;
 }
 
@@ -160,8 +160,8 @@ async function runSearch() {
 function syncUrl() {
   const query: Record<string, string> = {};
   if (q.value.trim()) query.q = q.value.trim();
-  if (groupFilter.value) query.group_id = groupFilter.value;
-  if (categoryFilter.value) query.category_id = categoryFilter.value;
+  if (groupFilter.value) query.groupId = groupFilter.value;
+  if (categoryFilter.value) query.categoryId = categoryFilter.value;
   router.replace({ query });
 }
 
@@ -183,15 +183,15 @@ function pickCategory(id: string) {
 }
 
 function isNewGroupRow(list: Category[], i: number): boolean {
-  return i === 0 || list[i - 1].group_label !== list[i].group_label;
+  return i === 0 || list[i - 1].groupLabel !== list[i].groupLabel;
 }
 
 watch(
   () => route.query,
   () => {
     q.value = typeof route.query.q === "string" ? route.query.q : "";
-    groupFilter.value = typeof route.query.group_id === "string" ? route.query.group_id : "";
-    categoryFilter.value = typeof route.query.category_id === "string" ? route.query.category_id : "";
+    groupFilter.value = typeof route.query.groupId === "string" ? route.query.groupId : "";
+    categoryFilter.value = typeof route.query.categoryId === "string" ? route.query.categoryId : "";
   },
 );
 
@@ -202,7 +202,7 @@ onMounted(async () => {
   allGroups.value = groupsRes.groups.map((g) => ({
     id: g.id,
     name: g.name,
-    default_currency: g.default_currency,
+    defaultCurrency: g.defaultCurrency,
     members: g.members,
   }));
   categories.value = cats;
@@ -251,7 +251,7 @@ onMounted(async () => {
             <CategoryIcon
               v-if="selectedCategory"
               :slug="selectedCategory.slug"
-              :group-label="selectedCategory.group_label"
+              :group-label="selectedCategory.groupLabel"
               :size="14"
             />
             <span class="max-w-40 truncate">{{ selectedCategoryLabel }}</span>
@@ -279,32 +279,32 @@ onMounted(async () => {
         </li>
         <li v-else-if="row.item.expense">
           <RouterLink
-            :to="`/groups/${row.item.expense.group_id}/expenses/${row.item.expense.id}`"
+            :to="`/groups/${row.item.expense.groupId}/expenses/${row.item.expense.id}`"
             class="flex items-stretch justify-between gap-1.5 rounded-md border border-border bg-card px-4 py-3 hover:bg-hover-surface"
           >
             <div class="flex min-w-0 items-center gap-3">
-              <span class="inline-flex w-7 shrink-0 flex-col items-center justify-center leading-none" :title="categoryByID.get(row.item.expense.category_id)?.label ?? ''">
+              <span class="inline-flex w-7 shrink-0 flex-col items-center justify-center leading-none" :title="categoryByID.get(row.item.expense.categoryId)?.label ?? ''">
                 <CategoryIcon
-                  :slug="categoryByID.get(row.item.expense.category_id)?.slug"
-                  :group-label="categoryByID.get(row.item.expense.category_id)?.group_label"
+                  :slug="categoryByID.get(row.item.expense.categoryId)?.slug"
+                  :group-label="categoryByID.get(row.item.expense.categoryId)?.groupLabel"
                   :size="28"
                 />
-                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ monthShortFmt.format(new Date(row.item.expense.incurred_at)) }}</span>
-                <span class="text-xs font-semibold tabular-nums text-muted-foreground">{{ dayTwoDigitFmt.format(new Date(row.item.expense.incurred_at)) }}</span>
-                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ yearFmt.format(new Date(row.item.expense.incurred_at)) }}</span>
+                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ monthShortFmt.format(new Date(row.item.expense.incurredAt)) }}</span>
+                <span class="text-xs font-semibold tabular-nums text-muted-foreground">{{ dayTwoDigitFmt.format(new Date(row.item.expense.incurredAt)) }}</span>
+                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ yearFmt.format(new Date(row.item.expense.incurredAt)) }}</span>
               </span>
               <div class="min-w-0">
                 <div class="truncate font-medium">{{ row.item.expense.description }}</div>
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span>paid by</span>
                   <MemberAvatar
-                    :user-id="row.item.expense.payer_id"
-                    :display-name="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payer_id)?.display_name ?? '?' : '?'"
-                    :has-avatar="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payer_id)?.has_avatar : false"
-                    :avatar-updated-at="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payer_id)?.avatar_updated_at : null"
+                    :user-id="row.item.expense.payerId"
+                    :display-name="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payerId)?.displayName ?? '?' : '?'"
+                    :has-avatar="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payerId)?.hasAvatar : false"
+                    :avatar-updated-at="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payerId)?.avatarUpdatedAt : null"
                     :size="12"
                   />
-                  <span class="truncate">{{ shortName(groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payer_id)?.display_name : "?") }}</span>
+                  <span class="truncate">{{ shortName(groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.expense.payerId)?.displayName : "?") }}</span>
                 </div>
               </div>
             </div>
@@ -320,41 +320,41 @@ onMounted(async () => {
                 </template>
                 <span v-else class="text-muted-foreground">not involved</span>
               </span>
-              <span class="shrink-0 self-center text-lg tabular-nums [font-family:var(--font-mono)]">{{ moneyFormatter(row.item.expense.currency).format(row.item.expense.amount_cents / 100) }}</span>
+              <span class="shrink-0 self-center text-lg tabular-nums [font-family:var(--font-mono)]">{{ moneyFormatter(row.item.expense.currency).format(row.item.expense.amountCents / 100) }}</span>
             </div>
           </RouterLink>
         </li>
         <li v-else-if="row.item.settlement">
           <RouterLink
-            :to="`/groups/${row.item.settlement.group_id}/settlements/${row.item.settlement.id}`"
+            :to="`/groups/${row.item.settlement.groupId}/settlements/${row.item.settlement.id}`"
             class="flex items-stretch justify-between gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60"
           >
             <div class="flex min-w-0 items-center gap-3">
               <span class="inline-flex w-7 shrink-0 flex-col items-center justify-center leading-none" title="Settlement">
                 <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300"><Icon name="arrow-right" :size="14" /></span>
-                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ monthShortFmt.format(new Date(row.item.settlement.settled_at)) }}</span>
-                <span class="text-xs font-semibold tabular-nums text-muted-foreground">{{ dayTwoDigitFmt.format(new Date(row.item.settlement.settled_at)) }}</span>
-                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ yearFmt.format(new Date(row.item.settlement.settled_at)) }}</span>
+                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ monthShortFmt.format(new Date(row.item.settlement.settledAt)) }}</span>
+                <span class="text-xs font-semibold tabular-nums text-muted-foreground">{{ dayTwoDigitFmt.format(new Date(row.item.settlement.settledAt)) }}</span>
+                <span class="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground">{{ yearFmt.format(new Date(row.item.settlement.settledAt)) }}</span>
               </span>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5 font-medium">
                   <MemberAvatar
-                    :user-id="row.item.settlement.from_user_id"
-                    :display-name="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.from_user_id)?.display_name ?? '?' : '?'"
-                    :has-avatar="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.from_user_id)?.has_avatar : false"
-                    :avatar-updated-at="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.from_user_id)?.avatar_updated_at : null"
+                    :user-id="row.item.settlement.fromUserId"
+                    :display-name="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.fromUserId)?.displayName ?? '?' : '?'"
+                    :has-avatar="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.fromUserId)?.hasAvatar : false"
+                    :avatar-updated-at="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.fromUserId)?.avatarUpdatedAt : null"
                     :size="16"
                   />
-                  <span class="truncate">{{ shortName(groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.from_user_id)?.display_name : "?") }}</span>
+                  <span class="truncate">{{ shortName(groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.fromUserId)?.displayName : "?") }}</span>
                   <span class="text-muted-foreground">paid</span>
                   <MemberAvatar
-                    :user-id="row.item.settlement.to_user_id"
-                    :display-name="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.to_user_id)?.display_name ?? '?' : '?'"
-                    :has-avatar="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.to_user_id)?.has_avatar : false"
-                    :avatar-updated-at="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.to_user_id)?.avatar_updated_at : null"
+                    :user-id="row.item.settlement.toUserId"
+                    :display-name="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.toUserId)?.displayName ?? '?' : '?'"
+                    :has-avatar="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.toUserId)?.hasAvatar : false"
+                    :avatar-updated-at="groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.toUserId)?.avatarUpdatedAt : null"
                     :size="16"
                   />
-                  <span class="truncate">{{ shortName(groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.to_user_id)?.display_name : "?") }}</span>
+                  <span class="truncate">{{ shortName(groupForItem(row.item) ? memberByID(groupForItem(row.item)!).get(row.item.settlement.toUserId)?.displayName : "?") }}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span>settlement</span>
@@ -362,7 +362,7 @@ onMounted(async () => {
                 </div>
               </div>
             </div>
-            <span class="shrink-0 self-center text-lg tabular-nums [font-family:var(--font-mono)]">{{ formatMoney(row.item.settlement.amount_cents, groupForItem(row.item)?.default_currency ?? "EUR") }}</span>
+            <span class="shrink-0 self-center text-lg tabular-nums [font-family:var(--font-mono)]">{{ formatMoney(row.item.settlement.amountCents, groupForItem(row.item)?.defaultCurrency ?? "EUR") }}</span>
           </RouterLink>
         </li>
       </template>
@@ -418,10 +418,10 @@ onMounted(async () => {
             </button>
           </li>
           <template v-for="(c, i) in visibleCategories" :key="c.id">
-            <li v-if="isNewGroupRow(visibleCategories, i)" class="field-category-group">{{ c.group_label }}</li>
+            <li v-if="isNewGroupRow(visibleCategories, i)" class="field-category-group">{{ c.groupLabel }}</li>
             <li>
               <button type="button" class="field-category-option" @click="pickCategory(c.id)">
-                <CategoryIcon :slug="c.slug" :group-label="c.group_label" :size="28" />
+                <CategoryIcon :slug="c.slug" :group-label="c.groupLabel" :size="28" />
                 <span>{{ c.label }}</span>
               </button>
             </li>

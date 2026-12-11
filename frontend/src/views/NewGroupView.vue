@@ -18,7 +18,7 @@ const error = ref(false);
 async function onSubmit() {
   error.value = false;
   submitting.value = true;
-  const res = await createGroup({ name: name.value, default_currency: currency.value });
+  const res = await createGroup({ name: name.value, defaultCurrency: currency.value });
   if (!res.ok || !res.group) {
     submitting.value = false;
     error.value = true;

@@ -36,7 +36,7 @@ export async function loadDashboard(groupId: string): Promise<DashboardData> {
     categories: categoriesRes.data ?? [],
     recurring: recurringRes.data ?? [],
     transactions: transactionsRes.data?.items ?? [],
-    nextCursor: transactionsRes.data?.next_cursor ?? "",
+    nextCursor: transactionsRes.data?.nextCursor ?? "",
     error: Boolean(
       balancesRes.error || categoriesRes.error || recurringRes.error || transactionsRes.error,
     ),
@@ -52,7 +52,7 @@ export async function loadMoreTransactions(
   });
   return {
     items: data?.items ?? [],
-    nextCursor: data?.next_cursor ?? "",
+    nextCursor: data?.nextCursor ?? "",
     error: Boolean(error),
   };
 }
@@ -112,14 +112,14 @@ export async function createExpense(
 
   const body: components["schemas"]["CreateExpenseRequest"] = {
     description: input.description,
-    amount_cents: input.amountCents,
-    payer_id: input.payerId,
+    amountCents: input.amountCents,
+    payerId: input.payerId,
     mode: input.split.mode,
     splits: input.split.splits,
   };
-  if (input.categoryId) body.category_id = input.categoryId;
+  if (input.categoryId) body.categoryId = input.categoryId;
   if (input.notes) body.notes = input.notes;
-  if (incurredAtISO) body.incurred_at = incurredAtISO;
+  if (incurredAtISO) body.incurredAt = incurredAtISO;
 
   const { error } = await api.POST("/v1/groups/{id}/expenses", {
     params: { path: { id: groupId } },
@@ -131,14 +131,14 @@ export async function createExpense(
   if (isValidCadence(cadence) && incurredAtISO) {
     const recurringBody: components["schemas"]["CreateRecurringExpenseRequest"] = {
       description: input.description,
-      amount_cents: input.amountCents,
-      payer_id: input.payerId,
+      amountCents: input.amountCents,
+      payerId: input.payerId,
       mode: input.split.mode,
       splits: input.split.splits,
       cadence,
-      next_run_at: advanceCadence(incurredAtISO, cadence),
+      nextRunAt: advanceCadence(incurredAtISO, cadence),
     };
-    if (input.categoryId) recurringBody.category_id = input.categoryId;
+    if (input.categoryId) recurringBody.categoryId = input.categoryId;
     const { error: recErr } = await api.POST("/v1/groups/{id}/recurring-expenses", {
       params: { path: { id: groupId } },
       body: recurringBody,

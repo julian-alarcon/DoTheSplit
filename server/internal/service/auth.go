@@ -264,7 +264,7 @@ func (s *AuthService) RegisterTx(ctx context.Context, tx repo.Tx, email, passwor
 	email = strings.TrimSpace(email)
 	displayName = strings.TrimSpace(displayName)
 	if email == "" || password == "" || displayName == "" {
-		return nil, nil, errors.New("email, password, and display_name are required")
+		return nil, nil, errors.New("email, password, and displayName are required")
 	}
 	if len(password) < 10 {
 		return nil, nil, errors.New("password must be at least 10 characters")

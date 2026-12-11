@@ -281,10 +281,7 @@ func (s *AdminService) DeleteUser(ctx context.Context, actorID, targetID uuid.UU
 	}
 
 	tombstone := "Deleted user #" + target.ID.String()[:8]
-	scrambled, err := randomBytes(32)
-	if err != nil {
-		return err
-	}
+	scrambled := randomBytes(32)
 	if err := s.users.SoftDelete(ctx, targetID, tombstone, scrambled, scrambled, "!deleted:"+target.ID.String()); err != nil {
 		return err
 	}
@@ -449,8 +446,8 @@ func strPtr(s string) *string {
 	return &s
 }
 
-func randomBytes(n int) ([]byte, error) {
+func randomBytes(n int) []byte {
 	b := make([]byte, n)
-	_, err := rand.Read(b)
-	return b, err
+	rand.Read(b) // never fails (Go 1.24+)
+	return b
 }

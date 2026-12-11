@@ -383,9 +383,7 @@ func (s *AuthService) EnqueuePasswordResetTx(ctx context.Context, tx repo.Tx, u 
 // password-reset email this same flow enqueues.
 func (s *AuthService) ScrambledPasswordHash() (string, error) {
 	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
+	rand.Read(raw) // never fails (Go 1.24+)
 	return crypto.HashPassword(string(raw), s.pepper)
 }
 

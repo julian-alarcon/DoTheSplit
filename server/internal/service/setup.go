@@ -66,9 +66,7 @@ func (s *SetupService) EnsureToken(ctx context.Context) (cleartext string, fresh
 		return "", false, true, nil
 	}
 	raw := make([]byte, setupTokenBytes)
-	if _, err := rand.Read(raw); err != nil {
-		return "", false, false, fmt.Errorf("setup: read random: %w", err)
-	}
+	rand.Read(raw) // never fails (Go 1.24+)
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	hash := sha256.Sum256([]byte(token))
 	if err := s.repo.Upsert(ctx, hash[:], time.Now()); err != nil {

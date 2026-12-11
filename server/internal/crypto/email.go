@@ -61,9 +61,7 @@ func (c *EmailCipher) HashEmail(email string) []byte {
 func (c *EmailCipher) Encrypt(email string) ([]byte, error) {
 	aead := c.keys[c.activeID]
 	nonce := make([]byte, aead.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return nil, fmt.Errorf("rand: %w", err)
-	}
+	rand.Read(nonce) // never fails (Go 1.24+)
 	plaintext := []byte(email)
 	out := make([]byte, 0, 1+len(nonce)+len(plaintext)+aead.Overhead())
 	out = append(out, c.activeID)

@@ -93,6 +93,64 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			},
 			extraField: "remember_me",
 		},
+		// Credential-bearing auth endpoints. Several of these also answer 400
+		// for a bad code, which is why the loop asserts the unknown field is
+		// named in the error, not just the status.
+		{
+			name:   "complete_setup",
+			method: "POST",
+			path:   "/v1/setup/admin",
+			body: map[string]any{
+				"token": "not-a-real-token", "email": "y@test.dev", "password": "passwordpassword", "display_name": "Y",
+			},
+			extraField: "role",
+		},
+		{
+			name:       "verify_email",
+			method:     "POST",
+			path:       "/v1/auth/verify",
+			body:       map[string]any{"email": "alice@test.dev", "code": "123456"},
+			extraField: "user_id",
+		},
+		{
+			name:       "resend_verification",
+			method:     "POST",
+			path:       "/v1/auth/verify/resend",
+			body:       map[string]any{"email": "alice@test.dev"},
+			extraField: "purpose",
+		},
+		{
+			name:       "request_password_reset",
+			method:     "POST",
+			path:       "/v1/auth/password-reset/request",
+			body:       map[string]any{"email": "alice@test.dev"},
+			extraField: "new_password",
+		},
+		{
+			name:   "confirm_password_reset",
+			method: "POST",
+			path:   "/v1/auth/password-reset/confirm",
+			body: map[string]any{
+				"email": "alice@test.dev", "code": "123456", "new_password": "newpasswordnew",
+			},
+			extraField: "user_id",
+		},
+		{
+			name:       "change_email_request",
+			method:     "POST",
+			path:       "/v1/me/email/change-request",
+			auth:       aCookie,
+			body:       map[string]any{"new_email": "alice2@test.dev", "password": "passwordpassword"},
+			extraField: "skip_verification",
+		},
+		{
+			name:       "change_email_confirm",
+			method:     "POST",
+			path:       "/v1/me/email/change-confirm",
+			auth:       aCookie,
+			body:       map[string]any{"code": "123456"},
+			extraField: "new_email",
+		},
 		// Authenticated me
 		{
 			name:   "patch_me",
@@ -153,7 +211,9 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			body: map[string]any{
 				"name": "Renamed",
 			},
-			extraField: "created_by",
+			// created_by is a real field (ownership transfer), so smuggle
+			// something the schema has never had.
+			extraField: "owner_id",
 		},
 		{
 			name:   "add_member",
@@ -290,6 +350,11 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, resp.StatusCode,
 				"%s %s with unknown field %q must be 400, got %d body=%v",
 				tc.method, tc.path, tc.extraField, resp.StatusCode, out)
+			// A 400 alone is not proof: some endpoints also 400 on a bad
+			// code. The strict decoder names the rejected field.
+			msg, _ := out["message"].(string)
+			require.Contains(t, msg, `unknown field "`+tc.extraField+`"`,
+				"%s %s must reject the unknown field itself, got body=%v", tc.method, tc.path, out)
 		})
 	}
 }

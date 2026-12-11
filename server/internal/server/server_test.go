@@ -81,6 +81,7 @@ type testStack struct {
 	// Service handles exposed for tests that need to drive background paths
 	// (e.g. the recurring-expense worker tick) directly.
 	recurringSvc *service.RecurringService
+	mailerSvc    *service.MailerService
 }
 
 // testRawStore is the engine-agnostic test-support surface both concrete stores
@@ -88,6 +89,7 @@ type testStack struct {
 // seed/inspect rows without writing dialect-specific SQL in the test itself.
 type testRawStore interface {
 	SeedSMTPConfig(ctx context.Context) error
+	SeedSMTPConfigAt(ctx context.Context, host string, port int) error
 	PinLatestCodeHash(ctx context.Context, purpose string, codeHash []byte) (int64, error)
 	ExpireActiveTokens(ctx context.Context, purpose string) error
 	CountVerificationTokens(ctx context.Context, purpose, userID string, activeOnly bool) (int, error)
@@ -97,6 +99,8 @@ type testRawStore interface {
 	BreakRecurringTemplate(ctx context.Context, id string) error
 	DeadLetterOutbox(ctx context.Context, lastErr string) error
 	OutboxBodies(ctx context.Context, template string) ([]string, error)
+	OutboxRows(ctx context.Context, template string) ([]repo.OutboxRow, error)
+	MakeOutboxDue(ctx context.Context) error
 }
 
 // raw exposes the engine-specific test-support helpers on the active store.
@@ -329,7 +333,7 @@ func setup(t *testing.T, opts ...setupOpt) *testStack {
 	srv := httptest.NewServer(h)
 	setupTokens.Store(srv.URL, setupTok)
 
-	ts := &testStack{srv: srv, store: store, setupToken: setupTok, recurringSvc: recurringSvc}
+	ts := &testStack{srv: srv, store: store, setupToken: setupTok, recurringSvc: recurringSvc, mailerSvc: mailerSvc}
 	t.Cleanup(func() {
 		cancelListener()
 		srv.Close()

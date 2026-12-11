@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"time"
+
+	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
 // The methods below exist solely for the integration test harness, which needs
@@ -13,13 +15,19 @@ import (
 // SeedSMTPConfig writes the single smtp_config row so the API treats the
 // instance as SMTP-configured.
 func (s *Store) SeedSMTPConfig(ctx context.Context) error {
+	return s.SeedSMTPConfigAt(ctx, "localhost", 2525)
+}
+
+// SeedSMTPConfigAt is SeedSMTPConfig pointed at a chosen host/port (e.g. an
+// in-process fake SMTP server), tls_mode none and no credentials.
+func (s *Store) SeedSMTPConfigAt(ctx context.Context, host string, port int) error {
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO smtp_config (id, host, port, from_address, tls_mode)
-		VALUES (true, 'localhost', 2525, 'noreply@example.test', 'none')
+		VALUES (true, $1, $2, 'noreply@example.test', 'none')
 		ON CONFLICT (id) DO UPDATE SET
 			host = EXCLUDED.host, port = EXCLUDED.port,
 			from_address = EXCLUDED.from_address, tls_mode = EXCLUDED.tls_mode
-	`)
+	`, host, port)
 	return err
 }
 
@@ -120,4 +128,34 @@ func (s *Store) OutboxBodies(ctx context.Context, template string) ([]string, er
 		out = append(out, b)
 	}
 	return out, rows.Err()
+}
+
+// OutboxRows returns the delivery state (attempts, last_error, sent_at,
+// next_attempt_at) of every outbox row for template, oldest first.
+func (s *Store) OutboxRows(ctx context.Context, template string) ([]repo.OutboxRow, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, template, attempts, last_error, sent_at, next_attempt_at, created_at
+		FROM email_outbox WHERE template = $1 ORDER BY created_at, id`, template)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []repo.OutboxRow
+	for rows.Next() {
+		var o repo.OutboxRow
+		if err := rows.Scan(&o.ID, &o.Template, &o.Attempts, &o.LastError, &o.SentAt, &o.NextAttemptAt, &o.CreatedAt); err != nil {
+			return nil, err
+		}
+		o.NextAttemptAt = o.NextAttemptAt.UTC()
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// MakeOutboxDue pulls every unsent row's next_attempt_at into the past so the
+// next dispatch claims it without waiting out the backoff.
+func (s *Store) MakeOutboxDue(ctx context.Context) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE email_outbox SET next_attempt_at = now() - interval '1 second' WHERE sent_at IS NULL`)
+	return err
 }

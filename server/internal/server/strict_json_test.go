@@ -276,6 +276,67 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			},
 			extraField: "owner",
 		},
+		// Notification prefs + admin (alice is the bootstrap admin). Every
+		// row is rejected before the handler acts, so the shared state holds.
+		{
+			name:       "patch_notifications",
+			method:     "PATCH",
+			path:       "/v1/me/notifications",
+			auth:       aCookie,
+			body:       map[string]any{"notify_settlement": true},
+			extraField: "notify_everything",
+		},
+		{
+			name:       "admin_create_user",
+			method:     "POST",
+			path:       "/v1/admin/users",
+			auth:       aCookie,
+			body:       map[string]any{"email": "new@test.dev", "display_name": "New"},
+			extraField: "password",
+		},
+		{
+			name:       "admin_delete_user",
+			method:     "DELETE",
+			path:       "/v1/admin/users/" + bob["id"].(string),
+			auth:       aCookie,
+			body:       map[string]any{"password": "passwordpassword"},
+			extraField: "hard",
+		},
+		{
+			name:       "admin_reset_user_password",
+			method:     "POST",
+			path:       "/v1/admin/users/" + bob["id"].(string) + "/password",
+			auth:       aCookie,
+			body:       map[string]any{"password": "passwordpassword"},
+			extraField: "new_password",
+		},
+		{
+			name:       "admin_set_user_role",
+			method:     "PATCH",
+			path:       "/v1/admin/users/" + bob["id"].(string) + "/role",
+			auth:       aCookie,
+			body:       map[string]any{"role": "admin", "password": "passwordpassword"},
+			extraField: "is_admin",
+		},
+		{
+			name:       "admin_delete_group",
+			method:     "DELETE",
+			path:       "/v1/admin/groups/" + groupID,
+			auth:       aCookie,
+			body:       map[string]any{"password": "passwordpassword"},
+			extraField: "cascade",
+		},
+		{
+			name:   "admin_update_smtp",
+			method: "PUT",
+			path:   "/v1/admin/smtp",
+			auth:   aCookie,
+			body: map[string]any{
+				"host": "mail.example.test", "port": 587,
+				"from_address": "noreply@example.test", "tls_mode": "starttls",
+			},
+			extraField: "password",
+		},
 	}
 
 	for _, tc := range cases {

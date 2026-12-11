@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"sort"
 	"strconv"
@@ -11,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -506,7 +506,7 @@ func marshalSplitsForRevision(splits []repo.Split) (string, error) {
 		rows[i] = row{UserID: s.UserID.String(), ShareCents: s.ShareCents}
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].UserID < rows[j].UserID })
-	b, err := jsonx.Marshal(rows)
+	b, err := jsonv2.Marshal(rows)
 	if err != nil {
 		return "", err
 	}

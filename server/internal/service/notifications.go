@@ -5,11 +5,11 @@ package service
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -53,7 +53,7 @@ func (n *NotificationService) UpdatePrefs(ctx context.Context, userID uuid.UUID,
 	if p == nil {
 		p = &NotificationPrefs{}
 	}
-	blob, err := jsonx.Marshal(p)
+	blob, err := jsonv2.Marshal(p)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func parsePrefs(blob []byte) *NotificationPrefs {
 	if len(blob) == 0 {
 		return p
 	}
-	_ = jsonx.Unmarshal(blob, p)
+	_ = jsonv2.Unmarshal(blob, p)
 	return p
 }
 

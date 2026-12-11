@@ -159,3 +159,10 @@ func (s *Store) MakeOutboxDue(ctx context.Context) error {
 		`UPDATE email_outbox SET next_attempt_at = now() - interval '1 second' WHERE sent_at IS NULL`)
 	return err
 }
+
+// SetExpenseDescription writes a description verbatim, bypassing the API.
+// Postgres rejects invalid UTF-8 in TEXT, so legacy bad bytes can't exist here.
+func (s *Store) SetExpenseDescription(ctx context.Context, id, desc string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE expenses SET description = $1 WHERE id = $2`, desc, id)
+	return err
+}

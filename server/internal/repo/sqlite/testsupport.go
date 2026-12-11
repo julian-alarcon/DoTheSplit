@@ -150,3 +150,10 @@ func (s *Store) MakeOutboxDue(ctx context.Context) error {
 		tsVal(time.Now().UTC().Add(-time.Second)))
 	return err
 }
+
+// SetExpenseDescription writes a description verbatim, bypassing the API, so
+// tests can plant legacy bytes (e.g. invalid UTF-8 from an old CSV import).
+func (s *Store) SetExpenseDescription(ctx context.Context, id, desc string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE expenses SET description = ? WHERE id = ?`, desc, id)
+	return err
+}

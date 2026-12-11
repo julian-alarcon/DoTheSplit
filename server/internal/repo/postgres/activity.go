@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"strings"
 	"time"
@@ -9,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -22,7 +22,7 @@ func insertActivityEvent(ctx context.Context, q dbtx, ev repo.ActivityEvent) err
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	b, err := jsonx.Marshal(meta)
+	b, err := jsonv2.Marshal(meta)
 	if err != nil {
 		return err
 	}

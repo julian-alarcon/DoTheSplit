@@ -3,12 +3,12 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"time"
 
 	"github.com/google/uuid"
 
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -25,7 +25,7 @@ func scanRecurring(sc interface{ Scan(...any) error }, e *repo.RecurringExpense)
 		&e.Description, &e.Mode, &tmpl, &e.Cadence, &nextRun, &created); err != nil {
 		return err
 	}
-	if err := jsonx.Unmarshal([]byte(tmpl), &e.SplitTemplate); err != nil {
+	if err := jsonv2.Unmarshal([]byte(tmpl), &e.SplitTemplate); err != nil {
 		return err
 	}
 	e.NextRunAt = scanTS(nextRun)
@@ -34,7 +34,7 @@ func scanRecurring(sc interface{ Scan(...any) error }, e *repo.RecurringExpense)
 }
 
 func (r *RecurringRepo) Create(ctx context.Context, e *repo.RecurringExpense) error {
-	tmpl, err := jsonx.Marshal(e.SplitTemplate)
+	tmpl, err := jsonv2.Marshal(e.SplitTemplate)
 	if err != nil {
 		return err
 	}

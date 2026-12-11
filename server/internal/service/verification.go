@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"math/big"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/julian-alarcon/dothesplit/server/internal/crypto"
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -75,7 +75,7 @@ func (s *AuthService) VerifyEmail(ctx context.Context, email, code string) (*Use
 	}
 	if !constantTimeEqual(tok.CodeHash, hashCode(strings.TrimSpace(code))) {
 		_ = s.verification.IncrementAttempts(ctx, tok.ID)
-		meta, _ := jsonx.Marshal(map[string]any{"attempts": int(tok.Attempts) + 1})
+		meta, _ := jsonv2.Marshal(map[string]any{"attempts": int(tok.Attempts) + 1})
 		_ = s.audit.Insert(ctx, nil, &repo.AuditEntry{
 			ActorUserID:  u.ID,
 			TargetUserID: &u.ID,

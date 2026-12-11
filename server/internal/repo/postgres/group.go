@@ -2,13 +2,13 @@ package postgres
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -140,7 +140,7 @@ func (r *GroupRepo) Update(ctx context.Context, id uuid.UUID, in repo.UpdateInpu
 		if len(*in.DefaultSplit) == 0 {
 			splitJSON = nil // SQL NULL → clears the column
 		} else {
-			b, err := jsonx.Marshal(*in.DefaultSplit)
+			b, err := jsonv2.Marshal(*in.DefaultSplit)
 			if err != nil {
 				return nil, err
 			}

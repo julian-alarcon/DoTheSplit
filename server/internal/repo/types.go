@@ -2,11 +2,10 @@ package repo
 
 import (
 	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 )
 
 // User is the persisted account row. NotificationPrefs is the raw JSON blob;
@@ -62,7 +61,7 @@ func ScanDefaultSplit(raw []byte) ([]DefaultSplitEntry, error) {
 		return nil, nil
 	}
 	var out []DefaultSplitEntry
-	if err := jsonx.Unmarshal(raw, &out); err != nil {
+	if err := jsonv2.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
 	return out, nil

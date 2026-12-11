@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"time"
 
@@ -9,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 	"github.com/julian-alarcon/dothesplit/server/internal/repo"
 )
 
@@ -18,7 +18,7 @@ type RecurringRepo struct{ pool *pgxpool.Pool }
 const recurringCols = `id, group_id, payer_id, category_id, amount_cents, currency, description, mode, split_template, cadence, next_run_at, created_at`
 
 func (r *RecurringRepo) Create(ctx context.Context, e *repo.RecurringExpense) error {
-	tmpl, err := jsonx.Marshal(e.SplitTemplate)
+	tmpl, err := jsonv2.Marshal(e.SplitTemplate)
 	if err != nil {
 		return err
 	}
@@ -50,7 +50,7 @@ func (r *RecurringRepo) ListByGroup(ctx context.Context, groupID uuid.UUID) ([]r
 			&e.Description, &e.Mode, &tmpl, &e.Cadence, &e.NextRunAt, &e.CreatedAt); err != nil {
 			return nil, err
 		}
-		if err := jsonx.Unmarshal(tmpl, &e.SplitTemplate); err != nil {
+		if err := jsonv2.Unmarshal(tmpl, &e.SplitTemplate); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
@@ -86,7 +86,7 @@ func (r *RecurringRepo) FindByID(ctx context.Context, id uuid.UUID) (*repo.Recur
 	if err != nil {
 		return nil, err
 	}
-	if err := jsonx.Unmarshal(tmpl, &e.SplitTemplate); err != nil {
+	if err := jsonv2.Unmarshal(tmpl, &e.SplitTemplate); err != nil {
 		return nil, err
 	}
 	return &e, nil
@@ -156,7 +156,7 @@ func (r *RecurringRepo) ClaimDue(ctx context.Context, limit int) (repo.Tx, []rep
 			_ = tx.Rollback(ctx)
 			return nil, nil, err
 		}
-		if err := jsonx.Unmarshal(tmpl, &e.SplitTemplate); err != nil {
+		if err := jsonv2.Unmarshal(tmpl, &e.SplitTemplate); err != nil {
 			_ = tx.Rollback(ctx)
 			return nil, nil, err
 		}

@@ -101,6 +101,7 @@ type testRawStore interface {
 	OutboxBodies(ctx context.Context, template string) ([]string, error)
 	OutboxRows(ctx context.Context, template string) ([]repo.OutboxRow, error)
 	MakeOutboxDue(ctx context.Context) error
+	SetExpenseDescription(ctx context.Context, id, desc string) error
 }
 
 // raw exposes the engine-specific test-support helpers on the active store.

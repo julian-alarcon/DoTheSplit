@@ -2,12 +2,11 @@ package realtime
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
 	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/julian-alarcon/dothesplit/server/internal/jsonx"
 )
 
 // notifyChannel must match the channel name used by the activity_events trigger
@@ -70,7 +69,7 @@ func listenOnce(ctx context.Context, pool *pgxpool.Pool, hub *Hub, log *slog.Log
 			return err
 		}
 		var ev Event
-		if err := jsonx.Unmarshal([]byte(n.Payload), &ev); err != nil {
+		if err := jsonv2.Unmarshal([]byte(n.Payload), &ev); err != nil {
 			log.Warn("activity listener: bad payload", slog.String("err", err.Error()))
 			continue
 		}

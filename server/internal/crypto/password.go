@@ -24,9 +24,7 @@ const (
 // to the password before hashing and is never stored alongside the hash.
 func HashPassword(password string, pepper []byte) (string, error) {
 	salt := make([]byte, argonSaltLen)
-	if _, err := rand.Read(salt); err != nil {
-		return "", fmt.Errorf("rand: %w", err)
-	}
+	rand.Read(salt) // never fails (Go 1.24+)
 	key := argon2.IDKey(peppered(password, pepper), salt, argonIters, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf(
 		"$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",

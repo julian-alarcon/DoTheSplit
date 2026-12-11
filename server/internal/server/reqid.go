@@ -7,8 +7,6 @@ import (
 
 func randomID() string {
 	b := make([]byte, 8)
-	if _, err := rand.Read(b); err != nil {
-		return "anon"
-	}
+	rand.Read(b) // never fails (Go 1.24+)
 	return hex.EncodeToString(b)
 }

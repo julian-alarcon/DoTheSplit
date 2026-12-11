@@ -428,10 +428,7 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 	if time.Now().After(row.ExpiresAt) {
 		return nil, ErrInvalidBearerToken
 	}
-	raw, hash, err := newOpaqueToken()
-	if err != nil {
-		return nil, err
-	}
+	raw, hash := newOpaqueToken()
 	next := &repo.RefreshToken{
 		UserID:    row.UserID,
 		TokenHash: hash,
@@ -494,10 +491,7 @@ func (s *AuthService) MintTokenPairForUser(ctx context.Context, userID uuid.UUID
 }
 
 func (s *AuthService) mintTokenPair(ctx context.Context, userID uuid.UUID) (*TokenPair, error) {
-	raw, hash, err := newOpaqueToken()
-	if err != nil {
-		return nil, err
-	}
+	raw, hash := newOpaqueToken()
 	rt := &repo.RefreshToken{
 		UserID:    userID,
 		TokenHash: hash,
@@ -519,13 +513,11 @@ func (s *AuthService) mintTokenPair(ctx context.Context, userID uuid.UUID) (*Tok
 }
 
 // newOpaqueToken returns a random 32-byte token (base64url) and its SHA-256.
-func newOpaqueToken() (raw string, hash []byte, err error) {
+func newOpaqueToken() (raw string, hash []byte) {
 	b := make([]byte, 32)
-	if _, err = rand.Read(b); err != nil {
-		return "", nil, err
-	}
+	rand.Read(b) // never fails (Go 1.24+)
 	raw = base64.RawURLEncoding.EncodeToString(b)
-	return raw, hashToken(raw), nil
+	return raw, hashToken(raw)
 }
 
 func (s *AuthService) signAccessToken(userID uuid.UUID) (string, error) {

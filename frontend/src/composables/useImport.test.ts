@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstCsvCurrency, groupNameFromFilename, memberNamesFromCsv } from "./useImport";
+import { firstCsvCurrency, groupNameFromFilename, memberNamesFromCsv, readCsvText } from "./useImport";
 
 describe("groupNameFromFilename", () => {
   it("strips the DoTheSplit export suffix and date", () => {
@@ -63,5 +63,22 @@ describe("firstCsvCurrency", () => {
 
   it("defaults to EUR when no valid code is present", () => {
     expect(firstCsvCurrency("Date,Description,Category,Cost,Currency,Alice,Bob\n")).toBe("EUR");
+  });
+});
+
+describe("readCsvText", () => {
+  it("reads UTF-8, including non-ASCII", async () => {
+    const bytes = new TextEncoder().encode("Date,Description\n2026-01-01,Café ü\n");
+    expect(await readCsvText(new Blob([bytes]))).toBe("Date,Description\n2026-01-01,Café ü\n");
+  });
+
+  it("drops a UTF-8 BOM like File.text() does", async () => {
+    const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode("Date")]);
+    expect(await readCsvText(new Blob([bytes]))).toBe("Date");
+  });
+
+  it("rejects Latin-1 instead of turning é into U+FFFD", async () => {
+    const latin1 = new Uint8Array([...new TextEncoder().encode("Caf"), 0xe9]);
+    expect(await readCsvText(new Blob([latin1]))).toBeNull();
   });
 });

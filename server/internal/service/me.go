@@ -209,9 +209,7 @@ func (s *MeService) SoftDelete(ctx context.Context, userID uuid.UUID) error {
 	// Random 32-byte sentinel for fields we never want to match against a
 	// real user or to decrypt cleanly again.
 	scrambled := make([]byte, 32)
-	if _, err := rand.Read(scrambled); err != nil {
-		return err
-	}
+	rand.Read(scrambled) // never fails (Go 1.24+)
 
 	if err := s.users.SoftDelete(ctx, userID, tombstone, scrambled, scrambled, "!deleted:"+u.ID.String()); err != nil {
 		return err

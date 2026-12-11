@@ -28,6 +28,10 @@ func New(s *handlers.Server) http.Handler {
 	requireAdmin := mw.RequireAdmin(s.Users)
 	authLimit := mw.LoginRateLimiter(s.Cfg.AuthRateLimitPerMin, ip)
 	setupLimit := mw.SetupRateLimiter(ip)
+	crossOrigin, err := mw.CrossOrigin(s.Cfg.WebOrigin, strings.Join(s.Cfg.CapacitorOrigins, ","))
+	if err != nil {
+		panic("server: " + err.Error())
+	}
 
 	// add registers a handler under an optional per-route middleware stack.
 	add := func(pattern string, h http.HandlerFunc, mws ...mw.Middleware) {
@@ -54,8 +58,9 @@ func New(s *handlers.Server) http.Handler {
 	add("POST /v1/auth/token", s.IssueToken, authLimit)
 	// Refresh + revoke are public (they authenticate via the refresh token
 	// itself) and not rate-limited so a client can always rotate or log out.
-	mux.HandleFunc("POST /v1/auth/refresh", s.RefreshToken)
-	mux.HandleFunc("POST /v1/auth/token/revoke", s.RevokeToken)
+	// They are the only cookie-authenticated routes, so they get CSRF checks.
+	add("POST /v1/auth/refresh", s.RefreshToken, crossOrigin)
+	add("POST /v1/auth/token/revoke", s.RevokeToken, crossOrigin)
 
 	// Authenticated endpoints.
 	add("GET /v1/me", s.Me, requireSession)

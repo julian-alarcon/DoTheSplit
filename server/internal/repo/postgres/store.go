@@ -63,8 +63,8 @@ func resolve(pool *pgxpool.Pool, tx repo.Tx) dbtx {
 // isUniqueViolation reports whether err is a Postgres unique-constraint
 // violation (SQLSTATE 23505), which the repos map to repo.ErrConflict.
 func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == "23505"
 }
 
 // Store is the pgx-backed repo.Store. It holds the request pool and one

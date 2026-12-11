@@ -9,6 +9,8 @@ import { useRouter } from "vue-router";
 import {
   commitFullImport,
   csvTooLarge,
+  CSV_NOT_UTF8,
+  readCsvText,
   firstCsvCurrency,
   groupNameFromFilename,
   memberNamesFromCsv,
@@ -63,7 +65,11 @@ async function onPick(e: Event) {
     pickError.value = "File must have a .csv extension.";
     return;
   }
-  const text = await file.text();
+  const text = await readCsvText(file);
+  if (text === null) {
+    pickError.value = CSV_NOT_UTF8;
+    return;
+  }
   if (!text.trim()) {
     pickError.value = "File is empty.";
     return;

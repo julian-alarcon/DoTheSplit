@@ -142,12 +142,12 @@ emails when the matching flag is true **and** SMTP is configured. While SMTP is
 unconfigured, notifications are not queued at all, so no stale backlog goes out
 once it is set up. Three events:
 
-- `notify_recurring_run`: a recurring expense was materialized in one of my
+- `notifyRecurringRun`: a recurring expense was materialized in one of my
   groups. The email lists the total, payer, date, **your share** (or that you
   are not part of the split) and a link to the group. After downtime, missed
   runs are all materialized but only the latest one is emailed.
-- `notify_settlement`: a settlement was recorded in one of my groups.
-- `notify_group_added`: I was added to a new group.
+- `notifySettlement`: a settlement was recorded in one of my groups.
+- `notifyGroupAdded`: I was added to a new group.
 
 ## Themes & PWA
 
@@ -175,7 +175,7 @@ they match literally. Two optional filters narrow the set:
 - **Category** (single-select): restricts hits to expenses in that category
   and excludes settlements entirely (settlements have no category).
 
-The response carries an `available_category_ids` list: the distinct
+The response carries an `availableCategoryIds` list: the distinct
 categories present in the unfiltered result set for the current `q` + group
 scope, so the category picker only offers categories that actually have
 matches. The list is computed independently of the active category filter so
@@ -202,7 +202,7 @@ move ledgers in and out of the app without lock-in.
   skips the extra columns) and the dothesplit importer (which reads them).
 - **DoTheSplit import** at `/import/dothesplit` is the inverse of the
   exporter: same dry-run/commit flow as the Splitwise importer, but the
-  parser honors the extra columns - second-precision `incurred_at` from
+  parser honors the extra columns - second-precision `incurredAt` from
   `Date + Time`, explicit `Payer` (overrides sign-based payer inference),
   and `Notes` round-trip into `expense.notes`. `Created` / `CreatedBy` are
   surfaced in the preview as provenance but not stored: the new group has

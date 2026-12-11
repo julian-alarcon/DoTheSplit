@@ -44,10 +44,10 @@ More importers (Tricount and friends) will land behind the same
 
 | Splitwise column | DoTheSplit field                                         |
 |------------------|----------------------------------------------------------|
-| `Date`           | `incurred_at` (parsed as `YYYY-MM-DD`)                   |
+| `Date`           | `incurredAt` (parsed as `YYYY-MM-DD`)                    |
 | `Description`    | `description` (suffixed `[k/K]` for multi-payer rows)    |
 | `Category`       | category, mapped to the closest seeded label (see below) |
-| `Cost`           | `amount_cents`                                           |
+| `Cost`           | `amountCents`                                            |
 | `Currency`       | per-expense currency                                     |
 | `<UserN>`        | signed cents net balance change for user N               |
 
@@ -164,7 +164,7 @@ Splitwise format drops:
 
 | Column      | What it is                                                                          |
 |-------------|-------------------------------------------------------------------------------------|
-| `Time`      | RFC 3339 time component of `incurred_at` / `settled_at` in UTC (`HH:MM:SSZ`).      |
+| `Time`      | RFC 3339 time component of `incurredAt` / `settledAt` in UTC (`HH:MM:SSZ`).        |
 | `Payer`     | Display name of the payer (or settlement sender). Bypasses sign-based inference.   |
 | `Notes`     | Free-form `expense.notes` field. Empty for settlements.                            |
 | `Created`   | RFC 3339 timestamp of when the row was first written in DoTheSplit.                |
@@ -191,8 +191,8 @@ columns degrade gracefully to "no time / no explicit payer / no notes").
 
 What the dothesplit importer reads from the extra columns:
 
-- `Time`: combined with `Date` to populate `incurred_at` /
-  `settled_at` to the second. The Splitwise importer rounds to
+- `Time`: combined with `Date` to populate `incurredAt` /
+  `settledAt` to the second. The Splitwise importer rounds to
   midnight; this one does not.
 - `Payer`: the named payer wins over the sign-based inference. This
   matters for rows where multiple members have non-zero sign (the
@@ -201,7 +201,7 @@ What the dothesplit importer reads from the extra columns:
 - `Notes`: round-trips into `expense.notes`. Empty for settlements.
 - `Created` / `CreatedBy`: shown in the preview as provenance, not
   stored. The new group has fresh audit columns with the importing
-  user as `created_by`.
+  user as `createdBy`.
 
 The legacy Splitwise importer also accepts dothesplit-shaped files
 (it skips the optional columns), so you can re-import an exported
@@ -214,10 +214,10 @@ Exporting a group, then re-importing the file via `/import/dothesplit`,
 produces a fresh group whose:
 
 - balances match the source group's balances exactly,
-- expenses preserve description, amount, payer, notes, and `incurred_at`
+- expenses preserve description, amount, payer, notes, and `incurredAt`
   to the second,
-- settlements preserve from / to / amount / note / `settled_at`.
+- settlements preserve from / to / amount / note / `settledAt`.
 
-The new group has fresh `created_at` / `created_by` per row (the
+The new group has fresh `createdAt` / `createdBy` per row (the
 importing user is the new creator), and member emails come from the
 mapping you supplied at commit time, not from the file.

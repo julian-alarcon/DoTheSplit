@@ -1,5 +1,43 @@
 # Changelog
 
+## [1.4.0](https://github.com/julian-alarcon/DoTheSplit/compare/v1.3.0...v1.4.0) (2026-12-11)
+
+
+### Features
+
+* **api:** camelCase wire format and step-up header on DELETE ([c67acfc](https://github.com/julian-alarcon/DoTheSplit/commit/c67acfc464c15536916c024b6bc57c818438e064))
+* **api:** document every error response and bound all request inputs in the OpenAPI spec ([37a7878](https://github.com/julian-alarcon/DoTheSplit/commit/37a78789ac4d1f9e9c227043e2a4b4756c1224a7))
+* **api:** enforce the OpenAPI contract on incoming requests ([5bbf70e](https://github.com/julian-alarcon/DoTheSplit/commit/5bbf70eefd3b80a91eb62e298531d24722d82ef5))
+* **api:** OpenAPI contract tests, request validation, input bounds and vacuum lint ([244409f](https://github.com/julian-alarcon/DoTheSplit/commit/244409ff0c3b002210170844fa641b39a13ca7f8))
+* **api:** switch the wire format to camelCase and take DELETE step-up passwords in a header ([c5c74a6](https://github.com/julian-alarcon/DoTheSplit/commit/c5c74a65918f12687be4a774f1bc72ab26f0309b))
+* **auth:** send RateLimit-* headers and Retry-After from the rate limiter ([bdbf402](https://github.com/julian-alarcon/DoTheSplit/commit/bdbf40215bc7b522922faaaa494d70fdecd863b6))
+* **notifications:** richer recurring-run emails, no catch-up floods, skip when SMTP is unconfigured ([1cbb945](https://github.com/julian-alarcon/DoTheSplit/commit/1cbb945c6c76956a2ee518b526cda6e555fde9ce))
+
+
+### Bug Fixes
+
+* **admin:** stop admin group delete from failing with 500 on the audit insert ([af1b2f2](https://github.com/julian-alarcon/DoTheSplit/commit/af1b2f2c26ced0c7fd7b206e15246d78e25173de))
+* **api:** reject duplicate, wrong-case and invalid UTF-8 JSON keys and require exp on access tokens ([302768f](https://github.com/julian-alarcon/DoTheSplit/commit/302768f8e6c46938d07448a866c4008898622575))
+* **api:** strict JSON bodies via encoding/json/v2 and require exp on access tokens ([a8b4da7](https://github.com/julian-alarcon/DoTheSplit/commit/a8b4da73a3f74c8d77fff4306546eaa49ee7b368))
+* **auth:** reject cross-origin requests to the cookie-authenticated refresh and revoke endpoints ([f726dea](https://github.com/julian-alarcon/DoTheSplit/commit/f726dea7246ebcd21b3444c75c87390e252fcf50))
+* CSRF check on refresh cookie endpoints, reject non-UTF-8 CSV, rand.Read cleanup ([179235f](https://github.com/julian-alarcon/DoTheSplit/commit/179235fe19baed70a8a15c3538d8a843934c92d9))
+* **deps:** update module github.com/golang-jwt/jwt/v5 to v5.4.0 ([f08408f](https://github.com/julian-alarcon/DoTheSplit/commit/f08408f0550fec790e932dba64da65404661614a))
+* **deps:** update module github.com/golang-jwt/jwt/v5 to v5.4.0 ([423c47d](https://github.com/julian-alarcon/DoTheSplit/commit/423c47d9ea4dbad1633f755adfd04802e66f46af))
+* **deps:** update module github.com/jackc/pgx/v5 to v5.13.0 ([a2bc5e0](https://github.com/julian-alarcon/DoTheSplit/commit/a2bc5e07e279fa4d15b967687c1da08262c22391))
+* **deps:** update module github.com/jackc/pgx/v5 to v5.13.0 ([6d3a047](https://github.com/julian-alarcon/DoTheSplit/commit/6d3a04778e3d54b5bf5ce0a6a399ec953a0c18e6))
+* **deps:** update module github.com/oapi-codegen/runtime to v1.10.0 ([c355926](https://github.com/julian-alarcon/DoTheSplit/commit/c355926819d798cb5f062e1374ea4a0d4d0d3d0c))
+* **deps:** update module github.com/oapi-codegen/runtime to v1.10.0 ([2e7cfdc](https://github.com/julian-alarcon/DoTheSplit/commit/2e7cfdc794bd7b1710bfd7f46f76f8688e97c08b))
+* **deps:** update module golang.org/x/crypto to v0.60.0 ([15e4a12](https://github.com/julian-alarcon/DoTheSplit/commit/15e4a12547da9441938ccf3d0a49805824353bcf))
+* **deps:** update module golang.org/x/crypto to v0.60.0 ([781a12d](https://github.com/julian-alarcon/DoTheSplit/commit/781a12d53fa3213f2f0f6c4ba27567930d43fb65))
+* **deps:** update module modernc.org/sqlite to v1.64.0 ([b67ce03](https://github.com/julian-alarcon/DoTheSplit/commit/b67ce032773a38251db154989e46fea352054a65))
+* **deps:** update testcontainers-go monorepo to v0.45.0 ([e285393](https://github.com/julian-alarcon/DoTheSplit/commit/e28539341e034fafe2b1690faa4abf3de3426c22))
+* **deps:** update testcontainers-go monorepo to v0.45.0 ([c15386b](https://github.com/julian-alarcon/DoTheSplit/commit/c15386b1a923c786f2b9bcaab40eb1c9dda89edd))
+* **frontend:** default date pickers to the local date instead of the UTC date ([580c0df](https://github.com/julian-alarcon/DoTheSplit/commit/580c0df19b1d1314a68bd884882c7389e4f339e9))
+* **frontend:** default date pickers to the local date instead of the UTC date ([bc13820](https://github.com/julian-alarcon/DoTheSplit/commit/bc1382060e6bcee6f1712686868b6654ef0a6f9b))
+* **import:** reject non-UTF-8 CSV files instead of importing garbled text ([8d18364](https://github.com/julian-alarcon/DoTheSplit/commit/8d1836411a938374370e9517f3bdb834261e0c2e))
+* **web:** show save results in group settings sections and focus the search field ([fe94e61](https://github.com/julian-alarcon/DoTheSplit/commit/fe94e613fb44f00a4f8a486953c052b9a64ae52b))
+* **web:** show save results in group settings sections and focus the search field ([69634b1](https://github.com/julian-alarcon/DoTheSplit/commit/69634b1e2092447a583385f5f0af3d2e43438c65))
+
 ## [1.3.0](https://github.com/julian-alarcon/DoTheSplit/compare/v1.2.0...v1.3.0) (2026-12-10)
 
 

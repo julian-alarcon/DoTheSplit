@@ -38,8 +38,8 @@
       "groupName": "go toolchain"
     },
     {
-      "description": "Move every Node pin together: frontend/.nvmrc (read by CI), the node build image and mise.toml",
-      "matchManagers": ["nvm", "dockerfile", "mise"],
+      "description": "Move every Node pin together: mise.toml (read by CI and mise) and the node build image",
+      "matchManagers": ["dockerfile", "mise"],
       "matchDepNames": ["node"],
       "groupName": "node"
     },

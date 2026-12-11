@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestRateLimitIgnoresForgedXFF proves the auth limiter can't be bypassed by
@@ -23,18 +21,24 @@ func TestRateLimitIgnoresForgedXFF(t *testing.T) {
 	for i := range 12 {
 		req, err := http.NewRequest(http.MethodPost, base+"/v1/auth/token",
 			strings.NewReader(`{"email":"nobody@test.dev","password":"wrongpassword"}`))
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Forwarded-For", fmt.Sprintf("203.0.113.%d", i+1))
 		resp, err := testHTTPClient.Do(req)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		_ = resp.Body.Close()
 		if resp.StatusCode == http.StatusTooManyRequests {
 			got429 = true
 			break
 		}
 	}
-	require.True(t, got429, "rate limiter should trip despite rotating X-Forwarded-For")
+	if !got429 {
+		t.Fatalf("rate limiter should trip despite rotating X-Forwarded-For: got429 = false, want true")
+	}
 }
 
 // TestRequestBodyTooLarge proves the global MaxBodyBytes cap rejects an
@@ -48,10 +52,16 @@ func TestRequestBodyTooLarge(t *testing.T) {
 	body := []byte(`{"email":"big@test.dev","password":"` + string(huge) + `"}`)
 
 	req, err := http.NewRequest(http.MethodPost, base+"/v1/auth/token", bytes.NewReader(body))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := testHTTPClient.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	defer func() { _ = resp.Body.Close() }()
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 }

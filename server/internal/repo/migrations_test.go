@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	tcpg "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -25,22 +24,30 @@ func TestMigrationRoundTrip(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 
-	ctx := context.Background()
+	ctx := t.Context()
 	pool, _ := startPG(ctx, t)
 
 	up := readMigrationsFiltered(t, ".up.sql", false)
 	down := readMigrationsFiltered(t, ".down.sql", true)
 
-	require.NotEmpty(t, up, "no .up.sql files found")
-	require.Equal(t, len(up), len(down), "every up migration needs a matching down")
+	if len(up) == 0 {
+		t.Fatalf("no .up.sql files found: up is empty, want non-empty")
+	}
+	if got, want := len(down), len(up); got != want {
+		t.Fatalf("every up migration needs a matching down: len(down) = %v, want %v", got, want)
+	}
 
 	for _, sql := range up {
 		_, err := pool.Exec(ctx, sql)
-		require.NoError(t, err, "applying up migration")
+		if err != nil {
+			t.Fatalf("applying up migration: unexpected error: %v", err)
+		}
 	}
 	for _, sql := range down {
 		_, err := pool.Exec(ctx, sql)
-		require.NoError(t, err, "applying down migration")
+		if err != nil {
+			t.Fatalf("applying down migration: unexpected error: %v", err)
+		}
 	}
 	// Schema must be empty after down.
 	var n int
@@ -48,14 +55,20 @@ func TestMigrationRoundTrip(t *testing.T) {
 		SELECT count(*) FROM information_schema.tables
 		WHERE table_schema = 'public'
 	`).Scan(&n)
-	require.NoError(t, err)
-	require.Equal(t, 0, n, "down migrations must drop all tables")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("down migrations must drop all tables: n = %v, want %v", n, 0)
+	}
 
 	// Re-apply ups: catches down migrations that don't drop everything they
 	// should (causing the second up to fail with "relation already exists").
 	for _, sql := range up {
 		_, err := pool.Exec(ctx, sql)
-		require.NoError(t, err, "re-applying up after down")
+		if err != nil {
+			t.Fatalf("re-applying up after down: unexpected error: %v", err)
+		}
 	}
 }
 
@@ -68,12 +81,14 @@ func TestGroupDeleteCascades(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 
-	ctx := context.Background()
+	ctx := t.Context()
 	pool, _ := startPG(ctx, t)
 
 	for _, sql := range readMigrationsFiltered(t, ".up.sql", false) {
 		_, err := pool.Exec(ctx, sql)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 	}
 
 	// Seed two users, one group, one expense (with one split + one revision),
@@ -83,37 +98,49 @@ func TestGroupDeleteCascades(t *testing.T) {
 	exec := func(sql string, args ...any) {
 		t.Helper()
 		_, err := pool.Exec(ctx, sql, args...)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 	}
 
 	var alice, bob string
-	require.NoError(t, pool.QueryRow(ctx, `
+	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (display_name, email_hash, email_encrypted, password_hash)
 		VALUES ('Alice', $1, $2, 'argon2id$dummy') RETURNING id
-	`, []byte("hash-a"), []byte("enc-a")).Scan(&alice))
-	require.NoError(t, pool.QueryRow(ctx, `
+	`, []byte("hash-a"), []byte("enc-a")).Scan(&alice); err != nil {
+		t.Fatalf("pool.QueryRow(...).Scan: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (display_name, email_hash, email_encrypted, password_hash)
 		VALUES ('Bob',   $1, $2, 'argon2id$dummy') RETURNING id
-	`, []byte("hash-b"), []byte("enc-b")).Scan(&bob))
+	`, []byte("hash-b"), []byte("enc-b")).Scan(&bob); err != nil {
+		t.Fatalf("pool.QueryRow(...).Scan: %v", err)
+	}
 
 	var group string
-	require.NoError(t, pool.QueryRow(ctx, `
+	if err := pool.QueryRow(ctx, `
 		INSERT INTO groups (name, created_by, default_currency)
 		VALUES ('Trip', $1, 'EUR') RETURNING id
-	`, alice).Scan(&group))
+	`, alice).Scan(&group); err != nil {
+		t.Fatalf("pool.QueryRow(...).Scan: %v", err)
+	}
 	exec(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, group, alice)
 	exec(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, group, bob)
 
 	var category string
-	require.NoError(t, pool.QueryRow(ctx, `
+	if err := pool.QueryRow(ctx, `
 		SELECT id FROM categories LIMIT 1
-	`).Scan(&category))
+	`).Scan(&category); err != nil {
+		t.Fatalf("pool.QueryRow(...).Scan: %v", err)
+	}
 
 	var expense string
-	require.NoError(t, pool.QueryRow(ctx, `
+	if err := pool.QueryRow(ctx, `
 		INSERT INTO expenses (group_id, payer_id, created_by, category_id, amount_cents, currency, description, incurred_at)
 		VALUES ($1, $2, $2, $3, 1000, 'EUR', 'dinner', now()) RETURNING id
-	`, group, alice, category).Scan(&expense))
+	`, group, alice, category).Scan(&expense); err != nil {
+		t.Fatalf("pool.QueryRow(...).Scan: %v", err)
+	}
 	exec(`INSERT INTO splits (expense_id, user_id, share_cents) VALUES ($1, $2, 500), ($1, $3, 500)`, expense, alice, bob)
 	exec(`
 		INSERT INTO expense_revisions (expense_id, edited_by, field, old_value, new_value)
@@ -167,16 +194,24 @@ func startPG(ctx context.Context, t *testing.T) (*pgxpool.Pool, testcontainers.C
 				WithOccurrence(2).WithStartupTimeout(60*time.Second),
 		),
 	)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	dsn, err := pgc.ConnectionString(ctx, "sslmode=disable")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	cfg, err := pgxpool.ParseConfig(dsn)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	cfg.MaxConns = 8
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	t.Cleanup(func() {
 		pool.Close()
@@ -191,10 +226,14 @@ func startPG(ctx context.Context, t *testing.T) (*pgxpool.Pool, testcontainers.C
 func readMigrationsFiltered(t *testing.T, suffix string, reverse bool) []string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
-	require.True(t, ok)
+	if !ok {
+		t.Fatalf("ok = false, want true")
+	}
 	dir := filepath.Join(filepath.Dir(file), "..", "..", "migrations")
 	entries, err := os.ReadDir(dir)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	var names []string
 	for _, e := range entries {
@@ -211,7 +250,9 @@ func readMigrationsFiltered(t *testing.T, suffix string, reverse bool) []string 
 	out := make([]string, 0, len(names))
 	for _, n := range names {
 		b, err := os.ReadFile(filepath.Join(dir, n))
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		out = append(out, string(b))
 	}
 	return out
@@ -220,6 +261,10 @@ func readMigrationsFiltered(t *testing.T, suffix string, reverse bool) []string 
 func mustCount(t *testing.T, pool *pgxpool.Pool, ctx context.Context, want int, sql string, args ...any) {
 	t.Helper()
 	var got int
-	require.NoError(t, pool.QueryRow(ctx, sql, args...).Scan(&got))
-	require.Equal(t, want, got, sql)
+	if err := pool.QueryRow(ctx, sql, args...).Scan(&got); err != nil {
+		t.Fatalf("pool.QueryRow(ctx, sql, args...).Scan(&got): %v", err)
+	}
+	if got != want {
+		t.Fatalf("%s: got = %v, want %v", sql, got, want)
+	}
 }

@@ -3,8 +3,6 @@ package server_test
 import (
 	"net/http"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestGroupAuthzNegativeMatrix asserts that a registered, authenticated
@@ -34,7 +32,9 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 		"name":             "Private",
 		"default_currency": "EUR",
 	}, ownerCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 
 	// Add a second member to the owner's group so split has 2 users.
@@ -42,15 +42,21 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members", map[string]any{
 		"email": "second@test.dev",
 	}, ownerCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	_ = secondCookie
 
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, ownerCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	categoryID := cats[0]["id"].(string)
 
 	resp, secondUser := request(t, "GET", base+"/v1/me", nil, secondCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	secondUserID := secondUser["id"].(string)
 
 	resp, expense := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -64,7 +70,9 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 			{"user_id": secondUserID},
 		},
 	}, ownerCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, expense)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", expense, resp.StatusCode, http.StatusCreated)
+	}
 	expenseID := expense["id"].(string)
 
 	// Settled by second member; the API infers from_user from the session.
@@ -72,7 +80,9 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 		"to_user_id":   owner["id"],
 		"amount_cents": 500,
 	}, secondCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, settlement)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", settlement, resp.StatusCode, http.StatusCreated)
+	}
 	settlementID := settlement["id"].(string)
 
 	resp, recurring := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
@@ -85,7 +95,9 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 		"cadence":      "monthly",
 		"next_run_at":  "2030-01-01T12:00:00Z",
 	}, ownerCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, recurring)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", recurring, resp.StatusCode, http.StatusCreated)
+	}
 	recurringID := recurring["id"].(string)
 
 	_ = other // available if a future check needs the user's id
@@ -149,10 +161,9 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			resp, body := request(t, tc.method, base+tc.path, tc.body, otherCookie)
-			require.Truef(t,
-				resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusNotFound,
-				"%s %s by non-member must be 403 or 404, got %d body=%v",
-				tc.method, tc.path, resp.StatusCode, body)
+			if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusNotFound {
+				t.Fatalf("%s %s by non-member must be 403 or 404, got %d body=%v", tc.method, tc.path, resp.StatusCode, body)
+			}
 		})
 	}
 
@@ -166,7 +177,9 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 			"/v1/expenses/" + expenseID,
 		} {
 			resp, _ := request(t, "GET", base+path, nil, nil)
-			require.Equal(t, http.StatusUnauthorized, resp.StatusCode, "GET %s anon", path)
+			if resp.StatusCode != http.StatusUnauthorized {
+				t.Fatalf("GET %s anon: resp.StatusCode = %v, want %v", path, resp.StatusCode, http.StatusUnauthorized)
+			}
 		}
 	})
 }

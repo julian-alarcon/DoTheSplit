@@ -3,9 +3,8 @@ package server_test
 import (
 	"maps"
 	"net/http"
+	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestStrictJSONRejectsUnknownFields asserts the contract documented in
@@ -34,16 +33,22 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 		"name":             "Trip",
 		"default_currency": "EUR",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members", map[string]any{
 		"email": "bob@test.dev",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	categoryID := cats[0]["id"].(string)
 
 	resp, expense := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -57,14 +62,18 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			{"user_id": bob["id"]},
 		},
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, expense)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", expense, resp.StatusCode, http.StatusCreated)
+	}
 	expenseID := expense["id"].(string)
 
 	resp, settlement := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
 		"to_user_id":   bob["id"],
 		"amount_cents": 100,
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, settlement)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", settlement, resp.StatusCode, http.StatusCreated)
+	}
 	settlementID := settlement["id"].(string)
 
 	cases := []struct {
@@ -407,14 +416,15 @@ func TestStrictJSONRejectsUnknownFields(t *testing.T) {
 			body[tc.extraField] = "smuggled"
 
 			resp, out := request(t, tc.method, base+tc.path, body, tc.auth)
-			require.Equal(t, http.StatusBadRequest, resp.StatusCode,
-				"%s %s with unknown field %q must be 400, got %d body=%v",
-				tc.method, tc.path, tc.extraField, resp.StatusCode, out)
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Fatalf("%s %s with unknown field %q must be 400, got %d body=%v: resp.StatusCode = %v, want %v", tc.method, tc.path, tc.extraField, resp.StatusCode, out, resp.StatusCode, http.StatusBadRequest)
+			}
 			// A 400 alone is not proof: some endpoints also 400 on a bad
 			// code. The strict decoder names the rejected field.
 			msg, _ := out["message"].(string)
-			require.Contains(t, msg, `unknown field "`+tc.extraField+`"`,
-				"%s %s must reject the unknown field itself, got body=%v", tc.method, tc.path, out)
+			if !strings.Contains(msg, `unknown field "`+tc.extraField+`"`) {
+				t.Fatalf("%s %s must reject the unknown field itself, got body=%v: msg = %q, want it to contain %v", tc.method, tc.path, out, msg, `unknown field "`+tc.extraField+`"`)
+			}
 		})
 	}
 }

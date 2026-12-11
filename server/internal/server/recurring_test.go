@@ -1,14 +1,12 @@
 package server_test
 
 import (
-	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 
 	"github.com/julian-alarcon/dothesplit/server/internal/service"
 )
@@ -33,19 +31,27 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 		"name":             "House",
 		"default_currency": "EUR",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members", map[string]any{
 		"email": "bob@test.dev",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 	_ = bob
 
 	// Pick any seeded category.
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.NotEmpty(t, cats)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(cats) == 0 {
+		t.Fatalf("cats is empty, want non-empty")
+	}
 	categoryID := cats[0]["id"].(string)
 
 	// Schedule a daily template due 30 seconds ago. Tick() filters on
@@ -65,33 +71,55 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 		"cadence":     "daily",
 		"next_run_at": dueAt.Format(time.RFC3339),
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, body)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
+	}
 	templateID := body["id"].(string)
 
 	// Run the worker's tick path directly. The in-process worker calls exactly
 	// this method on each tick.
-	created, err := ts.recurringSvc.Tick(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, 1, created, "tick must materialize the one due template")
+	created, err := ts.recurringSvc.Tick(t.Context())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if created != 1 {
+		t.Fatalf("tick must materialize the one due template: created = %v, want %v", created, 1)
+	}
 
 	// Exactly one expense exists for the group.
 	resp, items := requestList(t, "GET", base+"/v1/groups/"+groupID+"/expenses", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, items, 1, "tick materialized expense should be visible via /expenses")
-	require.EqualValues(t, 1000, items[0]["amount_cents"])
-	require.Equal(t, "Rent", items[0]["description"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(items) != 1 {
+		t.Fatalf("tick materialized expense should be visible via /expenses: len(items) = %d, want %d", len(items), 1)
+	}
+	if got, ok := items[0]["amount_cents"].(float64); !ok || got != 1000 {
+		t.Fatalf(`items[0]["amount_cents"] = %v, want %v`, items[0]["amount_cents"], 1000)
+	}
+	if items[0]["description"] != "Rent" {
+		t.Fatalf(`items[0]["description"] = %v, want %v`, items[0]["description"], "Rent")
+	}
 
 	// next_run_at must have advanced by exactly one cadence step (24h).
-	nextRun, err := ts.raw().RecurringNextRun(context.Background(), templateID)
-	require.NoError(t, err)
+	nextRun, err := ts.raw().RecurringNextRun(t.Context(), templateID)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	advance := nextRun.Sub(dueAt)
-	require.InDelta(t, 24*time.Hour, advance, float64(time.Second), "daily cadence must advance by 24h")
+	if math.Abs(float64(24*time.Hour)-float64(advance)) > float64(time.Second) {
+		t.Fatalf("daily cadence must advance by 24h: advance = %v, want %v ± %v", advance, 24*time.Hour, float64(time.Second))
+	}
 
 	// Idempotency: ticking again immediately materializes nothing because
 	// next_run_at is now in the future.
-	created, err = ts.recurringSvc.Tick(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, 0, created, "second tick in the same window must be a no-op")
+	created, err = ts.recurringSvc.Tick(t.Context())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if created != 0 {
+		t.Fatalf("second tick in the same window must be a no-op: created = %v, want %v", created, 0)
+	}
 }
 
 // TestRecurringTickCadenceVariants asserts that each supported cadence
@@ -110,11 +138,15 @@ func TestRecurringTickCadenceVariants(t *testing.T) {
 		"name":             "Solo",
 		"default_currency": "EUR",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	categoryID := cats[0]["id"].(string)
 
 	// Use a fixed past date that does not span a DST transition in any
@@ -146,17 +178,26 @@ func TestRecurringTickCadenceVariants(t *testing.T) {
 				"cadence":      tc.cadence,
 				"next_run_at":  due.Format(time.RFC3339),
 			}, aCookie)
-			require.Equal(t, http.StatusCreated, resp.StatusCode, body)
+			if resp.StatusCode != http.StatusCreated {
+				t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
+			}
 			templateID := body["id"].(string)
 
-			created, err := ts.recurringSvc.Tick(context.Background())
-			require.NoError(t, err)
-			require.GreaterOrEqual(t, created, 1)
+			created, err := ts.recurringSvc.Tick(t.Context())
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if created < 1 {
+				t.Fatalf("created = %v, want >= %v", created, 1)
+			}
 
-			nextRun, err := ts.raw().RecurringNextRun(context.Background(), templateID)
-			require.NoError(t, err)
-			require.True(t, nextRun.UTC().Equal(tc.delta(due)),
-				"%s: expected %s, got %s", tc.cadence, tc.delta(due), nextRun.UTC())
+			nextRun, err := ts.raw().RecurringNextRun(t.Context(), templateID)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !nextRun.UTC().Equal(tc.delta(due)) {
+				t.Fatalf("%s: expected %s, got %s: nextRun.UTC().Equal(tc.delta(due)) = false, want true", tc.cadence, tc.delta(due), nextRun.UTC())
+			}
 		})
 	}
 }
@@ -171,18 +212,22 @@ func TestRecurringTickIsolatesFailingTemplate(t *testing.T) {
 	}
 	ts := setup(t)
 	base := ts.srv.URL
-	ctx := context.Background()
+	ctx := t.Context()
 
 	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
 		"name":             "Solo",
 		"default_currency": "EUR",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	categoryID := cats[0]["id"].(string)
 
 	// The broken template is due first so it is processed before the good one.
@@ -198,37 +243,65 @@ func TestRecurringTickIsolatesFailingTemplate(t *testing.T) {
 			"cadence":      "daily",
 			"next_run_at":  due.Format(time.RFC3339),
 		}, aCookie)
-		require.Equal(t, http.StatusCreated, resp.StatusCode, body)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
+		}
 		return body["id"].(string)
 	}
 	brokenDue := time.Now().Add(-2 * time.Minute).UTC().Truncate(time.Second)
 	brokenID := create("Broken", brokenDue)
 	goodID := create("Good", time.Now().Add(-1*time.Minute).UTC())
-	require.NoError(t, ts.raw().BreakRecurringTemplate(ctx, brokenID))
+	if err := ts.raw().BreakRecurringTemplate(ctx, brokenID); err != nil {
+		t.Fatalf("ts.raw().BreakRecurringTemplate(ctx, brokenID): %v", err)
+	}
 
 	created, err := ts.recurringSvc.Tick(ctx)
-	require.Equal(t, 1, created, "the healthy template must still materialize")
-	require.True(t, errors.Is(err, service.ErrRecurringSkipped), "skipped template must be reported: %v", err)
-	require.ErrorContains(t, err, brokenID)
+	if created != 1 {
+		t.Fatalf("the healthy template must still materialize: created = %v, want %v", created, 1)
+	}
+	if !errors.Is(err, service.ErrRecurringSkipped) {
+		t.Fatalf("skipped template must be reported: %v: errors.Is(err, service.ErrRecurringSkipped) = false, want true", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), brokenID) {
+		t.Fatalf("error = %v, want it to contain %q", err, brokenID)
+	}
 
 	// Only the good expense exists: the broken one's expense insert was undone.
 	resp, items := requestList(t, "GET", base+"/v1/groups/"+groupID+"/expenses", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, items, 1)
-	require.Equal(t, "Good", items[0]["description"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(items) != 1 {
+		t.Fatalf("len(items) = %d, want %d", len(items), 1)
+	}
+	if items[0]["description"] != "Good" {
+		t.Fatalf(`items[0]["description"] = %v, want %v`, items[0]["description"], "Good")
+	}
 
 	// The broken template did not advance, so it is retried next tick.
 	nextRun, err := ts.raw().RecurringNextRun(ctx, brokenID)
-	require.NoError(t, err)
-	require.True(t, nextRun.Equal(brokenDue), "broken template must stay due, got %s", nextRun)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !nextRun.Equal(brokenDue) {
+		t.Fatalf("broken template must stay due, got %s: nextRun.Equal(brokenDue) = false, want true", nextRun)
+	}
 	nextRun, err = ts.raw().RecurringNextRun(ctx, goodID)
-	require.NoError(t, err)
-	require.True(t, nextRun.After(time.Now()), "good template must advance")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !nextRun.After(time.Now()) {
+		t.Fatalf("good template must advance: nextRun.After(time.Now()) = false, want true")
+	}
 
 	// Next tick: the broken one fails again, nothing is double-materialized.
 	created, err = ts.recurringSvc.Tick(ctx)
-	require.Equal(t, 0, created)
-	require.True(t, errors.Is(err, service.ErrRecurringSkipped))
+	if created != 0 {
+		t.Fatalf("created = %v, want %v", created, 0)
+	}
+	if !errors.Is(err, service.ErrRecurringSkipped) {
+		t.Fatalf("errors.Is(err, service.ErrRecurringSkipped) = false, want true")
+	}
 }
 
 // recurringNotifyFixture registers Alice (payer, in the split, opted in), Bob
@@ -247,19 +320,27 @@ func recurringNotifyFixture(t *testing.T, ts *testStack) (string, func(due time.
 		"name":             "House",
 		"default_currency": "EUR",
 	}, aCookie)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 	for _, email := range []string{"bob@test.dev", "carol@test.dev"} {
 		resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members", map[string]any{"email": email}, aCookie)
-		require.Equal(t, http.StatusCreated, resp.StatusCode)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+		}
 	}
 	for _, c := range []*http.Cookie{aCookie, bCookie} {
 		resp, _ = request(t, "PATCH", base+"/v1/me/notifications", map[string]any{"notify_recurring_run": true}, c)
-		require.Equal(t, http.StatusOK, resp.StatusCode)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+		}
 	}
 
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, aCookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	categoryID := cats[0]["id"].(string)
 
 	create := func(due time.Time) string {
@@ -277,7 +358,9 @@ func recurringNotifyFixture(t *testing.T, ts *testStack) (string, func(due time.
 			"cadence":     "daily",
 			"next_run_at": due.Format(time.RFC3339),
 		}, aCookie)
-		require.Equal(t, http.StatusCreated, resp.StatusCode, body)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
+		}
 		return body["id"].(string)
 	}
 	return groupID, create
@@ -292,7 +375,9 @@ func bodyFor(t *testing.T, bodies []string, name string) string {
 			found = append(found, b)
 		}
 	}
-	require.Len(t, found, 1, "expected exactly one email for %s in %v", name, bodies)
+	if len(found) != 1 {
+		t.Fatalf("expected exactly one email for %s in %v: len(found) = %d, want %d", name, bodies, len(found), 1)
+	}
 	return found[0]
 }
 
@@ -304,35 +389,59 @@ func TestRecurringRunEmailsOptedInMembers(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, create := recurringNotifyFixture(t, ts)
 	configureSMTP(t, ts)
 
 	due := time.Now().Add(-1 * time.Minute).UTC()
 	create(due)
 	created, err := ts.recurringSvc.Tick(ctx)
-	require.NoError(t, err)
-	require.Equal(t, 1, created)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if created != 1 {
+		t.Fatalf("created = %v, want %v", created, 1)
+	}
 
 	bodies, err := ts.raw().OutboxBodies(ctx, "recurring_run")
-	require.NoError(t, err)
-	require.Len(t, bodies, 2, "Alice and Bob opted in; Carol did not")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("Alice and Bob opted in; Carol did not: len(bodies) = %d, want %d", len(bodies), 2)
+	}
 	for _, b := range bodies {
-		require.NotContains(t, b, "Hi Carol,")
+		if strings.Contains(b, "Hi Carol,") {
+			t.Fatalf("b = %q, want it not to contain %v", b, "Hi Carol,")
+		}
 	}
 
 	alice := bodyFor(t, bodies, "Alice")
-	require.Contains(t, alice, "Internet")
-	require.Contains(t, alice, "Total: 10.00 EUR")
-	require.Contains(t, alice, "Paid by: Alice")
-	require.Contains(t, alice, "Date: "+due.Format("2006-01-02"))
-	require.Contains(t, alice, "Your share: 5.00 EUR")
+	if !strings.Contains(alice, "Internet") {
+		t.Fatalf("alice = %q, want it to contain %v", alice, "Internet")
+	}
+	if !strings.Contains(alice, "Total: 10.00 EUR") {
+		t.Fatalf("alice = %q, want it to contain %v", alice, "Total: 10.00 EUR")
+	}
+	if !strings.Contains(alice, "Paid by: Alice") {
+		t.Fatalf("alice = %q, want it to contain %v", alice, "Paid by: Alice")
+	}
+	if !strings.Contains(alice, "Date: "+due.Format("2006-01-02")) {
+		t.Fatalf("alice = %q, want it to contain %v", alice, "Date: "+due.Format("2006-01-02"))
+	}
+	if !strings.Contains(alice, "Your share: 5.00 EUR") {
+		t.Fatalf("alice = %q, want it to contain %v", alice, "Your share: 5.00 EUR")
+	}
 	// The group link needs WEB_ORIGIN, which the harness leaves unset; it is
 	// covered by TestRenderRecurringRun.
 
 	bob := bodyFor(t, bodies, "Bob")
-	require.Contains(t, bob, "You are not part of this split.")
-	require.NotContains(t, bob, "Your share:")
+	if !strings.Contains(bob, "You are not part of this split.") {
+		t.Fatalf("bob = %q, want it to contain %v", bob, "You are not part of this split.")
+	}
+	if strings.Contains(bob, "Your share:") {
+		t.Fatalf("bob = %q, want it not to contain %v", bob, "Your share:")
+	}
 }
 
 // TestRecurringCatchUpRunsSendOneEmail pins that after downtime only a
@@ -343,7 +452,7 @@ func TestRecurringCatchUpRunsSendOneEmail(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, create := recurringNotifyFixture(t, ts)
 	configureSMTP(t, ts)
 
@@ -352,14 +461,22 @@ func TestRecurringCatchUpRunsSendOneEmail(t *testing.T) {
 	total := 0
 	for range 4 {
 		n, err := ts.recurringSvc.Tick(ctx)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		total += n
 	}
-	require.Equal(t, 3, total, "every missed run is still materialized")
+	if total != 3 {
+		t.Fatalf("every missed run is still materialized: total = %v, want %v", total, 3)
+	}
 
 	bodies, err := ts.raw().OutboxBodies(ctx, "recurring_run")
-	require.NoError(t, err)
-	require.Len(t, bodies, 2, "one email per opted-in member, for the latest run only")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("one email per opted-in member, for the latest run only: len(bodies) = %d, want %d", len(bodies), 2)
+	}
 }
 
 // TestRecurringRunNoEmailWithoutSMTP pins that notifications aren't queued
@@ -369,15 +486,23 @@ func TestRecurringRunNoEmailWithoutSMTP(t *testing.T) {
 		t.Skip("integration: needs Docker/testcontainers")
 	}
 	ts := setup(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, create := recurringNotifyFixture(t, ts)
 
 	create(time.Now().Add(-1 * time.Minute).UTC())
 	created, err := ts.recurringSvc.Tick(ctx)
-	require.NoError(t, err)
-	require.Equal(t, 1, created)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if created != 1 {
+		t.Fatalf("created = %v, want %v", created, 1)
+	}
 
 	bodies, err := ts.raw().OutboxBodies(ctx, "recurring_run")
-	require.NoError(t, err)
-	require.Empty(t, bodies)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(bodies) != 0 {
+		t.Fatalf("bodies = %v, want empty", bodies)
+	}
 }

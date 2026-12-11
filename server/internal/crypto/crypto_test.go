@@ -4,47 +4,69 @@ import (
 	"bytes"
 	"crypto/rand"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 func randomKey(t *testing.T) []byte {
 	t.Helper()
 	k := make([]byte, 32)
 	_, err := rand.Read(k)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	return k
 }
 
 func TestPasswordRoundTrip(t *testing.T) {
 	pepper := randomKey(t)
 	hash, err := HashPassword("correct horse battery staple", pepper)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	ok, err := VerifyPassword(hash, "correct horse battery staple", pepper)
-	require.NoError(t, err)
-	require.True(t, ok)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !ok {
+		t.Fatalf("ok = false, want true")
+	}
 
 	ok, err = VerifyPassword(hash, "wrong password", pepper)
-	require.NoError(t, err)
-	require.False(t, ok)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if ok {
+		t.Fatalf("ok = true, want false")
+	}
 }
 
 func TestEmailHashDeterministic(t *testing.T) {
 	c, err := NewEmailCipher(randomKey(t), randomKey(t))
-	require.NoError(t, err)
-	require.True(t, bytes.Equal(
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !bytes.Equal(
 		c.HashEmail("Alice@Example.com "),
 		c.HashEmail("alice@example.com"),
-	))
+	) {
+		t.Fatalf(`bytes.Equal( c.HashEmail("Alice@Example.com "), c.HashEmail("alice@example.com"), ) = false, want true`)
+	}
 }
 
 func TestEmailEncryptRoundTrip(t *testing.T) {
 	c, err := NewEmailCipher(randomKey(t), randomKey(t))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	blob, err := c.Encrypt("alice@example.com")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	got, err := c.Decrypt(blob)
-	require.NoError(t, err)
-	require.Equal(t, "alice@example.com", got)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != "alice@example.com" {
+		t.Fatalf("got = %q, want %q", got, "alice@example.com")
+	}
 }

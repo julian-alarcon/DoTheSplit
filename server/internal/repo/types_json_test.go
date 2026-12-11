@@ -2,10 +2,9 @@ package repo
 
 import (
 	jsonv2 "encoding/json/v2"
+	"reflect"
 	"testing"
 	"uuid"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestSplitTemplateStoredShape pins recurring_expenses.split_template: a zero
@@ -13,12 +12,18 @@ import (
 func TestSplitTemplateStoredShape(t *testing.T) {
 	id := uuid.MustParse("00000000-0000-0000-0000-0000000000aa")
 	b, err := jsonv2.Marshal([]SplitTemplateEntry{{UserID: id}, {UserID: id, Value: 250}})
-	require.NoError(t, err)
-	require.Equal(t,
-		`[{"user_id":"00000000-0000-0000-0000-0000000000aa"},{"user_id":"00000000-0000-0000-0000-0000000000aa","value":250}]`,
-		string(b))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(b) != `[{"user_id":"00000000-0000-0000-0000-0000000000aa"},{"user_id":"00000000-0000-0000-0000-0000000000aa","value":250}]` {
+		t.Fatalf("string(b) = %q, want %q", string(b), `[{"user_id":"00000000-0000-0000-0000-0000000000aa"},{"user_id":"00000000-0000-0000-0000-0000000000aa","value":250}]`)
+	}
 
 	var back []SplitTemplateEntry
-	require.NoError(t, jsonv2.Unmarshal(b, &back))
-	require.Equal(t, []SplitTemplateEntry{{UserID: id}, {UserID: id, Value: 250}}, back)
+	if err := jsonv2.Unmarshal(b, &back); err != nil {
+		t.Fatalf("jsonv2.Unmarshal(b, &back): %v", err)
+	}
+	if want := []SplitTemplateEntry{{UserID: id}, {UserID: id, Value: 250}}; !reflect.DeepEqual(back, want) {
+		t.Fatalf("back = %v, want %v", back, want)
+	}
 }

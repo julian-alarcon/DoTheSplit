@@ -1,12 +1,10 @@
 package server_test
 
 import (
-	"context"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 )
 
 // activityItems fetches the activity feed and returns the raw items slice.
@@ -17,7 +15,9 @@ func activityItems(t *testing.T, base, groupID, query string, cookie *http.Cooki
 		url += "?" + query
 	}
 	resp, body := request(t, "GET", url, nil, cookie)
-	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusOK)
+	}
 	items, _ := body["items"].([]any)
 	return items, body
 }
@@ -48,15 +48,21 @@ func TestActivityFeed(t *testing.T) {
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
 		"name": "Acts", "default_currency": "EUR",
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "act-b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// Two categories so we can assert a category change carries the new slug.
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	var groceriesID, trainID, trainSlug string
 	for _, c := range cats {
 		switch c["slug"] {
@@ -67,8 +73,12 @@ func TestActivityFeed(t *testing.T) {
 			trainSlug = c["slug"].(string)
 		}
 	}
-	require.NotEmpty(t, groceriesID)
-	require.NotEmpty(t, trainID)
+	if groceriesID == "" {
+		t.Fatalf("groceriesID is empty, want non-empty")
+	}
+	if trainID == "" {
+		t.Fatalf("trainID is empty, want non-empty")
+	}
 
 	// --- Expense lifecycle: create (A), update category (B), delete (A) ---
 	resp, exp := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -81,22 +91,30 @@ func TestActivityFeed(t *testing.T) {
 			{"user_id": alice["id"]}, {"user_id": bob["id"]},
 		},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, exp)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", exp, resp.StatusCode, http.StatusCreated)
+	}
 	expenseID := exp["id"].(string)
 
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+expenseID, map[string]any{
 		"category_id": trainID,
 	}, cookieB)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	// No-op update: same description it already has -> must NOT emit an event.
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+expenseID, map[string]any{
 		"description": "Groceries run",
 	}, cookieB)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	resp, _ = request(t, "DELETE", base+"/v1/expenses/"+expenseID, nil, cookieA)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	// --- Settlement lifecycle: create (B), update (A), delete (B) ---
 	resp, settle := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
@@ -104,39 +122,51 @@ func TestActivityFeed(t *testing.T) {
 		"amount_cents": 1500,
 		"note":         "payback",
 	}, cookieB)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, settle)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", settle, resp.StatusCode, http.StatusCreated)
+	}
 	settlementID := settle["id"].(string)
 
 	resp, _ = request(t, "PATCH", base+"/v1/settlements/"+settlementID, map[string]any{
 		"amount_cents": 1600,
 	}, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 
 	resp, _ = request(t, "DELETE", base+"/v1/settlements/"+settlementID, nil, cookieB)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
 
 	// --- The feed ---
 	items, body := activityItems(t, base, groupID, "", cookieA)
 	// 3 expense events + 3 settlement events; the no-op update emits nothing.
-	require.Len(t, items, 6, "expected exactly 6 events (no-op update must not count)")
+	if len(items) != 6 {
+		t.Fatalf("expected exactly 6 events (no-op update must not count): len(items) = %d, want %d", len(items), 6)
+	}
 
 	// Newest first: settlement.deleted is the last action taken.
 	got := actionsOf(items)
-	require.Equal(t, []string{
+	if want := []string{
 		"settlement.deleted",
 		"settlement.updated",
 		"settlement.created",
 		"expense.deleted",
 		"expense.updated",
 		"expense.created",
-	}, got)
+	}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got = %v, want %v", got, want)
+	}
 
 	// occurred_at strictly newest-first.
 	var lastAt string
 	for _, raw := range items {
 		at := raw.(map[string]any)["occurred_at"].(string)
 		if lastAt != "" {
-			require.True(t, at <= lastAt, "feed must be newest-first; %s after %s", at, lastAt)
+			if at > lastAt {
+				t.Fatalf("feed must be newest-first; %s after %s: at <= lastAt = false, want true", at, lastAt)
+			}
 		}
 		lastAt = at
 	}
@@ -149,36 +179,68 @@ func TestActivityFeed(t *testing.T) {
 
 	// expense.created: actor Alice, links to the expense, description intact.
 	created := byAction["expense.created"]
-	require.Equal(t, "expense", created["target_kind"])
-	require.Equal(t, expenseID, created["target_id"])
-	require.Equal(t, "Groceries run", created["description"])
-	require.Equal(t, alice["id"], created["actor"].(map[string]any)["user_id"])
+	if created["target_kind"] != "expense" {
+		t.Fatalf(`created["target_kind"] = %v, want %v`, created["target_kind"], "expense")
+	}
+	if created["target_id"] != expenseID {
+		t.Fatalf(`created["target_id"] = %v, want %v`, created["target_id"], expenseID)
+	}
+	if created["description"] != "Groceries run" {
+		t.Fatalf(`created["description"] = %v, want %v`, created["description"], "Groceries run")
+	}
+	if !reflect.DeepEqual(created["actor"].(map[string]any)["user_id"], alice["id"]) {
+		t.Fatalf(`created["actor"].(map[string]any)["user_id"] = %v, want %v`, created["actor"].(map[string]any)["user_id"], alice["id"])
+	}
 
 	// expense.updated: actor Bob, new category slug surfaced.
 	updated := byAction["expense.updated"]
-	require.Equal(t, bob["id"], updated["actor"].(map[string]any)["user_id"])
-	require.Equal(t, trainSlug, updated["category_slug"])
+	if !reflect.DeepEqual(updated["actor"].(map[string]any)["user_id"], bob["id"]) {
+		t.Fatalf(`updated["actor"].(map[string]any)["user_id"] = %v, want %v`, updated["actor"].(map[string]any)["user_id"], bob["id"])
+	}
+	if updated["category_slug"] != trainSlug {
+		t.Fatalf(`updated["category_slug"] = %v, want %v`, updated["category_slug"], trainSlug)
+	}
 
 	// expense.deleted: still resolves the (soft-deleted) description, actor Alice.
 	deleted := byAction["expense.deleted"]
-	require.Equal(t, "Groceries run", deleted["description"], "deleted event must keep the description")
-	require.Equal(t, alice["id"], deleted["actor"].(map[string]any)["user_id"])
+	if deleted["description"] != "Groceries run" {
+		t.Fatalf(`deleted event must keep the description: deleted["description"] = %v, want %v`, deleted["description"], "Groceries run")
+	}
+	if !reflect.DeepEqual(deleted["actor"].(map[string]any)["user_id"], alice["id"]) {
+		t.Fatalf(`deleted["actor"].(map[string]any)["user_id"] = %v, want %v`, deleted["actor"].(map[string]any)["user_id"], alice["id"])
+	}
 
 	// settlement.created: actor Bob, note becomes the description, from/to
 	// surfaced so the feed can render "Bob paid Alice".
 	sCreated := byAction["settlement.created"]
-	require.Equal(t, "settlement", sCreated["target_kind"])
-	require.Equal(t, "payback", sCreated["description"])
-	require.Equal(t, bob["id"], sCreated["actor"].(map[string]any)["user_id"])
-	require.Equal(t, bob["id"], sCreated["from_user_id"])
-	require.Equal(t, alice["id"], sCreated["to_user_id"])
+	if sCreated["target_kind"] != "settlement" {
+		t.Fatalf(`sCreated["target_kind"] = %v, want %v`, sCreated["target_kind"], "settlement")
+	}
+	if sCreated["description"] != "payback" {
+		t.Fatalf(`sCreated["description"] = %v, want %v`, sCreated["description"], "payback")
+	}
+	if !reflect.DeepEqual(sCreated["actor"].(map[string]any)["user_id"], bob["id"]) {
+		t.Fatalf(`sCreated["actor"].(map[string]any)["user_id"] = %v, want %v`, sCreated["actor"].(map[string]any)["user_id"], bob["id"])
+	}
+	if !reflect.DeepEqual(sCreated["from_user_id"], bob["id"]) {
+		t.Fatalf(`sCreated["from_user_id"] = %v, want %v`, sCreated["from_user_id"], bob["id"])
+	}
+	if !reflect.DeepEqual(sCreated["to_user_id"], alice["id"]) {
+		t.Fatalf(`sCreated["to_user_id"] = %v, want %v`, sCreated["to_user_id"], alice["id"])
+	}
 
 	// settlement.updated: actor Alice.
-	require.Equal(t, alice["id"], byAction["settlement.updated"]["actor"].(map[string]any)["user_id"])
+	if !reflect.DeepEqual(byAction["settlement.updated"]["actor"].(map[string]any)["user_id"], alice["id"]) {
+		t.Fatalf(`byAction["settlement.updated"]["actor"].(map[string]any)["user_id"] = %v, want %v`, byAction["settlement.updated"]["actor"].(map[string]any)["user_id"], alice["id"])
+	}
 	// settlement.deleted: still resolves, actor Bob.
-	require.Equal(t, bob["id"], byAction["settlement.deleted"]["actor"].(map[string]any)["user_id"])
+	if !reflect.DeepEqual(byAction["settlement.deleted"]["actor"].(map[string]any)["user_id"], bob["id"]) {
+		t.Fatalf(`byAction["settlement.deleted"]["actor"].(map[string]any)["user_id"] = %v, want %v`, byAction["settlement.deleted"]["actor"].(map[string]any)["user_id"], bob["id"])
+	}
 
-	require.Nil(t, body["next_cursor"], "six items fit in one default page")
+	if body["next_cursor"] != nil {
+		t.Fatalf(`six items fit in one default page: body["next_cursor"] = %v, want nil`, body["next_cursor"])
+	}
 }
 
 // TestActivityRecurringAndPagination covers the worker-generated recurring
@@ -197,14 +259,20 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
 		"name": "Recur", "default_currency": "EUR",
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, group)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := group["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "actr-b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	resp, cats := requestList(t, "GET", base+"/v1/categories", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	categoryID := cats[0]["id"].(string)
 
 	// A recurring template due in the past, then run the worker tick.
@@ -222,19 +290,35 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 		"cadence":     "monthly",
 		"next_run_at": dueAt.Format(time.RFC3339),
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, tmpl)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tmpl, resp.StatusCode, http.StatusCreated)
+	}
 
-	created, err := ts.recurringSvc.Tick(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, 1, created)
+	created, err := ts.recurringSvc.Tick(t.Context())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if created != 1 {
+		t.Fatalf("created = %v, want %v", created, 1)
+	}
 
 	items, _ := activityItems(t, base, groupID, "", cookieA)
-	require.Len(t, items, 1, "the materialized expense is the only activity event")
+	if len(items) != 1 {
+		t.Fatalf("the materialized expense is the only activity event: len(items) = %d, want %d", len(items), 1)
+	}
 	ev := items[0].(map[string]any)
-	require.Equal(t, "expense.created", ev["action"])
-	require.Equal(t, true, ev["recurring"], "worker-generated expense must be flagged recurring")
-	require.Nil(t, ev["actor"], "worker rows have no actor")
-	require.Equal(t, "Rent", ev["description"])
+	if ev["action"] != "expense.created" {
+		t.Fatalf(`ev["action"] = %v, want %v`, ev["action"], "expense.created")
+	}
+	if ev["recurring"] != true {
+		t.Fatalf(`worker-generated expense must be flagged recurring: ev["recurring"] = %v, want %v`, ev["recurring"], true)
+	}
+	if ev["actor"] != nil {
+		t.Fatalf(`worker rows have no actor: ev["actor"] = %v, want nil`, ev["actor"])
+	}
+	if ev["description"] != "Rent" {
+		t.Fatalf(`ev["description"] = %v, want %v`, ev["description"], "Rent")
+	}
 
 	// Add two manual expenses so there are 3 events to paginate.
 	for range 2 {
@@ -245,7 +329,9 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 			"mode":         "equal",
 			"splits":       []map[string]any{{"user_id": alice["id"]}, {"user_id": bob["id"]}},
 		}, cookieA)
-		require.Equal(t, http.StatusCreated, resp.StatusCode)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+		}
 	}
 
 	// Paginate one at a time and assert no overlap, draining all 3.
@@ -257,25 +343,39 @@ func TestActivityRecurringAndPagination(t *testing.T) {
 			q += "&cursor=" + cursor
 		}
 		pageItems, body := activityItems(t, base, groupID, q, cookieA)
-		require.Len(t, pageItems, 1)
+		if len(pageItems) != 1 {
+			t.Fatalf("len(pageItems) = %d, want %d", len(pageItems), 1)
+		}
 		id := pageItems[0].(map[string]any)["id"].(string)
-		require.False(t, seen[id], "duplicate event across pages")
+		if seen[id] {
+			t.Fatalf("duplicate event across pages: seen[id] = true, want false")
+		}
 		seen[id] = true
 		if page < 2 {
-			require.NotNil(t, body["next_cursor"])
+			if body["next_cursor"] == nil {
+				t.Fatalf(`body["next_cursor"] = nil, want non-nil`)
+			}
 			cursor = body["next_cursor"].(string)
 		} else {
-			require.Nil(t, body["next_cursor"], "last page has no next_cursor")
+			if body["next_cursor"] != nil {
+				t.Fatalf(`last page has no next_cursor: body["next_cursor"] = %v, want nil`, body["next_cursor"])
+			}
 		}
 	}
-	require.Len(t, seen, 3)
+	if len(seen) != 3 {
+		t.Fatalf("len(seen) = %d, want %d", len(seen), 3)
+	}
 
 	// Bad cursor → 400.
 	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/activity?cursor=not-a-cursor", nil, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 
 	// Non-member → 403.
 	_, cookieC := registerUser(t, base, "actr-c@test.dev", "passwordpassword", "Carol")
 	resp, _ = request(t, "GET", base+"/v1/groups/"+groupID+"/activity", nil, cookieC)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 }

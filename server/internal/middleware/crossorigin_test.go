@@ -4,14 +4,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestCrossOrigin pins the CSRF policy for the cookie-authenticated routes.
 func TestCrossOrigin(t *testing.T) {
 	m, err := CrossOrigin("https://dts.example", "capacitor://localhost,https://localhost")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	h := m(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 
 	for _, tc := range []struct {
@@ -37,13 +37,20 @@ func TestCrossOrigin(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
-			require.Equal(t, tc.want, rec.Code)
+			if rec.Code != tc.want {
+				t.Fatalf("rec.Code = %v, want %v", rec.Code, tc.want)
+			}
 			if tc.want == http.StatusForbidden {
-				require.JSONEq(t, `{"code":"cross_origin","message":"cross-origin request rejected"}`, rec.Body.String())
+				const want = `{"code":"cross_origin","message":"cross-origin request rejected"}`
+				if got := rec.Body.String(); got != want {
+					t.Fatalf("body = %s, want %s", got, want)
+				}
 			}
 		})
 	}
 
 	_, err = CrossOrigin("not a url")
-	require.Error(t, err, "a malformed trusted origin must fail at startup")
+	if err == nil {
+		t.Fatalf("a malformed trusted origin must fail at startup: err: expected an error, got nil")
+	}
 }

@@ -7,8 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestLoggerNeverLogsSecrets pins the access-log allowlist: credentials in the
@@ -17,7 +15,9 @@ func TestLoggerNeverLogsSecrets(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 	ip, err := NewTrustedProxies(nil)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	h := Logger(logger, ip)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -30,26 +30,40 @@ func TestLoggerNeverLogsSecrets(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
 	line := buf.String()
-	require.Contains(t, line, "path=/v1/auth/token")
-	require.Contains(t, line, "status=401")
+	if !strings.Contains(line, "path=/v1/auth/token") {
+		t.Fatalf("line = %q, want it to contain %v", line, "path=/v1/auth/token")
+	}
+	if !strings.Contains(line, "status=401") {
+		t.Fatalf("line = %q, want it to contain %v", line, "status=401")
+	}
 	for _, s := range secrets {
-		require.NotContains(t, line, s)
+		if strings.Contains(line, s) {
+			t.Fatalf("line = %q, want it not to contain %v", line, s)
+		}
 	}
 	// Every allowlisted key is still emitted.
 	for _, key := range []string{"method=", "path=", "status=", "dur=", "ip=", "req_id="} {
-		require.Contains(t, line, key)
+		if !strings.Contains(line, key) {
+			t.Fatalf("line = %q, want it to contain %v", line, key)
+		}
 	}
-	require.Equal(t, 1, strings.Count(line, "\n"), "one line per request")
+	if got := strings.Count(line, "\n"); got != 1 {
+		t.Fatalf("one line per request: strings.Count(line, \"\\n\") = %v, want %v", got, 1)
+	}
 }
 
 // TestLoggerSkipsHealthProbes keeps probes out of the access log.
 func TestLoggerSkipsHealthProbes(t *testing.T) {
 	var buf bytes.Buffer
 	ip, err := NewTrustedProxies(nil)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	h := Logger(slog.New(slog.NewTextHandler(&buf, nil)), ip)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	for _, p := range []string{"/healthz", "/readyz"} {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", p, nil))
 	}
-	require.Empty(t, buf.String())
+	if got := buf.String(); got != "" {
+		t.Fatalf("buf.String() = %v, want empty", got)
+	}
 }

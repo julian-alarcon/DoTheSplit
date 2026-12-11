@@ -1,13 +1,10 @@
 package sqlite
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/stretchr/testify/require"
 )
 
 // openTestDB opens a fresh in-memory SQLite DB with the required pragmas and the
@@ -15,52 +12,86 @@ import (
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("sqlite", withPragmas("file:"+t.Name()+"?mode=memory&cache=shared"))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	t.Cleanup(func() { _ = db.Close() })
-	require.NoError(t, db.PingContext(context.Background()))
-	require.NoError(t, applyMigrations(context.Background(), db))
+	if err := db.PingContext(t.Context()); err != nil {
+		t.Fatalf("db.PingContext(t.Context()): %v", err)
+	}
+	if err := applyMigrations(t.Context(), db); err != nil {
+		t.Fatalf("applyMigrations(t.Context(), db): %v", err)
+	}
 	return db
 }
 
 // TestSQLiteMigrationRoundTrip applies the up migration, then the down, then up
 // again, catching a malformed down migration before it bites a real rollback.
 func TestSQLiteMigrationRoundTrip(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	db, err := sql.Open("sqlite", withPragmas("file:roundtrip?mode=memory&cache=shared"))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	defer db.Close()
 
 	up, err := migrationFS.ReadFile("migrations/0001_init.up.sql")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	down, err := migrationFS.ReadFile("migrations/0001_init.down.sql")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	_, err = db.ExecContext(ctx, string(up))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	var tables int
 	countTables := `SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`
-	require.NoError(t, db.QueryRowContext(ctx, countTables).Scan(&tables))
-	require.Greater(t, tables, 10, "expected the full schema after up")
+	if err := db.QueryRowContext(ctx, countTables).Scan(&tables); err != nil {
+		t.Fatalf("db.QueryRowContext(ctx, countTables).Scan(&tables): %v", err)
+	}
+	if tables <= 10 {
+		t.Fatalf("expected the full schema after up: tables = %v, want > %v", tables, 10)
+	}
 
 	_, err = db.ExecContext(ctx, string(down))
-	require.NoError(t, err)
-	require.NoError(t, db.QueryRowContext(ctx, countTables).Scan(&tables))
-	require.Equal(t, 0, tables, "down migration must drop every table")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if err := db.QueryRowContext(ctx, countTables).Scan(&tables); err != nil {
+		t.Fatalf("db.QueryRowContext(ctx, countTables).Scan(&tables): %v", err)
+	}
+	if tables != 0 {
+		t.Fatalf("down migration must drop every table: tables = %v, want %v", tables, 0)
+	}
 
 	_, err = db.ExecContext(ctx, string(up))
-	require.NoError(t, err, "re-applying up after down must succeed")
+	if err != nil {
+		t.Fatalf("re-applying up after down must succeed: unexpected error: %v", err)
+	}
 }
 
 // TestSQLiteCategorySeed asserts the seed data landed with stable ids.
 func TestSQLiteCategorySeed(t *testing.T) {
 	db := openTestDB(t)
 	var n int
-	require.NoError(t, db.QueryRow(`SELECT count(*) FROM categories`).Scan(&n))
-	require.Equal(t, 50, n)
+	if err := db.QueryRow(`SELECT count(*) FROM categories`).Scan(&n); err != nil {
+		t.Fatalf("db.QueryRow(`SELECT count(*) FROM categories`).Scan(&n): %v", err)
+	}
+	if n != 50 {
+		t.Fatalf("n = %v, want %v", n, 50)
+	}
 	var slug string
-	require.NoError(t, db.QueryRow(`SELECT slug FROM categories WHERE label = 'Other'`).Scan(&slug))
-	require.Equal(t, "other", slug)
+	if err := db.QueryRow(`SELECT slug FROM categories WHERE label = 'Other'`).Scan(&slug); err != nil {
+		t.Fatalf("db.QueryRow(...).Scan: %v", err)
+	}
+	if slug != "other" {
+		t.Fatalf("slug = %q, want %q", slug, "other")
+	}
 }
 
 // TestSQLiteGroupDeleteCascades verifies PRAGMA foreign_keys=ON is honored and
@@ -97,27 +128,37 @@ func TestSQLiteGroupDeleteCascades(t *testing.T) {
 	mustExec(t, db, `DELETE FROM groups WHERE id = ?`, gid)
 
 	for _, tbl := range []string{"group_members", "expenses", "splits", "settlements", "recurring_expenses", "activity_events"} {
-		require.Equal(t, 0, count(t, db, `SELECT count(*) FROM `+tbl), "%s should cascade-delete with the group", tbl)
+		if got := count(t, db, `SELECT count(*) FROM `+tbl); got != 0 {
+			t.Fatalf("%s should cascade-delete with the group: count(t, db, `SELECT count(*) FROM `+tbl) = %v, want %v", tbl, got, 0)
+		}
 	}
-	require.Equal(t, 2, count(t, db, `SELECT count(*) FROM users`), "users must NOT cascade on group delete")
+	if got := count(t, db, `SELECT count(*) FROM users`); got != 2 {
+		t.Fatalf("users must NOT cascade on group delete: count(t, db, `SELECT count(*) FROM users`) = %v, want %v", got, 2)
+	}
 }
 
 func mustExec(t *testing.T, db *sql.DB, q string, args ...any) {
 	t.Helper()
-	_, err := db.ExecContext(context.Background(), q, args...)
-	require.NoError(t, err)
+	_, err := db.ExecContext(t.Context(), q, args...)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 }
 
 func count(t *testing.T, db *sql.DB, q string) int {
 	t.Helper()
 	var n int
-	require.NoError(t, db.QueryRow(q).Scan(&n))
+	if err := db.QueryRow(q).Scan(&n); err != nil {
+		t.Fatalf("db.QueryRow(q).Scan(&n): %v", err)
+	}
 	return n
 }
 
 func mustCategoryID(t *testing.T, db *sql.DB) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
-	require.NoError(t, db.QueryRow(`SELECT id FROM categories LIMIT 1`).Scan(&id))
+	if err := db.QueryRow(`SELECT id FROM categories LIMIT 1`).Scan(&id); err != nil {
+		t.Fatalf("db.QueryRow(`SELECT id FROM categories LIMIT 1`).Scan(&id): %v", err)
+	}
 	return id
 }

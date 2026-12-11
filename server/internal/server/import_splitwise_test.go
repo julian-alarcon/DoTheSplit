@@ -2,10 +2,9 @@ package server_test
 
 import (
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
 const splitwiseHeader = "Date,Description,Category,Cost,Currency,Alice,Bob\n"
@@ -37,30 +36,58 @@ func TestImportSplitwise_DryRunAndCommit(t *testing.T) {
 
 	// --- Dry run ---
 	resp, out := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.Equal(t, "Prost", out["group_name"])
-	require.Equal(t, "EUR", out["default_currency"])
-	require.EqualValues(t, 3, out["expense_count"])
-	require.EqualValues(t, 1, out["skipped_count"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if out["group_name"] != "Prost" {
+		t.Fatalf(`out["group_name"] = %v, want %v`, out["group_name"], "Prost")
+	}
+	if out["default_currency"] != "EUR" {
+		t.Fatalf(`out["default_currency"] = %v, want %v`, out["default_currency"], "EUR")
+	}
+	if got, ok := out["expense_count"].(float64); !ok || got != 3 {
+		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 3)
+	}
+	if got, ok := out["skipped_count"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["skipped_count"] = %v, want %v`, out["skipped_count"], 1)
+	}
 	preview, _ := out["preview"].([]any)
-	require.Len(t, preview, 3)
+	if len(preview) != 3 {
+		t.Fatalf("len(preview) = %d, want %d", len(preview), 3)
+	}
 	first, _ := preview[0].(map[string]any)
-	require.Equal(t, "Coffee", first["description"])
-	require.EqualValues(t, 400, first["amount_cents"])
-	require.Equal(t, "Bob", first["payer_csv_name"])
-	require.Nil(t, out["group_id"], "dry_run must not create a group")
+	if first["description"] != "Coffee" {
+		t.Fatalf(`first["description"] = %v, want %v`, first["description"], "Coffee")
+	}
+	if got, ok := first["amount_cents"].(float64); !ok || got != 400 {
+		t.Fatalf(`first["amount_cents"] = %v, want %v`, first["amount_cents"], 400)
+	}
+	if first["payer_csv_name"] != "Bob" {
+		t.Fatalf(`first["payer_csv_name"] = %v, want %v`, first["payer_csv_name"], "Bob")
+	}
+	if out["group_id"] != nil {
+		t.Fatalf(`dry_run must not create a group: out["group_id"] = %v, want nil`, out["group_id"])
+	}
 
 	// --- Commit ---
 	body["dry_run"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	gid, _ := out["group_id"].(string)
-	require.NotEmpty(t, gid)
+	if gid == "" {
+		t.Fatalf("gid is empty, want non-empty")
+	}
 
 	// Read back the group; Alice must be a member; expenses must total 3.
 	resp, exps := requestList(t, "GET", base+"/v1/groups/"+gid+"/expenses", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, exps, 3)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(exps) != 3 {
+		t.Fatalf("len(exps) = %d, want %d", len(exps), 3)
+	}
 }
 
 func TestImportSplitwise_ThreeMembers(t *testing.T) {
@@ -89,35 +116,55 @@ func TestImportSplitwise_ThreeMembers(t *testing.T) {
 		"dry_run": true,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
 	// Row 1 -> 1 expense; row 2 -> 2 expenses; row 3 -> 2 expenses. Total 5.
-	require.EqualValues(t, 5, out["expense_count"])
+	if got, ok := out["expense_count"].(float64); !ok || got != 5 {
+		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 5)
+	}
 	preview, _ := out["preview"].([]any)
-	require.Len(t, preview, 5)
+	if len(preview) != 5 {
+		t.Fatalf("len(preview) = %d, want %d", len(preview), 5)
+	}
 
 	// Commit and verify the group has the three members + 5 expenses.
 	body["dry_run"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	gid, _ := out["group_id"].(string)
-	require.NotEmpty(t, gid)
+	if gid == "" {
+		t.Fatalf("gid is empty, want non-empty")
+	}
 
 	resp, exps := requestList(t, "GET", base+"/v1/groups/"+gid+"/expenses", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, exps, 5)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(exps) != 5 {
+		t.Fatalf("len(exps) = %d, want %d", len(exps), 5)
+	}
 
 	// The group listing reports 3 members and the imported group is reachable.
 	resp, all := requestList(t, "GET", base+"/v1/groups", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	var found bool
 	for _, g := range all {
 		if g["id"] == gid {
 			found = true
 			members, _ := g["members"].([]any)
-			require.Len(t, members, 3)
+			if len(members) != 3 {
+				t.Fatalf("len(members) = %d, want %d", len(members), 3)
+			}
 		}
 	}
-	require.True(t, found, "imported group should appear in /v1/groups")
+	if !found {
+		t.Fatalf("imported group should appear in /v1/groups: found = false, want true")
+	}
 
 	// At least one expense should have the [k/K] suffix from the multi-creditor decomposition.
 	var sawSuffix bool
@@ -127,7 +174,9 @@ func TestImportSplitwise_ThreeMembers(t *testing.T) {
 			sawSuffix = true
 		}
 	}
-	require.True(t, sawSuffix, "expected a [k/K]-suffixed description from multi-creditor decomposition")
+	if !sawSuffix {
+		t.Fatalf("expected a [k/K]-suffixed description from multi-creditor decomposition: sawSuffix = false, want true")
+	}
 }
 
 func TestImportSplitwise_MixedCurrenciesAreSurfaced(t *testing.T) {
@@ -154,31 +203,51 @@ func TestImportSplitwise_MixedCurrenciesAreSurfaced(t *testing.T) {
 		"dry_run": true,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
 
 	csvCurrencies, _ := out["csv_currencies"].([]any)
-	require.Len(t, csvCurrencies, 2)
-	require.Equal(t, "EUR", csvCurrencies[0])
-	require.Equal(t, "USD", csvCurrencies[1])
+	if len(csvCurrencies) != 2 {
+		t.Fatalf("len(csvCurrencies) = %d, want %d", len(csvCurrencies), 2)
+	}
+	if csvCurrencies[0] != "EUR" {
+		t.Fatalf("csvCurrencies[0] = %v, want %v", csvCurrencies[0], "EUR")
+	}
+	if csvCurrencies[1] != "USD" {
+		t.Fatalf("csvCurrencies[1] = %v, want %v", csvCurrencies[1], "USD")
+	}
 
 	// Every preview row reports the chosen group currency.
 	preview, _ := out["preview"].([]any)
-	require.GreaterOrEqual(t, len(preview), 2)
+	if got := len(preview); got < 2 {
+		t.Fatalf("len(preview) = %v, want >= %v", got, 2)
+	}
 	for _, row := range preview {
 		m, _ := row.(map[string]any)
-		require.Equal(t, "EUR", m["currency"])
+		if m["currency"] != "EUR" {
+			t.Fatalf(`m["currency"] = %v, want %v`, m["currency"], "EUR")
+		}
 	}
 
 	// Commit and verify the committed expenses use the group currency too.
 	body["dry_run"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	gid, _ := out["group_id"].(string)
 	resp, exps := requestList(t, "GET", base+"/v1/groups/"+gid+"/expenses", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, exps, 2)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(exps) != 2 {
+		t.Fatalf("len(exps) = %d, want %d", len(exps), 2)
+	}
 	for _, e := range exps {
-		require.Equal(t, "EUR", e["currency"], "imported expenses must ride the group currency")
+		if e["currency"] != "EUR" {
+			t.Fatalf(`imported expenses must ride the group currency: e["currency"] = %v, want %v`, e["currency"], "EUR")
+		}
 	}
 }
 
@@ -206,48 +275,88 @@ func TestImportSplitwise_Settlements(t *testing.T) {
 
 	// Dry run: 1 expense, 1 settlement, 0 skipped, balances both zero.
 	resp, out := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode, out)
-	require.EqualValues(t, 1, out["expense_count"])
-	require.EqualValues(t, 1, out["settlement_count"])
-	require.EqualValues(t, 0, out["skipped_count"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
+	}
+	if got, ok := out["expense_count"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 1)
+	}
+	if got, ok := out["settlement_count"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["settlement_count"] = %v, want %v`, out["settlement_count"], 1)
+	}
+	if got, ok := out["skipped_count"].(float64); !ok || got != 0 {
+		t.Fatalf(`out["skipped_count"] = %v, want %v`, out["skipped_count"], 0)
+	}
 	stPrev, _ := out["settlement_preview"].([]any)
-	require.Len(t, stPrev, 1)
+	if len(stPrev) != 1 {
+		t.Fatalf("len(stPrev) = %d, want %d", len(stPrev), 1)
+	}
 	first, _ := stPrev[0].(map[string]any)
-	require.Equal(t, "Alice", first["from_csv_name"])
-	require.Equal(t, "Bob", first["to_csv_name"])
-	require.EqualValues(t, 200, first["amount_cents"])
+	if first["from_csv_name"] != "Alice" {
+		t.Fatalf(`first["from_csv_name"] = %v, want %v`, first["from_csv_name"], "Alice")
+	}
+	if first["to_csv_name"] != "Bob" {
+		t.Fatalf(`first["to_csv_name"] = %v, want %v`, first["to_csv_name"], "Bob")
+	}
+	if got, ok := first["amount_cents"].(float64); !ok || got != 200 {
+		t.Fatalf(`first["amount_cents"] = %v, want %v`, first["amount_cents"], 200)
+	}
 	bals, _ := out["balances"].([]any)
-	require.Len(t, bals, 2)
+	if len(bals) != 2 {
+		t.Fatalf("len(bals) = %d, want %d", len(bals), 2)
+	}
 	for _, b := range bals {
 		m, _ := b.(map[string]any)
-		require.EqualValues(t, 0, m["net_cents"], "balances must net to zero after expense + matching settlement")
+		if got, ok := m["net_cents"].(float64); !ok || got != 0 {
+			t.Fatalf(`balances must net to zero after expense + matching settlement: m["net_cents"] = %v, want %v`, m["net_cents"], 0)
+		}
 	}
 
 	// Commit: group has 1 expense and 1 settlement; the /balances endpoint
 	// agrees with the projection (zero on both sides).
 	body["dry_run"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, out)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
+	}
 	gid, _ := out["group_id"].(string)
-	require.NotEmpty(t, gid)
+	if gid == "" {
+		t.Fatalf("gid is empty, want non-empty")
+	}
 
 	resp, exps := requestList(t, "GET", base+"/v1/groups/"+gid+"/expenses", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, exps, 1, "Payment row must NOT be imported as an expense")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(exps) != 1 {
+		t.Fatalf("Payment row must NOT be imported as an expense: len(exps) = %d, want %d", len(exps), 1)
+	}
 
 	resp, sts := requestList(t, "GET", base+"/v1/groups/"+gid+"/settlements", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Len(t, sts, 1)
-	require.EqualValues(t, 200, sts[0]["amount_cents"])
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
+	if len(sts) != 1 {
+		t.Fatalf("len(sts) = %d, want %d", len(sts), 1)
+	}
+	if got, ok := sts[0]["amount_cents"].(float64); !ok || got != 200 {
+		t.Fatalf(`sts[0]["amount_cents"] = %v, want %v`, sts[0]["amount_cents"], 200)
+	}
 
 	// /balances should report zero for both members (expense + settlement cancel).
 	resp, balOut := request(t, "GET", base+"/v1/groups/"+gid+"/balances", nil, cookieA)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	netList, _ := balOut["net"].([]any)
-	require.Len(t, netList, 2)
+	if len(netList) != 2 {
+		t.Fatalf("len(netList) = %d, want %d", len(netList), 2)
+	}
 	for _, n := range netList {
 		row, _ := n.(map[string]any)
-		require.EqualValues(t, 0, row["net_cents"])
+		if got, ok := row["net_cents"].(float64); !ok || got != 0 {
+			t.Fatalf(`row["net_cents"] = %v, want %v`, row["net_cents"], 0)
+		}
 	}
 }
 
@@ -266,7 +375,9 @@ func TestImportSplitwise_BadHeader(t *testing.T) {
 		"dry_run": true,
 	}
 	resp, _ := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
+	}
 }
 
 func TestImportSplitwise_Oversized(t *testing.T) {
@@ -288,8 +399,12 @@ func TestImportSplitwise_Oversized(t *testing.T) {
 	// generator enforces it. Our handler also enforces it via Parse; we
 	// accept either path as long as the response is 4xx.
 	resp, _ := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
-	require.GreaterOrEqual(t, resp.StatusCode, 400)
-	require.Less(t, resp.StatusCode, 500)
+	if resp.StatusCode < 400 {
+		t.Fatalf("resp.StatusCode = %v, want >= %v", resp.StatusCode, 400)
+	}
+	if resp.StatusCode >= 500 {
+		t.Fatalf("resp.StatusCode = %v, want < %v", resp.StatusCode, 500)
+	}
 }
 
 func TestImportSplitwise_StubUserNoEnumeration(t *testing.T) {
@@ -318,13 +433,25 @@ func TestImportSplitwise_StubUserNoEnumeration(t *testing.T) {
 	respReal, outReal := request(t, "POST", base+"/v1/imports/splitwise", mk("bob-real@example.com"), cookieA)
 	respStub, outStub := request(t, "POST", base+"/v1/imports/splitwise", mk("nobody@example.com"), cookieA)
 
-	require.Equal(t, http.StatusOK, respReal.StatusCode)
-	require.Equal(t, http.StatusOK, respStub.StatusCode)
+	if respReal.StatusCode != http.StatusOK {
+		t.Fatalf("respReal.StatusCode = %v, want %v", respReal.StatusCode, http.StatusOK)
+	}
+	if respStub.StatusCode != http.StatusOK {
+		t.Fatalf("respStub.StatusCode = %v, want %v", respStub.StatusCode, http.StatusOK)
+	}
 	// The two responses differ only in the echoed email; everything else
 	// (counts, preview content, ordering) must match exactly so the
 	// caller can't tell whether the address was already registered.
-	require.Equal(t, outReal["expense_count"], outStub["expense_count"])
-	require.Equal(t, outReal["skipped_count"], outStub["skipped_count"])
-	require.Equal(t, outReal["group_name"], outStub["group_name"])
-	require.Equal(t, outReal["preview"], outStub["preview"])
+	if !reflect.DeepEqual(outStub["expense_count"], outReal["expense_count"]) {
+		t.Fatalf(`outStub["expense_count"] = %v, want %v`, outStub["expense_count"], outReal["expense_count"])
+	}
+	if !reflect.DeepEqual(outStub["skipped_count"], outReal["skipped_count"]) {
+		t.Fatalf(`outStub["skipped_count"] = %v, want %v`, outStub["skipped_count"], outReal["skipped_count"])
+	}
+	if !reflect.DeepEqual(outStub["group_name"], outReal["group_name"]) {
+		t.Fatalf(`outStub["group_name"] = %v, want %v`, outStub["group_name"], outReal["group_name"])
+	}
+	if !reflect.DeepEqual(outStub["preview"], outReal["preview"]) {
+		t.Fatalf(`outStub["preview"] = %v, want %v`, outStub["preview"], outReal["preview"])
+	}
 }

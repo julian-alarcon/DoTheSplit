@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 )
 
 // TestActivityStream verifies the SSE endpoint pushes an event to a connected
@@ -25,37 +23,55 @@ func TestActivityStream(t *testing.T) {
 	_, cookieB := registerUser(t, base, "stream-b@test.dev", "passwordpassword", "StreamB")
 
 	resp, gBody := request(t, "POST", base+"/v1/groups", map[string]any{"name": "StreamGroup"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, gBody)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", gBody, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := gBody["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "stream-b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// --- Non-member is rejected with 403 before any stream output. ---
 	_, cookieC := registerUser(t, base, "stream-c@test.dev", "passwordpassword", "StreamC")
 	t.Run("non_member_forbidden", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, "GET", base+"/v1/groups/"+groupID+"/events", nil)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		applyAuth(req, cookieC)
 		r, err := testHTTPClient.Do(req)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		defer func() { _ = r.Body.Close() }()
-		require.Equal(t, http.StatusForbidden, r.StatusCode)
+		if r.StatusCode != http.StatusForbidden {
+			t.Fatalf("r.StatusCode = %v, want %v", r.StatusCode, http.StatusForbidden)
+		}
 	})
 
 	// --- Member B opens the stream; A creates an expense; B receives it. ---
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", base+"/v1/groups/"+groupID+"/events", nil)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	applyAuth(req, cookieB)
 	streamResp, err := testHTTPClient.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	defer func() { _ = streamResp.Body.Close() }()
-	require.Equal(t, http.StatusOK, streamResp.StatusCode)
-	require.Contains(t, streamResp.Header.Get("Content-Type"), "text/event-stream")
+	if streamResp.StatusCode != http.StatusOK {
+		t.Fatalf("streamResp.StatusCode = %v, want %v", streamResp.StatusCode, http.StatusOK)
+	}
+	if got := streamResp.Header.Get("Content-Type"); !strings.Contains(got, "text/event-stream") {
+		t.Fatalf(`streamResp.Header.Get("Content-Type") = %q, want it to contain %v`, got, "text/event-stream")
+	}
 
 	reader := bufio.NewReader(streamResp.Body)
 
@@ -63,8 +79,12 @@ func TestActivityStream(t *testing.T) {
 	// is registered (and the LISTEN is live) before A inserts the row, avoiding
 	// a race where the notify fires before B is subscribed.
 	line, err := reader.ReadString('\n')
-	require.NoError(t, err)
-	require.Contains(t, line, ": connected")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(line, ": connected") {
+		t.Fatalf("line = %q, want it to contain %v", line, ": connected")
+	}
 
 	// A creates an expense in a separate goroutine (the read below blocks).
 	go func() {
@@ -82,15 +102,21 @@ func TestActivityStream(t *testing.T) {
 	var got string
 	for {
 		l, rerr := reader.ReadString('\n')
-		require.NoError(t, rerr)
+		if rerr != nil {
+			t.Fatalf("unexpected error: %v", rerr)
+		}
 		if strings.HasPrefix(l, "data:") {
 			got = l
 			break
 		}
 	}
 	cancel() // close the stream now that we have our frame
-	require.Contains(t, got, "expense.created")
-	require.Contains(t, got, groupID)
+	if !strings.Contains(got, "expense.created") {
+		t.Fatalf("got = %q, want it to contain %v", got, "expense.created")
+	}
+	if !strings.Contains(got, groupID) {
+		t.Fatalf("got = %q, want it to contain %v", got, groupID)
+	}
 }
 
 // TestUnreadActivityCount verifies the per-member unread badge: another
@@ -107,11 +133,15 @@ func TestUnreadActivityCount(t *testing.T) {
 	_, cookieB := registerUser(t, base, "unread-b@test.dev", "passwordpassword", "UnreadB")
 
 	resp, gBody := request(t, "POST", base+"/v1/groups", map[string]any{"name": "UnreadGroup"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode, gBody)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("%+v: resp.StatusCode = %v, want %v", gBody, resp.StatusCode, http.StatusCreated)
+	}
 	groupID := gBody["id"].(string)
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/members",
 		map[string]any{"email": "unread-b@test.dev"}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
 	// A creates an expense. From B's perspective that's 1 unread; from A's own
 	// perspective it's 0 (own actions never badge).
@@ -122,15 +152,25 @@ func TestUnreadActivityCount(t *testing.T) {
 		"mode":         "equal",
 		"splits":       []map[string]any{{"user_id": userA["id"]}},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
 
-	require.EqualValues(t, 1, unreadCount(t, base, cookieB, groupID), "B should see A's action as unread")
-	require.EqualValues(t, 0, unreadCount(t, base, cookieA, groupID), "A's own action must not badge")
+	if got := unreadCount(t, base, cookieB, groupID); got != 1 {
+		t.Fatalf("B should see A's action as unread: unreadCount(t, base, cookieB, groupID) = %v, want %v", got, 1)
+	}
+	if got := unreadCount(t, base, cookieA, groupID); got != 0 {
+		t.Fatalf("A's own action must not badge: unreadCount(t, base, cookieA, groupID) = %v, want %v", got, 0)
+	}
 
 	// B opens the activity log (marks read) → count drops to 0.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/activity/read", nil, cookieB)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.EqualValues(t, 0, unreadCount(t, base, cookieB, groupID), "marking read should zero the count")
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusNoContent)
+	}
+	if got := unreadCount(t, base, cookieB, groupID); got != 0 {
+		t.Fatalf("marking read should zero the count: unreadCount(t, base, cookieB, groupID) = %v, want %v", got, 0)
+	}
 
 	// A creates another expense → B is unread again (1), A still 0.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
@@ -140,24 +180,36 @@ func TestUnreadActivityCount(t *testing.T) {
 		"mode":         "equal",
 		"splits":       []map[string]any{{"user_id": userA["id"]}},
 	}, cookieA)
-	require.Equal(t, http.StatusCreated, resp.StatusCode)
-	require.EqualValues(t, 1, unreadCount(t, base, cookieB, groupID))
-	require.EqualValues(t, 0, unreadCount(t, base, cookieA, groupID))
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
+	}
+	if got := unreadCount(t, base, cookieB, groupID); got != 1 {
+		t.Fatalf("unreadCount(t, base, cookieB, groupID) = %v, want %v", got, 1)
+	}
+	if got := unreadCount(t, base, cookieA, groupID); got != 0 {
+		t.Fatalf("unreadCount(t, base, cookieA, groupID) = %v, want %v", got, 0)
+	}
 
 	// Non-member marking read → 403.
 	_, cookieC := registerUser(t, base, "unread-c@test.dev", "passwordpassword", "UnreadC")
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/activity/read", nil, cookieC)
-	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
+	}
 }
 
 // unreadCount reads the caller's unread_count for groupID off GET /v1/groups.
 func unreadCount(t *testing.T, base string, cred *http.Cookie, groupID string) float64 {
 	t.Helper()
 	resp, groups := requestList(t, "GET", base+"/v1/groups", nil, cred)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
+	}
 	for _, g := range groups {
 		if g["id"] == groupID {
-			require.Contains(t, g, "unread_count", "Group payload must carry unread_count")
+			if _, ok := g["unread_count"]; !ok {
+				t.Fatalf("Group payload must carry unread_count: g = %v, want it to contain %v", g, "unread_count")
+			}
 			return g["unread_count"].(float64)
 		}
 	}

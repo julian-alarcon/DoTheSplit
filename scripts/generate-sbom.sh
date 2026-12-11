@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 echo "→ CycloneDX SBOM: server"
 (
   cd "$ROOT/server"
-  go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.10.0 app \
+  go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 app \
     -main ./cmd/server -json -output "$OUT/server.cdx.json" .
 )
 

@@ -23,14 +23,14 @@ func TestAdminBootstrapFirstUser(t *testing.T) {
 	base := ts.srv.URL
 
 	first, _ := registerUser(t, base, "first@test.dev", "passwordpassword", "First")
-	if first["is_admin"] != true {
-		t.Fatalf(`first registered user should be admin: first["is_admin"] = %v, want %v`, first["is_admin"], true)
+	if first["isAdmin"] != true {
+		t.Fatalf(`first registered user should be admin: first["isAdmin"] = %v, want %v`, first["isAdmin"], true)
 	}
 
 	second, _ := registerUser(t, base, "second@test.dev", "passwordpassword", "Second")
 	// is_admin may be omitted-or-false on the second user; both encode the
 	// same fact, so accept either.
-	if v, ok := second["is_admin"]; ok {
+	if v, ok := second["isAdmin"]; ok {
 		if v != false {
 			t.Fatalf("second user must not be admin: v = %v, want %v", v, false)
 		}
@@ -54,10 +54,10 @@ func TestAdminBootstrapRace(t *testing.T) {
 		go func(idx int) {
 			defer wg.Done()
 			resp, _ := request(t, "POST", base+"/v1/setup/admin", map[string]any{
-				"token":        ts.setupToken,
-				"email":        randEmail(),
-				"password":     "passwordpassword",
-				"display_name": "U",
+				"token":       ts.setupToken,
+				"email":       randEmail(),
+				"password":    "passwordpassword",
+				"displayName": "U",
 			}, nil)
 			statuses[idx] = resp.StatusCode
 		}(i)
@@ -118,9 +118,9 @@ func TestAdminCreateAndListUsers(t *testing.T) {
 	configureSMTP(t, ts)
 
 	resp, _ := request(t, "POST", base+"/v1/admin/users", map[string]any{
-		"email":        "alice@test.dev",
-		"display_name": "Alice",
-		"role":         "user",
+		"email":       "alice@test.dev",
+		"displayName": "Alice",
+		"role":        "user",
 	}, adminCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -146,9 +146,9 @@ func TestAdminCreateUserRequiresSmtp(t *testing.T) {
 	_, adminCookie := registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 
 	resp, body := request(t, "POST", base+"/v1/admin/users", map[string]any{
-		"email":        "alice@test.dev",
-		"display_name": "Alice",
-		"role":         "user",
+		"email":       "alice@test.dev",
+		"displayName": "Alice",
+		"role":        "user",
 	}, adminCookie)
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusServiceUnavailable)
@@ -218,9 +218,9 @@ func TestAdminResetSendsEmail(t *testing.T) {
 	knownCode := "424242"
 	pinPasswordResetCode(t, ts, knownCode)
 	resp, _ = request(t, "POST", base+"/v1/auth/password-reset/confirm", map[string]any{
-		"email":        "tgt@test.dev",
-		"code":         knownCode,
-		"new_password": "freshfreshfresh",
+		"email":       "tgt@test.dev",
+		"code":        knownCode,
+		"newPassword": "freshfreshfresh",
 	}, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -244,9 +244,7 @@ func TestAdminStepUpFailure(t *testing.T) {
 	tgt, _ := registerUser(t, base, "tgt@test.dev", "passwordpassword", "Target")
 
 	// Wrong step-up password → 401
-	resp, _ := request(t, "DELETE", base+"/v1/admin/users/"+tgt["id"].(string), map[string]any{
-		"password": "WRONG",
-	}, adminCookie)
+	resp, _ := stepUpDelete(t, base+"/v1/admin/users/"+tgt["id"].(string), "WRONG", adminCookie)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
 	}
@@ -261,9 +259,7 @@ func TestAdminLastAdminGuard(t *testing.T) {
 	admin, adminCookie := registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 
 	// Admin tries to delete themselves → cannot_target_self (409)
-	resp, _ := request(t, "DELETE", base+"/v1/admin/users/"+admin["id"].(string), map[string]any{
-		"password": "passwordpassword",
-	}, adminCookie)
+	resp, _ := stepUpDelete(t, base+"/v1/admin/users/"+admin["id"].(string), "passwordpassword", adminCookie)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
 	}
@@ -376,10 +372,10 @@ func TestRegisterRejectsRoleField(t *testing.T) {
 	_, _ = registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 
 	resp, body := request(t, "POST", base+"/v1/auth/register", map[string]any{
-		"email":        "mallory@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Mallory",
-		"role":         "admin",
+		"email":       "mallory@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Mallory",
+		"role":        "admin",
 	}, nil)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusBadRequest)
@@ -408,7 +404,7 @@ func TestAdminAuthzNegativeDestructive(t *testing.T) {
 	_, userCookie := registerUser(t, base, "user@test.dev", "passwordpassword", "User")
 	adminID := admin["id"].(string)
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Kept", "default_currency": "EUR",
+		"name": "Kept", "defaultCurrency": "EUR",
 	}, userCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -466,9 +462,9 @@ func TestAdminEmailOutboxDeadLetters(t *testing.T) {
 
 	// Creating a user enqueues their set-password email.
 	resp, _ := request(t, "POST", base+"/v1/admin/users", map[string]any{
-		"email":        "alice@test.dev",
-		"display_name": "Alice",
-		"role":         "user",
+		"email":       "alice@test.dev",
+		"displayName": "Alice",
+		"role":        "user",
 	}, adminCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -485,8 +481,8 @@ func TestAdminEmailOutboxDeadLetters(t *testing.T) {
 	if pending < float64(1) {
 		t.Fatalf("pending = %v, want >= %v", pending, float64(1))
 	}
-	if got, ok := body["max_attempts"].(float64); !ok || got != 5 {
-		t.Fatalf(`body["max_attempts"] = %v, want %v`, body["max_attempts"], 5)
+	if got, ok := body["maxAttempts"].(float64); !ok || got != 5 {
+		t.Fatalf(`body["maxAttempts"] = %v, want %v`, body["maxAttempts"], 5)
 	}
 
 	if err := ts.raw().DeadLetterOutbox(ctx, "dial_failed"); err != nil {
@@ -503,13 +499,13 @@ func TestAdminEmailOutboxDeadLetters(t *testing.T) {
 	if got, ok := body["failed"].(float64); !ok || got != pending {
 		t.Fatalf(`body["failed"] = %v, want %v`, body["failed"], pending)
 	}
-	items := body["failed_items"].([]any)
+	items := body["failedItems"].([]any)
 	if len(items) != int(pending) {
 		t.Fatalf("len(items) = %d, want %d", len(items), int(pending))
 	}
 	item := items[0].(map[string]any)
-	if item["last_error"] != "dial_failed" {
-		t.Fatalf(`item["last_error"] = %v, want %v`, item["last_error"], "dial_failed")
+	if item["lastError"] != "dial_failed" {
+		t.Fatalf(`item["lastError"] = %v, want %v`, item["lastError"], "dial_failed")
 	}
 	if got, ok := item["attempts"].(float64); !ok || got != 5 {
 		t.Fatalf(`item["attempts"] = %v, want %v`, item["attempts"], 5)
@@ -542,8 +538,8 @@ func TestAdminEmailOutboxDeadLetters(t *testing.T) {
 	if got, ok := body["pending"].(float64); !ok || got != pending {
 		t.Fatalf(`body["pending"] = %v, want %v`, body["pending"], pending)
 	}
-	if got, ok := body["failed_items"].([]any); body["failed_items"] != nil && (!ok || len(got) != 0) {
-		t.Fatalf(`body["failed_items"] = %v, want empty`, body["failed_items"])
+	if got, ok := body["failedItems"].([]any); body["failedItems"] != nil && (!ok || len(got) != 0) {
+		t.Fatalf(`body["failedItems"] = %v, want empty`, body["failedItems"])
 	}
 
 	resp, body = request(t, "GET", base+"/v1/admin/audit?action=admin_retry_email_outbox", nil, adminCookie)
@@ -564,16 +560,14 @@ func TestAdminDeleteGroup(t *testing.T) {
 	_, adminCookie := registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 	_, ownerCookie := registerUser(t, base, "owner@test.dev", "passwordpassword", "Owner")
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Doomed", "default_currency": "EUR",
+		"name": "Doomed", "defaultCurrency": "EUR",
 	}, ownerCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
 	}
 	groupID := group["id"].(string)
 
-	resp, out := request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
-		"password": "WRONG",
-	}, adminCookie)
+	resp, out := stepUpDelete(t, base+"/v1/admin/groups/"+groupID, "WRONG", adminCookie)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusUnauthorized)
 	}
@@ -582,9 +576,7 @@ func TestAdminDeleteGroup(t *testing.T) {
 		t.Fatalf("a failed step-up must not delete the group: resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
 
-	resp, out = request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
-		"password": "passwordpassword",
-	}, adminCookie)
+	resp, out = stepUpDelete(t, base+"/v1/admin/groups/"+groupID, "passwordpassword", adminCookie)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNoContent)
 	}
@@ -608,19 +600,17 @@ func TestAdminDeleteGroup(t *testing.T) {
 		t.Fatalf(`body["total"] = %v, want %v`, body["total"], 1)
 	}
 	entry := body["items"].([]any)[0].(map[string]any)
-	if entry["target_group_id"] != nil {
-		t.Fatalf(`FK to a deleted group can't be set: entry["target_group_id"] = %v, want nil`, entry["target_group_id"])
+	if entry["targetGroupId"] != nil {
+		t.Fatalf(`FK to a deleted group can't be set: entry["targetGroupId"] = %v, want nil`, entry["targetGroupId"])
 	}
-	if entry["metadata"].(map[string]any)["group_id"] != groupID {
-		t.Fatalf(`entry["metadata"].(map[string]any)["group_id"] = %v, want %v`, entry["metadata"].(map[string]any)["group_id"], groupID)
+	if entry["metadata"].(map[string]any)["groupId"] != groupID {
+		t.Fatalf(`entry["metadata"].(map[string]any)["groupId"] = %v, want %v`, entry["metadata"].(map[string]any)["groupId"], groupID)
 	}
 	if entry["success"] != true {
 		t.Fatalf(`entry["success"] = %v, want %v`, entry["success"], true)
 	}
 
-	resp, out = request(t, "DELETE", base+"/v1/admin/groups/"+groupID, map[string]any{
-		"password": "passwordpassword",
-	}, adminCookie)
+	resp, out = stepUpDelete(t, base+"/v1/admin/groups/"+groupID, "passwordpassword", adminCookie)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusNotFound)
 	}

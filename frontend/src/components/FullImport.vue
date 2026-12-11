@@ -38,21 +38,21 @@ const defaultCurrency = ref("EUR");
 const memberEmails = ref<Record<string, string>>({});
 const preview = ref<SplitwiseResponse | null>(null);
 
-const mixedCurrencies = computed(() => (preview.value?.csv_currencies ?? []).length > 1);
-const memberNames = computed(() => preview.value?.members.map((m) => m.csv_name) ?? []);
-// Net balance keyed by csv_name for the projected-balances list.
+const mixedCurrencies = computed(() => (preview.value?.csvCurrencies ?? []).length > 1);
+const memberNames = computed(() => preview.value?.members.map((m) => m.csvName) ?? []);
+// Net balance keyed by csvName for the projected-balances list.
 const balanceByName = computed(
-  () => new Map((preview.value?.balances ?? []).map((b) => [b.csv_name, b.net_cents])),
+  () => new Map((preview.value?.balances ?? []).map((b) => [b.csvName, b.netCents])),
 );
 
 function placeholders(names: string[]) {
-  return names.map((csv_name, i) => ({ csv_name, email: `preview-${i}@example.invalid` }));
+  return names.map((csvName, i) => ({ csvName, email: `preview-${i}@example.invalid` }));
 }
 
 function currentMembers() {
-  return memberNames.value.map((csv_name) => ({
-    csv_name,
-    email: (memberEmails.value[csv_name] ?? "").trim(),
+  return memberNames.value.map((csvName) => ({
+    csvName,
+    email: (memberEmails.value[csvName] ?? "").trim(),
   }));
 }
 
@@ -87,10 +87,10 @@ async function onPick(e: Event) {
   const headerNames = memberNamesFromCsv(text);
   const res = await previewFullImport(props.source, {
     csv: text,
-    group_name: "Imported group",
-    default_currency: cur,
+    groupName: "Imported group",
+    defaultCurrency: cur,
     members: placeholders(headerNames.length >= 2 ? headerNames : ["_0", "_1"]),
-    dry_run: true,
+    dryRun: true,
   });
   busy.value = false;
   if (!res.data) {
@@ -99,8 +99,8 @@ async function onPick(e: Event) {
   }
   csv.value = text;
   preview.value = res.data;
-  defaultCurrency.value = res.data.default_currency || cur;
-  // The first preview is sent with a placeholder group_name, so the server
+  defaultCurrency.value = res.data.defaultCurrency || cur;
+  // The first preview is sent with a placeholder groupName, so the server
   // echoes that back rather than a real name; derive a default from the file
   // name instead (the user can still edit it before importing).
   groupName.value = groupNameFromFilename(file.name);
@@ -115,13 +115,13 @@ async function refreshPreview() {
   busy.value = true;
   const res = await previewFullImport(props.source, {
     csv: csv.value,
-    group_name: groupName.value || "Imported group",
-    default_currency: defaultCurrency.value,
+    groupName: groupName.value || "Imported group",
+    defaultCurrency: defaultCurrency.value,
     members: currentMembers().map((m, i) => ({
-      csv_name: m.csv_name,
+      csvName: m.csvName,
       email: m.email || `preview-${i}@example.invalid`,
     })),
-    dry_run: true,
+    dryRun: true,
   });
   busy.value = false;
   if (res.data) {
@@ -144,10 +144,10 @@ async function onImport() {
   busy.value = true;
   const res = await commitFullImport(props.source, {
     csv: csv.value,
-    group_name: groupName.value,
-    default_currency: defaultCurrency.value,
+    groupName: groupName.value,
+    defaultCurrency: defaultCurrency.value,
     members,
-    dry_run: false,
+    dryRun: false,
   });
   busy.value = false;
   if (res.ok && res.groupId) await router.replace(`/groups/${res.groupId}`);
@@ -194,7 +194,7 @@ function fmtDate(s: string) {
       <p v-if="mixedCurrencies" class="rounded-md border border-[color-mix(in_oklch,oklch(0.7_0.15_80)_50%,var(--border))] bg-[color-mix(in_oklch,oklch(0.7_0.15_80)_12%,var(--card))] p-3 text-sm">
         This CSV mixes multiple currencies. DoTheSplit groups use a single currency; amounts are kept
         as-is but stored under the chosen one. Detected:
-        <span class="[font-family:var(--font-mono)]">{{ preview.csv_currencies.join(", ") }}</span>.
+        <span class="[font-family:var(--font-mono)]">{{ preview.csvCurrencies.join(", ") }}</span>.
       </p>
 
       <fieldset class="flex flex-col gap-3 rounded-md border border-border p-3">
@@ -232,42 +232,42 @@ function fmtDate(s: string) {
         <div class="mb-2 flex items-center justify-between">
           <span class="font-medium">Expenses preview</span>
           <span class="text-xs text-muted-foreground">
-            {{ preview.expense_count }} expense{{ preview.expense_count === 1 ? "" : "s" }}
-            <template v-if="preview.skipped_count > 0"> · {{ preview.skipped_count }} skipped</template>
+            {{ preview.expenseCount }} expense{{ preview.expenseCount === 1 ? "" : "s" }}
+            <template v-if="preview.skippedCount > 0"> · {{ preview.skippedCount }} skipped</template>
           </span>
         </div>
         <ul class="flex list-none flex-col gap-2">
           <li v-for="(r, i) in preview.preview" :key="i" class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
             <div class="flex min-w-0 flex-col">
               <span class="truncate font-medium">{{ r.description }}</span>
-              <span class="truncate text-xs text-muted-foreground">{{ fmtDate(r.incurred_at) }} · {{ r.payer_csv_name }} · {{ r.category_slug }}</span>
+              <span class="truncate text-xs text-muted-foreground">{{ fmtDate(r.incurredAt) }} · {{ r.payerCsvName }} · {{ r.categorySlug }}</span>
             </div>
-            <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(r.amount_cents, r.currency) }}</span>
+            <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(r.amountCents, r.currency) }}</span>
           </li>
         </ul>
-        <p v-if="preview.expense_count > preview.preview.length" class="mt-2 text-xs text-muted-foreground">
-          …and {{ preview.expense_count - preview.preview.length }} more.
+        <p v-if="preview.expenseCount > preview.preview.length" class="mt-2 text-xs text-muted-foreground">
+          …and {{ preview.expenseCount - preview.preview.length }} more.
         </p>
       </div>
 
-      <div v-if="preview.settlement_count > 0" class="rounded-md border border-border p-3 text-sm">
+      <div v-if="preview.settlementCount > 0" class="rounded-md border border-border p-3 text-sm">
         <div class="mb-2 flex items-center justify-between">
           <span class="font-medium">Settlements preview</span>
-          <span class="text-xs text-muted-foreground">{{ preview.settlement_count }}</span>
+          <span class="text-xs text-muted-foreground">{{ preview.settlementCount }}</span>
         </div>
         <ul class="flex list-none flex-col gap-2">
-          <li v-for="(s, i) in preview.settlement_preview" :key="i" class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
+          <li v-for="(s, i) in preview.settlementPreview" :key="i" class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
             <div class="flex min-w-0 flex-col">
-              <span class="truncate font-medium">{{ s.from_csv_name }} → {{ s.to_csv_name }}</span>
-              <span class="truncate text-xs text-muted-foreground">{{ fmtDate(s.settled_at) }}<template v-if="s.note"> · {{ s.note }}</template></span>
+              <span class="truncate font-medium">{{ s.fromCsvName }} → {{ s.toCsvName }}</span>
+              <span class="truncate text-xs text-muted-foreground">{{ fmtDate(s.settledAt) }}<template v-if="s.note"> · {{ s.note }}</template></span>
             </div>
-            <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(s.amount_cents, s.currency) }}</span>
+            <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(s.amountCents, s.currency) }}</span>
           </li>
         </ul>
       </div>
 
-      <details v-if="preview.skipped_count > 0" class="rounded-md border border-border p-3 text-sm">
-        <summary class="font-medium">Skipped rows <span class="text-xs text-muted-foreground">({{ preview.skipped_count }})</span></summary>
+      <details v-if="preview.skippedCount > 0" class="rounded-md border border-border p-3 text-sm">
+        <summary class="font-medium">Skipped rows <span class="text-xs text-muted-foreground">({{ preview.skippedCount }})</span></summary>
         <pre class="mt-2 max-h-64 overflow-auto rounded-sm bg-muted p-2 text-xs leading-normal [font-family:var(--font-mono)]">{{ preview.skipped.join("\n") }}</pre>
       </details>
 

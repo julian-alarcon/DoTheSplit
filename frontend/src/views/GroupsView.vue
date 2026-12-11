@@ -14,8 +14,8 @@ const loaded = ref(false);
 const loadError = ref(false);
 
 function ownerName(g: Group): string {
-  const owner = g.members.find((m) => m.user_id === g.created_by);
-  return owner?.display_name ?? "Unknown";
+  const owner = g.members.find((m) => m.userId === g.createdBy);
+  return owner?.displayName ?? "Unknown";
 }
 
 onMounted(async () => {
@@ -56,12 +56,12 @@ onMounted(async () => {
           <span class="flex min-w-0 flex-col">
             <span class="truncate font-medium">{{ g.name }}</span>
             <span class="truncate text-xs text-muted-foreground">
-              Created by {{ g.created_by === myId ? "you" : ownerName(g) }}
+              Created by {{ g.createdBy === myId ? "you" : ownerName(g) }}
             </span>
           </span>
           <span class="flex-shrink-0 text-sm text-muted-foreground">
             {{ g.members.length }} member{{ g.members.length === 1 ? "" : "s" }} ·
-            {{ g.default_currency }}
+            {{ g.defaultCurrency }}
           </span>
         </RouterLink>
       </li>

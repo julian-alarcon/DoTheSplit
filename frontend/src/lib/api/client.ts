@@ -36,8 +36,8 @@ async function refreshAccessToken(): Promise<boolean> {
         clearAccessToken();
         return false;
       }
-      const body = (await res.json()) as { access_token: string; expires_in: number };
-      setAccessToken(body.access_token, body.expires_in);
+      const body = (await res.json()) as { accessToken: string; expiresIn: number };
+      setAccessToken(body.accessToken, body.expiresIn);
       return true;
     } catch {
       clearAccessToken();

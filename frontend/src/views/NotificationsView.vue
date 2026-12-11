@@ -15,9 +15,9 @@ const saved = ref(false);
 const error = ref(false);
 
 const toggles: Array<{ key: keyof NotificationPrefs; label: string }> = [
-  { key: "notify_recurring_run", label: "A recurring expense is added to one of my groups" },
-  { key: "notify_settlement", label: "A settlement is recorded in one of my groups" },
-  { key: "notify_group_added", label: "I am added to a new group" },
+  { key: "notifyRecurringRun", label: "A recurring expense is added to one of my groups" },
+  { key: "notifySettlement", label: "A settlement is recorded in one of my groups" },
+  { key: "notifyGroupAdded", label: "I am added to a new group" },
 ];
 
 async function onSubmit() {

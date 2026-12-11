@@ -21,7 +21,7 @@ func TestImportGroupExpenses_RestoresCreatorAndTimestamp(t *testing.T) {
 	_, _ = registerUser(t, base, "bob@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Trip", "default_currency": "EUR",
+		"name": "Trip", "defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -36,7 +36,7 @@ func TestImportGroupExpenses_RestoresCreatorAndTimestamp(t *testing.T) {
 	// CreatedBy names Bob and Created carries an explicit historical timestamp.
 	csv := "Date,Description,Category,Cost,Currency,Payer,Notes,Created,CreatedBy\n" +
 		"2026-06-01,Pizza,Food,42.00,EUR,Bob,,2026-06-01T19:31:07Z,Bob\n"
-	body := map[string]any{"csv": csv, "dry_run": false}
+	body := map[string]any{"csv": csv, "dryRun": false}
 	resp, out := request(t, "POST", base+"/v1/groups/"+groupID+"/imports/expenses", body, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
@@ -50,11 +50,11 @@ func TestImportGroupExpenses_RestoresCreatorAndTimestamp(t *testing.T) {
 	if ev["action"] != "expense.created" {
 		t.Fatalf(`ev["action"] = %v, want %v`, ev["action"], "expense.created")
 	}
-	if ev["actor"].(map[string]any)["display_name"] != "Bob" {
-		t.Fatalf(`CreatedBy column must set the activity actor to the named member: ev["actor"].(map[string]any)["display_name"] = %v, want %v`, ev["actor"].(map[string]any)["display_name"], "Bob")
+	if ev["actor"].(map[string]any)["displayName"] != "Bob" {
+		t.Fatalf(`CreatedBy column must set the activity actor to the named member: ev["actor"].(map[string]any)["displayName"] = %v, want %v`, ev["actor"].(map[string]any)["displayName"], "Bob")
 	}
-	if got, want := truncSecond(t, ev["occurred_at"].(string)), truncSecond(t, "2026-06-01T19:31:07Z"); !reflect.DeepEqual(got, want) {
-		t.Fatalf(`Created column must pin the event timestamp: truncSecond(t, ev["occurred_at"].(string)) = %v, want %v`, got, want)
+	if got, want := truncSecond(t, ev["occurredAt"].(string)), truncSecond(t, "2026-06-01T19:31:07Z"); !reflect.DeepEqual(got, want) {
+		t.Fatalf(`Created column must pin the event timestamp: truncSecond(t, ev["occurredAt"].(string)) = %v, want %v`, got, want)
 	}
 }
 
@@ -76,8 +76,8 @@ func TestImportGroupExpenses_EqualSplit(t *testing.T) {
 	_, _ = registerUser(t, base, "carol@test.dev", "passwordpassword", "Carol")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "Trip",
-		"default_currency": "EUR",
+		"name":            "Trip",
+		"defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -98,19 +98,19 @@ func TestImportGroupExpenses_EqualSplit(t *testing.T) {
 		"2026-06-02,Cab,,18.50,,,\n" +
 		"2026-06-03,Beer,,9.00,,Eve,\n" // Eve unknown - skipped
 
-	body := map[string]any{"csv": csv, "dry_run": true}
+	body := map[string]any{"csv": csv, "dryRun": true}
 	resp, out := request(t, "POST", base+"/v1/groups/"+groupID+"/imports/expenses", body, aCookie)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
-	if got, ok := out["expense_count"].(float64); !ok || got != 2 {
-		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 2)
+	if got, ok := out["expenseCount"].(float64); !ok || got != 2 {
+		t.Fatalf(`out["expenseCount"] = %v, want %v`, out["expenseCount"], 2)
 	}
-	if got, ok := out["skipped_count"].(float64); !ok || got != 1 {
-		t.Fatalf(`out["skipped_count"] = %v, want %v`, out["skipped_count"], 1)
+	if got, ok := out["skippedCount"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["skippedCount"] = %v, want %v`, out["skippedCount"], 1)
 	}
 
-	body["dry_run"] = false
+	body["dryRun"] = false
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/imports/expenses", body, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -148,7 +148,7 @@ func TestImportGroupExpenses_EqualSplit(t *testing.T) {
 	var sum int64
 	for _, s := range splits {
 		m := s.(map[string]any)
-		v, ok := m["share_cents"].(float64)
+		v, ok := m["shareCents"].(float64)
 		if !ok {
 			t.Fatalf("ok = false, want true")
 		}
@@ -159,8 +159,8 @@ func TestImportGroupExpenses_EqualSplit(t *testing.T) {
 	}
 	// Cab row: empty payer falls back to the importer (Alice). Currency
 	// falls back to the group's default (EUR).
-	if !reflect.DeepEqual(cab["payer_id"], alice["id"]) {
-		t.Fatalf(`cab["payer_id"] = %v, want %v`, cab["payer_id"], alice["id"])
+	if !reflect.DeepEqual(cab["payerId"], alice["id"]) {
+		t.Fatalf(`cab["payerId"] = %v, want %v`, cab["payerId"], alice["id"])
 	}
 	if cab["currency"] != "EUR" {
 		t.Fatalf(`cab["currency"] = %v, want %v`, cab["currency"], "EUR")
@@ -185,8 +185,8 @@ func TestImportGroupExpenses_PinnedDefaultSplit(t *testing.T) {
 	bob, _ := registerUser(t, base, "bob@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "Pair",
-		"default_currency": "EUR",
+		"name":            "Pair",
+		"defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -201,9 +201,9 @@ func TestImportGroupExpenses_PinnedDefaultSplit(t *testing.T) {
 
 	// Pin a 70/30 default split.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID, map[string]any{
-		"default_split": []map[string]any{
-			{"user_id": alice["id"], "basis_points": 7000},
-			{"user_id": bob["id"], "basis_points": 3000},
+		"defaultSplit": []map[string]any{
+			{"userId": alice["id"], "basisPoints": 7000},
+			{"userId": bob["id"], "basisPoints": 3000},
 		},
 	}, aCookie)
 	if resp.StatusCode != http.StatusOK {
@@ -212,7 +212,7 @@ func TestImportGroupExpenses_PinnedDefaultSplit(t *testing.T) {
 
 	csv := "Date,Description,Category,Cost,Currency\n" +
 		"2026-06-01,Rent,,100.00,EUR\n"
-	body := map[string]any{"csv": csv, "dry_run": false}
+	body := map[string]any{"csv": csv, "dryRun": false}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/imports/expenses", body, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -232,7 +232,7 @@ func TestImportGroupExpenses_PinnedDefaultSplit(t *testing.T) {
 	byUser := map[string]int64{}
 	for _, s := range splits {
 		m := s.(map[string]any)
-		byUser[m["user_id"].(string)] = int64(m["share_cents"].(float64))
+		byUser[m["userId"].(string)] = int64(m["shareCents"].(float64))
 	}
 	if byUser[alice["id"].(string)] != 7000 {
 		t.Fatalf(`byUser[alice["id"].(string)] = %v, want %v`, byUser[alice["id"].(string)], 7000)
@@ -251,7 +251,7 @@ func TestImportGroupExpenses_BadCSVHeader(t *testing.T) {
 	base := ts.srv.URL
 	_, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "G", "default_currency": "EUR",
+		"name": "G", "defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)

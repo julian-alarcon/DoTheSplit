@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Category glyph. Maps the category slug to a Font Awesome icon (via
 // iconForSlug) and tints it by group via the .cat-group-* classes in
-// global.css (slugified group_label). The icon inherits color through
+// global.css (slugified groupLabel). The icon inherits color through
 // currentColor. The `data-icon-slug="other"` rotation override also lives in
 // global.css.
 import { computed } from "vue";

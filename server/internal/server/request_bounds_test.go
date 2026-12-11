@@ -15,7 +15,7 @@ func TestRequestBoundsEnforced(t *testing.T) {
 	base := ts.srv.URL
 
 	alice, cookieA := registerUser(t, base, "bounds-a@test.dev", "passwordpassword", "Alice")
-	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{"name": "Bounds", "default_currency": "EUR"}, cookieA)
+	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{"name": "Bounds", "defaultCurrency": "EUR"}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create group: status = %d, want %d", resp.StatusCode, http.StatusCreated)
 	}
@@ -23,15 +23,15 @@ func TestRequestBoundsEnforced(t *testing.T) {
 
 	expense := func(amount int64) map[string]any {
 		return map[string]any{
-			"description": "Bounds", "amount_cents": amount, "payer_id": alice["id"],
-			"incurred_at": "2026-12-11T12:00:00Z",
-			"mode": "equal", "splits": []map[string]any{{"user_id": alice["id"]}},
+			"description": "Bounds", "amountCents": amount, "payerId": alice["id"],
+			"incurredAt": "2026-12-11T12:00:00Z",
+			"mode":       "equal", "splits": []map[string]any{{"userId": alice["id"]}},
 		}
 	}
 	groupFilter := func(n int) string {
 		q := url.Values{"q": {"bounds"}}
 		for range n {
-			q.Add("group_id", groupID)
+			q.Add("groupId", groupID)
 		}
 		return q.Encode()
 	}
@@ -44,13 +44,13 @@ func TestRequestBoundsEnforced(t *testing.T) {
 		msg                string
 	}{
 		{"amount at max", "POST", "/v1/groups/" + groupID + "/expenses", expense(100_000_000_000), cookieA, http.StatusCreated, ""},
-		{"amount over max", "POST", "/v1/groups/" + groupID + "/expenses", expense(100_000_000_001), cookieA, http.StatusBadRequest, `"/amount_cents"`},
+		{"amount over max", "POST", "/v1/groups/" + groupID + "/expenses", expense(100_000_000_001), cookieA, http.StatusBadRequest, `"/amountCents"`},
 		{"group filter at max", "GET", "/v1/search?" + groupFilter(50), nil, cookieA, http.StatusOK, ""},
-		{"group filter over max", "GET", "/v1/search?" + groupFilter(51), nil, cookieA, http.StatusBadRequest, "group_id"},
+		{"group filter over max", "GET", "/v1/search?" + groupFilter(51), nil, cookieA, http.StatusBadRequest, "groupId"},
 		{"cursor not base64url", "GET", "/v1/groups/" + groupID + "/activity?cursor=a%2Bb", nil, cookieA, http.StatusBadRequest, "cursor"},
 		{"password over max", "POST", "/v1/auth/token", map[string]any{"email": "bounds-a@test.dev", "password": strings.Repeat("x", 257)}, nil, http.StatusBadRequest, `"/password"`},
 		// Authentication runs first: an anonymous request with a bad body is a 401.
-		{"anonymous before bounds", "POST", "/v1/groups", map[string]any{"name": strings.Repeat("x", 81), "default_currency": "EUR"}, nil, http.StatusUnauthorized, ""},
+		{"anonymous before bounds", "POST", "/v1/groups", map[string]any{"name": strings.Repeat("x", 81), "defaultCurrency": "EUR"}, nil, http.StatusUnauthorized, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

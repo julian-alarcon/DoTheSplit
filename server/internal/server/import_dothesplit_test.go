@@ -20,34 +20,34 @@ func TestImportDoTheSplit_DryRunAndCommit(t *testing.T) {
 		"2024-01-02,Hotel,Hotel,200.00,EUR,09:00:00Z,Alice,,2024-01-02T09:00:00Z,Alice,100.00,-100.00\n"
 
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "Imported",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "Imported",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob-stub@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob-stub@example.com"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
-	if got, ok := out["expense_count"].(float64); !ok || got != 2 {
-		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 2)
+	if got, ok := out["expenseCount"].(float64); !ok || got != 2 {
+		t.Fatalf(`out["expenseCount"] = %v, want %v`, out["expenseCount"], 2)
 	}
 	preview, _ := out["preview"].([]any)
 	if len(preview) != 2 {
 		t.Fatalf("len(preview) = %d, want %d", len(preview), 2)
 	}
 
-	body["dry_run"] = false
+	body["dryRun"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	gid, _ := out["group_id"].(string)
+	gid, _ := out["groupId"].(string)
 	if gid == "" {
 		t.Fatalf("gid is empty, want non-empty")
 	}
@@ -80,7 +80,7 @@ func TestImportDoTheSplit_DryRunAndCommit(t *testing.T) {
 	if coffee["notes"] != "extra shot" {
 		t.Fatalf(`coffee["notes"] = %v, want %v`, coffee["notes"], "extra shot")
 	}
-	incurredStr, _ := coffee["incurred_at"].(string)
+	incurredStr, _ := coffee["incurredAt"].(string)
 	parsed, err := time.Parse(time.RFC3339, incurredStr)
 	if err != nil {
 		t.Fatalf("incurred_at = %q: unexpected error: %v", incurredStr, err)
@@ -100,21 +100,21 @@ func TestImportDoTheSplit_AcceptsBareSplitwiseFile(t *testing.T) {
 	csv := "Date,Description,Category,Cost,Currency,Alice,Bob\n" +
 		"2024-01-01,Coffee,Dining out,4.00,EUR,2.00,-2.00\n"
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "Bare",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "Bare",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob-stub@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob-stub@example.com"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
-	if got, ok := out["expense_count"].(float64); !ok || got != 1 {
-		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 1)
+	if got, ok := out["expenseCount"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["expenseCount"] = %v, want %v`, out["expenseCount"], 1)
 	}
 }
 
@@ -137,35 +137,35 @@ func TestImportDoTheSplit_RoundTripFromExport(t *testing.T) {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
 	}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
-		"description":  "Hotel",
-		"amount_cents": 20000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"notes":        "good view",
+		"description": "Hotel",
+		"amountCents": 20000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"notes":       "good view",
 		"splits": []map[string]any{
-			{"user_id": userA["id"]}, {"user_id": userB["id"]},
+			{"userId": userA["id"]}, {"userId": userB["id"]},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
 	}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
-		"description":  "Coffee",
-		"amount_cents": 600,
-		"payer_id":     userB["id"],
-		"mode":         "equal",
+		"description": "Coffee",
+		"amountCents": 600,
+		"payerId":     userB["id"],
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": userA["id"]}, {"user_id": userB["id"]},
+			{"userId": userA["id"]}, {"userId": userB["id"]},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
 	}
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/settlements", map[string]any{
-		"from_user_id": userB["id"],
-		"to_user_id":   userA["id"],
-		"amount_cents": 5000,
-		"note":         "partial",
+		"fromUserId":  userB["id"],
+		"toUserId":    userA["id"],
+		"amountCents": 5000,
+		"note":        "partial",
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -183,20 +183,20 @@ func TestImportDoTheSplit_RoundTripFromExport(t *testing.T) {
 
 	// Re-import as a fresh group via /v1/imports/dothesplit.
 	body := map[string]any{
-		"csv":              string(csvBytes),
-		"group_name":       "Trip Reimported",
-		"default_currency": "EUR",
+		"csv":             string(csvBytes),
+		"groupName":       "Trip Reimported",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob@example.com"},
 		},
-		"dry_run": false,
+		"dryRun": false,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	newGID, _ := out["group_id"].(string)
+	newGID, _ := out["groupId"].(string)
 	if newGID == "" {
 		t.Fatalf("newGID is empty, want non-empty")
 	}
@@ -245,7 +245,7 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 	userA, cookieA := registerUser(t, base, "alice@example.com", "passwordpassword", "Alice")
 	userB, cookieB := registerUser(t, base, "bob@example.com", "passwordpassword", "Bob")
 	resp, group := request(t, "POST", base+"/v1/groups",
-		map[string]any{"name": "Trip", "default_currency": "EUR"}, cookieA)
+		map[string]any{"name": "Trip", "defaultCurrency": "EUR"}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
 	}
@@ -257,20 +257,20 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 	}
 
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/expenses", map[string]any{
-		"description":  "Hotel",
-		"amount_cents": 20000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userA["id"]}, {"user_id": userB["id"]}},
+		"description": "Hotel",
+		"amountCents": 20000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userA["id"]}, {"userId": userB["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
 	}
 	// Bob records a settlement (Bob pays Alice), so Bob is the creator/actor.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+gid+"/settlements", map[string]any{
-		"to_user_id":   userA["id"],
-		"amount_cents": 5000,
-		"note":         "partial",
+		"toUserId":    userA["id"],
+		"amountCents": 5000,
+		"note":        "partial",
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -283,8 +283,8 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 		m := raw.(map[string]any)
 		srcByAction[m["action"].(string)] = m
 	}
-	srcExpAt := srcByAction["expense.created"]["occurred_at"].(string)
-	srcSetAt := srcByAction["settlement.created"]["occurred_at"].(string)
+	srcExpAt := srcByAction["expense.created"]["occurredAt"].(string)
+	srcSetAt := srcByAction["settlement.created"]["occurredAt"].(string)
 
 	// Export the source group's CSV.
 	_, _, csvBytes := downloadCSV(t, base, gid, cookieA)
@@ -293,20 +293,20 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 	// column; the member list must match the two exported user columns exactly.
 	_, cookieC := registerUser(t, base, "carol@example.com", "passwordpassword", "Carol")
 	body := map[string]any{
-		"csv":              string(csvBytes),
-		"group_name":       "Trip Reimported",
-		"default_currency": "EUR",
+		"csv":             string(csvBytes),
+		"groupName":       "Trip Reimported",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob@example.com"},
 		},
-		"dry_run": false,
+		"dryRun": false,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieC)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	newGID, _ := out["group_id"].(string)
+	newGID, _ := out["groupId"].(string)
 	if newGID == "" {
 		t.Fatalf("newGID is empty, want non-empty")
 	}
@@ -324,24 +324,24 @@ func TestImportDoTheSplit_RestoresCreatorAndTimestamp(t *testing.T) {
 	if expCreated == nil {
 		t.Fatalf("expected an expense.created event in the restored group: expCreated = nil, want non-nil")
 	}
-	if expCreated["actor"].(map[string]any)["display_name"] != "Alice" {
-		t.Fatalf(`restored expense must be authored by the original creator, not the operator: expCreated["actor"].(map[string]any)["display_name"] = %v, want %v`, expCreated["actor"].(map[string]any)["display_name"], "Alice")
+	if expCreated["actor"].(map[string]any)["displayName"] != "Alice" {
+		t.Fatalf(`restored expense must be authored by the original creator, not the operator: expCreated["actor"].(map[string]any)["displayName"] = %v, want %v`, expCreated["actor"].(map[string]any)["displayName"], "Alice")
 	}
 	// The export truncates Created to second precision (time.RFC3339), so
 	// compare at second granularity rather than exact string equality.
-	if got, want := truncSecond(t, expCreated["occurred_at"].(string)), truncSecond(t, srcExpAt); !reflect.DeepEqual(got, want) {
-		t.Fatalf(`restored expense event must keep the original created_at: truncSecond(t, expCreated["occurred_at"].(string)) = %v, want %v`, got, want)
+	if got, want := truncSecond(t, expCreated["occurredAt"].(string)), truncSecond(t, srcExpAt); !reflect.DeepEqual(got, want) {
+		t.Fatalf(`restored expense event must keep the original created_at: truncSecond(t, expCreated["occurredAt"].(string)) = %v, want %v`, got, want)
 	}
 
 	setCreated := dstByAction["settlement.created"]
 	if setCreated == nil {
 		t.Fatalf("expected a settlement.created event in the restored group: setCreated = nil, want non-nil")
 	}
-	if setCreated["actor"].(map[string]any)["display_name"] != "Bob" {
-		t.Fatalf(`restored settlement must be authored by the original creator: setCreated["actor"].(map[string]any)["display_name"] = %v, want %v`, setCreated["actor"].(map[string]any)["display_name"], "Bob")
+	if setCreated["actor"].(map[string]any)["displayName"] != "Bob" {
+		t.Fatalf(`restored settlement must be authored by the original creator: setCreated["actor"].(map[string]any)["displayName"] = %v, want %v`, setCreated["actor"].(map[string]any)["displayName"], "Bob")
 	}
-	if got, want := truncSecond(t, setCreated["occurred_at"].(string)), truncSecond(t, srcSetAt); !reflect.DeepEqual(got, want) {
-		t.Fatalf(`restored settlement event must keep the original created_at: truncSecond(t, setCreated["occurred_at"].(string)) = %v, want %v`, got, want)
+	if got, want := truncSecond(t, setCreated["occurredAt"].(string)), truncSecond(t, srcSetAt); !reflect.DeepEqual(got, want) {
+		t.Fatalf(`restored settlement event must keep the original created_at: truncSecond(t, setCreated["occurredAt"].(string)) = %v, want %v`, got, want)
 	}
 }
 
@@ -370,20 +370,20 @@ func TestImportDoTheSplit_FallsBackWhenCreatorColumnsAbsent(t *testing.T) {
 	csv := "Date,Description,Category,Cost,Currency,Alice,Bob\n" +
 		"2024-01-01,Coffee,Dining out,4.00,EUR,2.00,-2.00\n"
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "Bare",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "Bare",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob-stub@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob-stub@example.com"},
 		},
-		"dry_run": false,
+		"dryRun": false,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/dothesplit", body, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	newGID, _ := out["group_id"].(string)
+	newGID, _ := out["groupId"].(string)
 	if newGID == "" {
 		t.Fatalf("newGID is empty, want non-empty")
 	}
@@ -396,7 +396,7 @@ func TestImportDoTheSplit_FallsBackWhenCreatorColumnsAbsent(t *testing.T) {
 	if ev["action"] != "expense.created" {
 		t.Fatalf(`ev["action"] = %v, want %v`, ev["action"], "expense.created")
 	}
-	if ev["actor"].(map[string]any)["display_name"] != "Alice" {
-		t.Fatalf(`without a CreatedBy column the importing actor is the creator: ev["actor"].(map[string]any)["display_name"] = %v, want %v`, ev["actor"].(map[string]any)["display_name"], "Alice")
+	if ev["actor"].(map[string]any)["displayName"] != "Alice" {
+		t.Fatalf(`without a CreatedBy column the importing actor is the creator: ev["actor"].(map[string]any)["displayName"] = %v, want %v`, ev["actor"].(map[string]any)["displayName"], "Alice")
 	}
 }

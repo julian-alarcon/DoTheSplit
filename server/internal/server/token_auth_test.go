@@ -67,15 +67,15 @@ func TestTokenAuthGoldenPath(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tok, resp.StatusCode, http.StatusOK)
 	}
-	access, _ := tok["access_token"].(string)
+	access, _ := tok["accessToken"].(string)
 	if access == "" {
 		t.Fatalf("access is empty, want non-empty")
 	}
-	if tok["token_type"] != "Bearer" {
-		t.Fatalf(`tok["token_type"] = %v, want %v`, tok["token_type"], "Bearer")
+	if tok["tokenType"] != "Bearer" {
+		t.Fatalf(`tok["tokenType"] = %v, want %v`, tok["tokenType"], "Bearer")
 	}
-	if got, _ := tok["expires_in"].(float64); got == 0 {
-		t.Fatalf(`tok["expires_in"] = %v, want non-zero`, tok["expires_in"])
+	if got, _ := tok["expiresIn"].(float64); got == 0 {
+		t.Fatalf(`tok["expiresIn"] = %v, want non-zero`, tok["expiresIn"])
 	}
 	rc := refreshCookie(resp)
 	if rc == nil {
@@ -105,7 +105,7 @@ func TestTokenAuthGoldenPath(t *testing.T) {
 	if resp2.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp2.StatusCode = %v, want %v", refreshed, resp2.StatusCode, http.StatusOK)
 	}
-	access2, _ := refreshed["access_token"].(string)
+	access2, _ := refreshed["accessToken"].(string)
 	if access2 == "" {
 		t.Fatalf("access2 is empty, want non-empty")
 	}

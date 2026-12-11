@@ -30,13 +30,13 @@ const splitMode = computed(() => {
   const g = group.value;
   if (!g) return "";
   const isPair = g.members.length === 2;
-  const hasDefault = (g.default_split?.length ?? 0) === 2;
+  const hasDefault = (g.defaultSplit?.length ?? 0) === 2;
   return isPair && hasDefault
     ? "Pinned percentage split"
     : `Equal split across all ${g.members.length} members`;
 });
 
-const mixedCurrencies = computed(() => (preview.value?.csv_currencies ?? []).length > 1);
+const mixedCurrencies = computed(() => (preview.value?.csvCurrencies ?? []).length > 1);
 
 async function onPick(e: Event) {
   pickError.value = null;
@@ -112,7 +112,7 @@ onMounted(async () => {
     </p>
     <p class="mb-3 text-sm text-muted-foreground">
       Required per row: <code>Date</code>, <code>Description</code>, <code>Cost</code>. Empty cells
-      fall back to the group currency ({{ group.default_currency }}), the importer as payer, and the
+      fall back to the group currency ({{ group.defaultCurrency }}), the importer as payer, and the
       <code>other</code> category. The optional <code>Payer</code> column matches a member's display
       name; an unknown name causes the row to be skipped.
     </p>
@@ -129,34 +129,34 @@ onMounted(async () => {
     <section v-else-if="preview" class="flex flex-col gap-4">
       <Alert v-if="mixedCurrencies" tone="info">
         This CSV mixes multiple currencies. DoTheSplit groups are single-currency; imported amounts
-        are stored under {{ group.default_currency }} regardless. Detected:
-        <span class="[font-family:var(--font-mono)]">{{ preview.csv_currencies.join(", ") }}</span>.
+        are stored under {{ group.defaultCurrency }} regardless. Detected:
+        <span class="[font-family:var(--font-mono)]">{{ preview.csvCurrencies.join(", ") }}</span>.
       </Alert>
 
       <div class="rounded-md border border-border p-3 text-sm">
         <div class="mb-2 flex items-center justify-between">
           <span class="font-medium text-foreground">Expenses preview</span>
           <span class="text-xs text-muted-foreground">
-            {{ preview.expense_count }} expense{{ preview.expense_count === 1 ? "" : "s" }}
-            <template v-if="preview.skipped_count > 0"> · {{ preview.skipped_count }} skipped</template>
+            {{ preview.expenseCount }} expense{{ preview.expenseCount === 1 ? "" : "s" }}
+            <template v-if="preview.skippedCount > 0"> · {{ preview.skippedCount }} skipped</template>
           </span>
         </div>
         <ul class="flex list-none flex-col gap-2">
           <li v-for="(r, i) in preview.preview" :key="i" class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
             <div class="flex min-w-0 flex-col">
               <span class="truncate font-medium">{{ r.description }}</span>
-              <span class="truncate text-xs text-muted-foreground">{{ fmtDate(r.incurred_at) }} · {{ r.payer_display_name }} · {{ r.category_slug }}</span>
+              <span class="truncate text-xs text-muted-foreground">{{ fmtDate(r.incurredAt) }} · {{ r.payerDisplayName }} · {{ r.categorySlug }}</span>
             </div>
-            <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(r.amount_cents, r.currency) }}</span>
+            <span class="flex-shrink-0 [font-family:var(--font-mono)]">{{ formatMoney(r.amountCents, r.currency) }}</span>
           </li>
         </ul>
-        <p v-if="preview.expense_count > preview.preview.length" class="mt-2 text-xs text-muted-foreground">
-          …and {{ preview.expense_count - preview.preview.length }} more.
+        <p v-if="preview.expenseCount > preview.preview.length" class="mt-2 text-xs text-muted-foreground">
+          …and {{ preview.expenseCount - preview.preview.length }} more.
         </p>
       </div>
 
-      <details v-if="preview.skipped_count > 0" class="rounded-md border border-border p-3 text-sm">
-        <summary class="font-medium text-foreground">Skipped rows <span class="text-xs text-muted-foreground">({{ preview.skipped_count }})</span></summary>
+      <details v-if="preview.skippedCount > 0" class="rounded-md border border-border p-3 text-sm">
+        <summary class="font-medium text-foreground">Skipped rows <span class="text-xs text-muted-foreground">({{ preview.skippedCount }})</span></summary>
         <p class="mt-2 text-xs text-muted-foreground">Rows the importer dropped (bad date, missing cost, unknown payer name, etc.):</p>
         <pre class="mt-2 max-h-64 overflow-auto rounded-sm bg-muted p-2 text-xs leading-normal [font-family:var(--font-mono)]">{{ preview.skipped.join("\n") }}</pre>
       </details>

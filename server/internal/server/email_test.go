@@ -60,15 +60,15 @@ func TestEmailVerificationFlow(t *testing.T) {
 	configureSMTP(t, ts)
 
 	body := map[string]any{
-		"email":        "alice@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Alice",
+		"email":       "alice@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Alice",
 	}
 	resp, out := request(t, "POST", base+"/v1/auth/register", body, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	vreq, ok := out["verification_required"].(bool)
+	vreq, ok := out["verificationRequired"].(bool)
 	if !ok {
 		t.Fatalf("missing verification_required: %v: ok = false, want true", out)
 	}
@@ -119,9 +119,9 @@ func TestEmailVerificationWrongCode(t *testing.T) {
 	registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 	configureSMTP(t, ts)
 	_, _ = request(t, "POST", base+"/v1/auth/register", map[string]any{
-		"email":        "bob@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Bob",
+		"email":       "bob@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Bob",
 	}, nil)
 
 	for range 5 {
@@ -155,7 +155,7 @@ func TestNotificationPrefsRoundTrip(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
-	if v, ok := out["notify_settlement"].(bool); ok {
+	if v, ok := out["notifySettlement"].(bool); ok {
 		if v {
 			t.Fatalf("v = true, want false")
 		}
@@ -163,7 +163,7 @@ func TestNotificationPrefsRoundTrip(t *testing.T) {
 
 	// PATCH - turn settlement on.
 	resp, _ = request(t, "PATCH", base+"/v1/me/notifications", map[string]any{
-		"notify_settlement": true,
+		"notifySettlement": true,
 	}, cookie)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -174,14 +174,14 @@ func TestNotificationPrefsRoundTrip(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
-	v, ok := out["notify_settlement"].(bool)
+	v, ok := out["notifySettlement"].(bool)
 	if !ok {
 		t.Fatalf("missing notify_settlement: %v: ok = false, want true", out)
 	}
 	if !v {
 		t.Fatalf("v = false, want true")
 	}
-	if v2, ok2 := out["notify_recurring_run"].(bool); ok2 {
+	if v2, ok2 := out["notifyRecurringRun"].(bool); ok2 {
 		if v2 {
 			t.Fatalf("v2 = true, want false")
 		}
@@ -203,15 +203,15 @@ func TestRegisterAutoVerifiesWithoutSMTP(t *testing.T) {
 	// Second registration still has no SMTP configured → 201,
 	// verification_required=false, token login works without a verify step.
 	body := map[string]any{
-		"email":        "second@test.dev",
-		"password":     "passwordpassword",
-		"display_name": "Second",
+		"email":       "second@test.dev",
+		"password":    "passwordpassword",
+		"displayName": "Second",
 	}
 	resp, out := request(t, "POST", base+"/v1/auth/register", body, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	if v, ok := out["verification_required"].(bool); ok {
+	if v, ok := out["verificationRequired"].(bool); ok {
 		if v {
 			t.Fatalf("v = true, want false")
 		}
@@ -249,9 +249,9 @@ func TestPasswordResetHappyPath(t *testing.T) {
 	pinPasswordResetCode(t, ts, knownCode)
 
 	resp, _ = request(t, "POST", base+"/v1/auth/password-reset/confirm", map[string]any{
-		"email":        "alice@test.dev",
-		"code":         knownCode,
-		"new_password": "newpasswordnewpassword",
+		"email":       "alice@test.dev",
+		"code":        knownCode,
+		"newPassword": "newpasswordnewpassword",
 	}, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -295,9 +295,9 @@ func TestPasswordResetWrongCode(t *testing.T) {
 
 	for range 5 {
 		resp, _ := request(t, "POST", base+"/v1/auth/password-reset/confirm", map[string]any{
-			"email":        "bob@test.dev",
-			"code":         "000000",
-			"new_password": "newpasswordnewpassword",
+			"email":       "bob@test.dev",
+			"code":        "000000",
+			"newPassword": "newpasswordnewpassword",
 		}, nil)
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
@@ -305,9 +305,9 @@ func TestPasswordResetWrongCode(t *testing.T) {
 	}
 	// 6th attempt should be rate-limited.
 	resp, _ = request(t, "POST", base+"/v1/auth/password-reset/confirm", map[string]any{
-		"email":        "bob@test.dev",
-		"code":         "000000",
-		"new_password": "newpasswordnewpassword",
+		"email":       "bob@test.dev",
+		"code":        "000000",
+		"newPassword": "newpasswordnewpassword",
 	}, nil)
 	if resp.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusTooManyRequests)
@@ -339,9 +339,9 @@ func TestPasswordResetExpired(t *testing.T) {
 	}
 
 	resp, _ = request(t, "POST", base+"/v1/auth/password-reset/confirm", map[string]any{
-		"email":        "carol@test.dev",
-		"code":         knownCode,
-		"new_password": "newpasswordnewpassword",
+		"email":       "carol@test.dev",
+		"code":        knownCode,
+		"newPassword": "newpasswordnewpassword",
 	}, nil)
 	if resp.StatusCode != http.StatusGone {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusGone)

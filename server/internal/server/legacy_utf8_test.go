@@ -15,14 +15,14 @@ func TestLegacyInvalidUTF8Description(t *testing.T) {
 	ts := setup(t)
 	base := ts.srv.URL
 	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
-	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{"name": "Legacy", "default_currency": "EUR"}, aCookie)
+	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{"name": "Legacy", "defaultCurrency": "EUR"}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
 	}
 	groupID := group["id"].(string)
 	resp, exp := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description": "Caf", "amount_cents": 500, "payer_id": alice["id"],
-		"mode": "equal", "splits": []map[string]any{{"user_id": alice["id"]}},
+		"description": "Caf", "amountCents": 500, "payerId": alice["id"],
+		"mode": "equal", "splits": []map[string]any{{"userId": alice["id"]}},
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", exp, resp.StatusCode, http.StatusCreated)

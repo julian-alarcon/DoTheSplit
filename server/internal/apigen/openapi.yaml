@@ -152,7 +152,7 @@ paths:
       summary: Register a new user
       description: |
         When SMTP is configured the new account starts unverified: the response
-        body's `verification_required` is `true` and a 6-digit verification code
+        body's `verificationRequired` is `true` and a 6-digit verification code
         is emailed to the address. The user must POST it to `/v1/auth/verify`
         before they can log in. When SMTP is not configured the account is
         auto-verified immediately and the user can log in via `/v1/auth/token`.
@@ -424,14 +424,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "500": { $ref: "#/components/responses/InternalServerError" }
     delete:
-      summary: Soft-delete the current user (tombstones display_name, scrubs email, revokes refresh tokens)
+      summary: Soft-delete the current user (tombstones displayName, scrubs email, revokes refresh tokens)
       operationId: deleteMe
       tags: [auth]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/StepUpRequest" }
+      parameters:
+        - $ref: "#/components/parameters/StepUpPassword"
       responses:
         "204":
           description: Account deleted; refresh cookie cleared
@@ -600,7 +597,7 @@ paths:
         uploaded by the client; the server upscales it with nearest-neighbour
         sampling before storage so it renders crisp at any CSS size. Callers
         must share at least one group with the target user. Browsers should
-        cache on `?v={avatar_updated_at}` to avoid stale renders when the owner
+        cache on `?v={avatarUpdatedAt}` to avoid stale renders when the owner
         updates.
       operationId: getUserAvatar
       tags: [auth]
@@ -614,7 +611,7 @@ paths:
           required: false
           schema: { type: string, maxLength: 64 }
           description: |
-            Cache-busting version token; pass the user's `avatar_updated_at`.
+            Cache-busting version token; pass the user's `avatarUpdatedAt`.
             The server ignores it, but a changed value gives the browser a
             distinct URL so an updated avatar isn't served stale from cache.
       responses:
@@ -729,7 +726,7 @@ paths:
 
         Per-row member columns hold each member's signed `paid - share`
         in the group's default currency, formatted with two fraction
-        digits. Members are listed in `joined_at` order. Soft-deleted
+        digits. Members are listed in `joinedAt` order. Soft-deleted
         users render with their stored display name (a stable
         non-identifying tombstone), so the column header is stable.
       operationId: exportGroupCSV
@@ -783,7 +780,7 @@ paths:
         ownership transfer or full group deletion is required first.
         The target's net balance for the group must be exactly zero (settle up
         first), so removing them never silently writes off debt. If the group
-        ends up with fewer than 2 members, any pinned `default_split` is
+        ends up with fewer than 2 members, any pinned `defaultSplit` is
         cleared automatically.
       operationId: removeGroupMember
       tags: [groups]
@@ -864,8 +861,8 @@ paths:
     patch:
       summary: Update description, amount, category, or payer (payer or group creator only)
       description: |
-        Editable fields: `description`, `amount_cents`, `category_id`, `payer_id`.
-        Splits are rescaled proportionally when `amount_cents` changes, preserving
+        Editable fields: `description`, `amountCents`, `categoryId`, `payerId`.
+        Splits are rescaled proportionally when `amountCents` changes, preserving
         each member's relative share. A row is appended to `expense_revisions`
         for every change.
       operationId: updateExpense
@@ -1040,8 +1037,8 @@ paths:
     patch:
       summary: Update a settlement (any group member)
       description: |
-        Editable fields: `from_user_id`, `to_user_id`, `amount_cents`, `note`,
-        `settled_at`. Both parties must be current members of the settlement's
+        Editable fields: `fromUserId`, `toUserId`, `amountCents`, `note`,
+        `settledAt`. Both parties must be current members of the settlement's
         group, and must differ from each other. Any group member may edit.
       operationId: updateSettlement
       tags: [settlements]
@@ -1158,7 +1155,7 @@ paths:
     post:
       summary: Mark the group activity feed as read for the caller
       description: |
-        Sets the caller's last-read marker to now, so `unread_count` on the
+        Sets the caller's last-read marker to now, so `unreadCount` on the
         group drops to 0 until new activity arrives. Called when the member
         opens the activity log. Idempotent. No request body.
       operationId: markActivityRead
@@ -1183,8 +1180,8 @@ paths:
         is created, updated, deleted, or restored (by any member or the
         recurring worker), plus periodic `: ping` comment heartbeats.
 
-        Each frame's `data` is a minimal JSON signal (ids + action + actor +
-        timestamp), NOT the full entity: clients react by re-fetching the
+        Each frame's `data` is a `StreamEvent`: a minimal JSON signal (ids +
+        action + actor + timestamp), NOT the full entity: clients react by re-fetching the
         affected views, so they always render exactly what a manual refresh
         would. No amounts or notes ride this channel.
 
@@ -1217,10 +1214,10 @@ paths:
         Case-insensitive substring match over the expense `description`/`notes`
         fields and the settlement `note` field. Results are limited to groups
         the caller is a member of, exclude soft-deleted rows, and are returned
-        newest-first across all groups (by `occurred_at`, then `created_at`).
-        The optional repeated `group_id` parameter narrows the search to those
+        newest-first across all groups (by `occurredAt`, then `createdAt`).
+        The optional repeated `groupId` parameter narrows the search to those
         groups; group ids the caller is not a member of are silently ignored.
-        The optional `category_id` parameter narrows results to a single
+        The optional `categoryId` parameter narrows results to a single
         category and implies "expenses only" - settlements are excluded when
         it is set, since they have no category. Unknown ids yield zero matches.
       operationId: search
@@ -1232,7 +1229,7 @@ paths:
           schema: { type: string, minLength: 2, maxLength: 200 }
           description: Substring to match. Whitespace is trimmed.
         - in: query
-          name: group_id
+          name: groupId
           required: false
           schema:
             type: array
@@ -1242,7 +1239,7 @@ paths:
           explode: true
           description: Repeat to filter to one or more groups. Omit to search all groups the caller belongs to.
         - in: query
-          name: category_id
+          name: categoryId
           required: false
           schema: { type: string, format: uuid }
           description: |
@@ -1268,7 +1265,7 @@ paths:
       summary: Import a group from a Splitwise CSV export (2..32 members)
       description: |
         Parses a Splitwise CSV export and either previews the result
-        (`dry_run: true`) or commits it (`dry_run: false`) by creating a new
+        (`dryRun: true`) or commits it (`dryRun: false`) by creating a new
         group, resolving member emails, and creating one or more expenses per
         valid row.
 
@@ -1279,7 +1276,7 @@ paths:
         least one user on each side. Rows that violate the invariant (all
         zero, same sign, sum too far from zero, blank, or the trailing
         "Total balance" row) are skipped silently and counted in
-        `skipped_count`. The strict header
+        `skippedCount`. The strict header
         `Date,Description,Category,Cost,Currency,<name1>,<name2>,...` is
         enforced.
 
@@ -1307,12 +1304,12 @@ paths:
             schema: { $ref: "#/components/schemas/ImportSplitwiseRequest" }
       responses:
         "200":
-          description: "Preview (when `dry_run: true`)"
+          description: "Preview (when `dryRun: true`)"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
         "201":
-          description: "Created (when `dry_run: false`)"
+          description: "Created (when `dryRun: false`)"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
@@ -1326,7 +1323,7 @@ paths:
       description: |
         Parses a dothesplit-formatted CSV (the file produced by
         `GET /v1/groups/{id}/export.csv`) and either previews the
-        result (`dry_run: true`) or commits it (`dry_run: false`).
+        result (`dryRun: true`) or commits it (`dryRun: false`).
 
         Same shape as `/v1/imports/splitwise`: dry-run preview, then
         commit, with the same email-resolution rules. The difference
@@ -1340,10 +1337,10 @@ paths:
 
         On commit the importer prefers the explicit `Payer` column
         when present, combines `Date` + `Time` into the new
-        `incurred_at`, and round-trips `Notes` into `expense.notes`.
+        `incurredAt`, and round-trips `Notes` into `expense.notes`.
         `Created` / `CreatedBy` are surfaced in the preview but not
         stored: the new group has fresh audit columns, with the
-        importing user as `created_by`.
+        importing user as `createdBy`.
 
         Limits and error handling match `/v1/imports/splitwise`.
       operationId: importDoTheSplit
@@ -1355,12 +1352,12 @@ paths:
             schema: { $ref: "#/components/schemas/ImportSplitwiseRequest" }
       responses:
         "200":
-          description: "Preview (when `dry_run: true`)"
+          description: "Preview (when `dryRun: true`)"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
         "201":
-          description: "Created (when `dry_run: false`)"
+          description: "Created (when `dryRun: false`)"
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ImportSplitwiseResponse" }
@@ -1387,7 +1384,7 @@ paths:
         optional. Empty cells fall back to the group's defaults.
 
         Splits are derived from the group, not the CSV: a 2-member
-        group with a pinned `default_split` uses those basis points;
+        group with a pinned `defaultSplit` uses those basis points;
         every other configuration falls back to an equal split across
         all current members.
 
@@ -1411,13 +1408,13 @@ paths:
             schema: { $ref: "#/components/schemas/ImportGroupExpensesRequest" }
       responses:
         "200":
-          description: "Preview (when `dry_run: true`)"
+          description: "Preview (when `dryRun: true`)"
           content:
             application/json:
               schema:
                 { $ref: "#/components/schemas/ImportGroupExpensesResponse" }
         "201":
-          description: "Created (when `dry_run: false`)"
+          description: "Created (when `dryRun: false`)"
           content:
             application/json:
               schema:
@@ -1498,7 +1495,7 @@ paths:
         - name: offset
           in: query
           schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 }
-        - name: include_deleted
+        - name: includeDeleted
           in: query
           schema: { type: boolean, default: false }
       responses:
@@ -1563,11 +1560,7 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/StepUpRequest" }
+        - $ref: "#/components/parameters/StepUpPassword"
       responses:
         "204":
           description: Deleted
@@ -1683,11 +1676,7 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/StepUpRequest" }
+        - $ref: "#/components/parameters/StepUpPassword"
       responses:
         "204":
           description: Deleted
@@ -1805,7 +1794,7 @@ paths:
       description: |
         Counts of pending and dead-lettered outbound emails, plus the most
         recent dead letters (newest first, at most 50). A row is dead-lettered
-        once it has failed `max_attempts` times; the worker no longer retries
+        once it has failed `maxAttempts` times; the worker no longer retries
         it. Recipients are never returned.
       operationId: adminGetEmailOutbox
       tags: [admin]
@@ -1897,6 +1886,15 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    StepUpPassword:
+      in: header
+      name: X-Step-Up-Password
+      required: true
+      description: |
+        The caller's current password, re-entered to confirm a destructive
+        delete, as standard base64 of its UTF-8 bytes (header values must be
+        ASCII). Never logged.
+      schema: { type: string, minLength: 4, maxLength: 1368, pattern: "^[A-Za-z0-9+/]+={0,2}$" }
     RefreshCookie:
       in: cookie
       name: dts_refresh
@@ -1971,6 +1969,19 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
+    StreamEvent:
+      type: object
+      description: "The `data` of each `event: activity` frame on /v1/groups/{id}/events."
+      required: [id, groupId, actorId, action, expenseId, settlementId, createdAt]
+      properties:
+        id: { type: string, format: uuid, description: Activity event id. }
+        groupId: { type: string, format: uuid }
+        actorId: { type: string, format: uuid, nullable: true }
+        action: { type: string, description: "Activity action, e.g. `expense.created`." }
+        expenseId: { type: string, format: uuid, nullable: true }
+        settlementId: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+
     Error:
       type: object
       required: [code, message]
@@ -1980,33 +1991,33 @@ components:
 
     User:
       type: object
-      required: [id, email, display_name, created_at, has_avatar, week_start]
+      required: [id, email, displayName, createdAt, hasAvatar, weekStart]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email, maxLength: 254 }
-        display_name: { type: string }
-        created_at: { type: string, format: date-time }
-        has_avatar:
+        displayName: { type: string }
+        createdAt: { type: string, format: date-time }
+        hasAvatar:
           type: boolean
           description: True when the user has uploaded a pixel avatar. Fetch it at `/v1/users/{id}/avatar`.
-        avatar_updated_at:
+        avatarUpdatedAt:
           type: string
           format: date-time
           description: Cache-buster for the avatar URL. Changes on every upload/delete.
-        deleted_at:
+        deletedAt:
           type: string
           format: date-time
-          description: Set when the account has been soft-deleted; `display_name` is then a tombstone.
-        week_start:
+          description: Set when the account has been soft-deleted; `displayName` is then a tombstone.
+        weekStart:
           type: integer
           format: int32
           enum: [0, 1]
           description: First day of the week in calendar UIs. 0 = Sunday, 1 = Monday.
-        is_admin:
+        isAdmin:
           type: boolean
           readOnly: true
           description: True when the user has the admin role. Read-only; promotion only happens via the bootstrap path or an admin endpoint.
-        email_verified_at:
+        emailVerifiedAt:
           type: string
           format: date-time
           nullable: true
@@ -2017,8 +2028,8 @@ components:
       additionalProperties: false
       minProperties: 1
       properties:
-        display_name: { type: string, minLength: 1, maxLength: 80 }
-        week_start:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        weekStart:
           type: integer
           format: int32
           enum: [0, 1]
@@ -2027,17 +2038,17 @@ components:
     ChangePasswordRequest:
       type: object
       additionalProperties: false
-      required: [old_password, new_password]
+      required: [oldPassword, newPassword]
       properties:
-        old_password: { type: string, minLength: 1, maxLength: 256 }
-        new_password: { type: string, minLength: 10, maxLength: 256 }
+        oldPassword: { type: string, minLength: 1, maxLength: 256 }
+        newPassword: { type: string, minLength: 10, maxLength: 256 }
 
     SetAvatarRequest:
       type: object
       additionalProperties: false
-      required: [png_base64]
+      required: [pngBase64]
       properties:
-        png_base64:
+        pngBase64:
           type: string
           minLength: 1
           maxLength: 1500
@@ -2046,22 +2057,22 @@ components:
     RegisterRequest:
       type: object
       additionalProperties: false
-      required: [email, password, display_name]
+      required: [email, password, displayName]
       properties:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 10, maxLength: 256 }
-        display_name: { type: string, minLength: 1, maxLength: 80 }
+        displayName: { type: string, minLength: 1, maxLength: 80 }
       example:
         email: alice@example.com
         password: correct-horse-battery-staple
-        display_name: Alice
+        displayName: Alice
 
     RegisterResponse:
       type: object
-      required: [user, verification_required]
+      required: [user, verificationRequired]
       properties:
         user: { $ref: "#/components/schemas/User" }
-        verification_required:
+        verificationRequired:
           type: boolean
           description: True when the user must POST a 6-digit code to `/v1/auth/verify` before logging in. False when SMTP is unconfigured and the account was auto-verified.
 
@@ -2093,7 +2104,7 @@ components:
     PasswordResetConfirm:
       type: object
       additionalProperties: false
-      required: [email, code, new_password]
+      required: [email, code, newPassword]
       properties:
         email: { type: string, format: email, maxLength: 254 }
         code:
@@ -2102,11 +2113,11 @@ components:
           maxLength: 6
           pattern: "^[0-9]{6}$"
           description: 6-digit numeric code received by email.
-        new_password: { type: string, minLength: 10, maxLength: 256 }
+        newPassword: { type: string, minLength: 10, maxLength: 256 }
       example:
         email: alice@example.com
         code: "482193"
-        new_password: correct-horse-battery-staple
+        newPassword: correct-horse-battery-staple
 
     ResendVerificationRequest:
       type: object
@@ -2120,16 +2131,16 @@ components:
     ChangeEmailRequest:
       type: object
       additionalProperties: false
-      required: [new_email, password]
+      required: [newEmail, password]
       properties:
-        new_email: { type: string, format: email, maxLength: 254 }
+        newEmail: { type: string, format: email, maxLength: 254 }
         password:
           type: string
           minLength: 1
           maxLength: 256
           description: The caller's current password (step-up).
       example:
-        new_email: alice.new@example.com
+        newEmail: alice.new@example.com
         password: correct-horse-battery-staple
 
     ConfirmEmailChangeRequest:
@@ -2154,13 +2165,13 @@ components:
         The server only emails when the corresponding flag is true AND SMTP is
         configured.
       properties:
-        notify_recurring_run:
+        notifyRecurringRun:
           type: boolean
           description: Email me when a recurring expense is materialized in one of my groups.
-        notify_settlement:
+        notifySettlement:
           type: boolean
           description: Email me when a settlement is recorded in one of my groups.
-        notify_group_added:
+        notifyGroupAdded:
           type: boolean
           description: Email me when I am added to a new group.
 
@@ -2176,12 +2187,12 @@ components:
     SetupCompleteRequest:
       type: object
       additionalProperties: false
-      required: [token, email, password, display_name]
+      required: [token, email, password, displayName]
       properties:
         token: { type: string, minLength: 1, maxLength: 256 }
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 10, maxLength: 256 }
-        display_name: { type: string, minLength: 1, maxLength: 80 }
+        displayName: { type: string, minLength: 1, maxLength: 80 }
 
     LoginRequest:
       type: object
@@ -2193,18 +2204,18 @@ components:
 
     TokenResponse:
       type: object
-      required: [access_token, token_type, expires_in]
+      required: [accessToken, tokenType, expiresIn]
       properties:
-        access_token:
+        accessToken:
           type: string
-          description: "Short-lived JWT. Send as `Authorization: Bearer <access_token>`."
-        token_type:
+          description: "Short-lived JWT. Send as `Authorization: Bearer <accessToken>`."
+        tokenType:
           type: string
           enum: [Bearer]
-        expires_in:
+        expiresIn:
           type: integer
           description: Access token lifetime in seconds.
-        refresh_token:
+        refreshToken:
           type: string
           maxLength: 128
           pattern: "^[A-Za-z0-9_-]+$"
@@ -2217,7 +2228,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        refresh_token:
+        refreshToken:
           type: string
           maxLength: 128
           pattern: "^[A-Za-z0-9_-]+$"
@@ -2231,23 +2242,23 @@ components:
         [
           id,
           name,
-          default_currency,
-          created_by,
-          created_at,
+          defaultCurrency,
+          createdBy,
+          createdAt,
           members,
-          unread_count,
+          unreadCount,
         ]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        default_currency:
+        defaultCurrency:
           type: string
           minLength: 3
           maxLength: 3
           description: ISO-4217 code used when expenses omit currency
-        created_by: { type: string, format: uuid }
-        created_at: { type: string, format: date-time }
-        unread_count:
+        createdBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        unreadCount:
           type: integer
           minimum: 0
           description: |
@@ -2258,7 +2269,7 @@ components:
         members:
           type: array
           items: { $ref: "#/components/schemas/GroupMember" }
-        default_split:
+        defaultSplit:
           type: array
           minItems: 2
           maxItems: 2
@@ -2269,11 +2280,11 @@ components:
 
     DefaultSplitEntry:
       type: object
-      required: [user_id, basis_points]
+      required: [userId, basisPoints]
       additionalProperties: false
       properties:
-        user_id: { type: string, format: uuid }
-        basis_points:
+        userId: { type: string, format: uuid }
+        basisPoints:
           type: integer
           format: int32
           minimum: 0
@@ -2282,17 +2293,17 @@ components:
 
     GroupMember:
       type: object
-      required: [user_id, display_name, joined_at, has_avatar]
+      required: [userId, displayName, joinedAt, hasAvatar]
       properties:
-        user_id: { type: string, format: uuid }
-        display_name: { type: string }
-        joined_at: { type: string, format: date-time }
-        has_avatar: { type: boolean }
-        avatar_updated_at: { type: string, format: date-time }
-        deleted_at:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        joinedAt: { type: string, format: date-time }
+        hasAvatar: { type: boolean }
+        avatarUpdatedAt: { type: string, format: date-time }
+        deletedAt:
           type: string
           format: date-time
-          description: Set when the user has soft-deleted their account; `display_name` is a tombstone.
+          description: Set when the user has soft-deleted their account; `displayName` is a tombstone.
 
     CreateGroupRequest:
       type: object
@@ -2300,14 +2311,14 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 80 }
-        default_currency:
+        defaultCurrency:
           type: string
           minLength: 3
           maxLength: 3
           default: "EUR"
       example:
         name: Trip to Lisbon
-        default_currency: EUR
+        defaultCurrency: EUR
 
     UpdateGroupRequest:
       type: object
@@ -2315,11 +2326,11 @@ components:
       minProperties: 1
       properties:
         name: { type: string, minLength: 1, maxLength: 80 }
-        default_currency:
+        defaultCurrency:
           type: string
           minLength: 3
           maxLength: 3
-        default_split:
+        defaultSplit:
           type: array
           maxItems: 2
           nullable: true
@@ -2327,7 +2338,7 @@ components:
             Set the default 2-member split. Pass an empty array (or null) to clear it.
             Only valid when the group has exactly 2 members.
           items: { $ref: "#/components/schemas/DefaultSplitEntry" }
-        created_by:
+        createdBy:
           type: string
           format: uuid
           description: |
@@ -2348,9 +2359,9 @@ components:
     SplitInput:
       type: object
       additionalProperties: false
-      required: [user_id]
+      required: [userId]
       properties:
-        user_id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
         # For mode=exact: value is the absolute amount in cents.
         # For mode=percent: value is 0..10000 (basis points, 10000 = 100%).
         # For mode=shares: value is an integer share weight.
@@ -2359,28 +2370,28 @@ components:
 
     Split:
       type: object
-      required: [user_id, share_cents]
+      required: [userId, shareCents]
       properties:
-        user_id: { type: string, format: uuid }
-        share_cents: { type: integer, format: int64, minimum: 0 }
+        userId: { type: string, format: uuid }
+        shareCents: { type: integer, format: int64, minimum: 0 }
 
     CreateExpenseRequest:
       type: object
       additionalProperties: false
-      required: [description, amount_cents, payer_id, mode, splits]
+      required: [description, amountCents, payerId, mode, splits]
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency:
           {
             type: string,
             minLength: 3,
             maxLength: 3,
-            description: "Defaults to group.default_currency if omitted",
+            description: "Defaults to group.defaultCurrency if omitted",
           }
-        payer_id: { type: string, format: uuid }
-        incurred_at: { type: string, format: date-time }
-        category_id:
+        payerId: { type: string, format: uuid }
+        incurredAt: { type: string, format: date-time }
+        categoryId:
           type: string
           format: uuid
           description: "Defaults to the `other` category when omitted."
@@ -2398,12 +2409,12 @@ components:
           items: { $ref: "#/components/schemas/SplitInput" }
       example:
         description: Hotel
-        amount_cents: 20000
-        payer_id: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
+        amountCents: 20000
+        payerId: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
         mode: equal
         splits:
-          - user_id: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
-          - user_id: 9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24
+          - userId: 7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1
+          - userId: 9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24
 
     UpdateExpenseRequest:
       type: object
@@ -2411,15 +2422,15 @@ components:
       minProperties: 1
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
-        category_id: { type: string, format: uuid }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        categoryId: { type: string, format: uuid }
         notes:
           {
             type: string,
             maxLength: 2000,
             description: "Optional free-form notes about the expense.",
           }
-        payer_id:
+        payerId:
           type: string
           format: uuid
           description: New payer; must be a current group member.
@@ -2429,14 +2440,14 @@ components:
           description: |
             Must be supplied together with `splits`. When both are present, the server
             re-resolves per-user shares. When neither is present, existing splits are
-            rescaled proportionally if `amount_cents` changes.
+            rescaled proportionally if `amountCents` changes.
         splits:
           type: array
           maxItems: 500
           minItems: 1
           items: { $ref: "#/components/schemas/SplitInput" }
           description: Must be supplied together with `mode`.
-        incurred_at:
+        incurredAt:
           type: string
           format: date-time
           description: |
@@ -2449,37 +2460,37 @@ components:
       required:
         [
           id,
-          group_id,
+          groupId,
           description,
-          amount_cents,
+          amountCents,
           currency,
-          payer_id,
-          created_by,
-          incurred_at,
-          created_at,
+          payerId,
+          createdBy,
+          incurredAt,
+          createdAt,
           splits,
-          category_id,
+          categoryId,
           notes,
         ]
       properties:
         id: { type: string, format: uuid }
-        group_id: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
         description: { type: string }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string }
-        payer_id: { type: string, format: uuid }
-        created_by:
+        payerId: { type: string, format: uuid }
+        createdBy:
           type: string
           format: uuid
           description: |
-            User who recorded the expense. Distinct from `payer_id` (who fronted
+            User who recorded the expense. Distinct from `payerId` (who fronted
             the money) - any group member may create an expense on behalf of any
             other member, and the history attributes the action to this user.
-        incurred_at: { type: string, format: date-time }
-        created_at: { type: string, format: date-time }
-        category_id: { type: string, format: uuid }
+        incurredAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        categoryId: { type: string, format: uuid }
         notes: { type: string }
-        deleted_at:
+        deletedAt:
           type: string
           format: date-time
           nullable: true
@@ -2490,7 +2501,7 @@ components:
 
     Category:
       type: object
-      required: [id, slug, label, group_label]
+      required: [id, slug, label, groupLabel]
       properties:
         id: { type: string, format: uuid }
         slug:
@@ -2499,7 +2510,7 @@ components:
             description: "Stable machine identifier (e.g. `groceries`). The frontend maps this to an icon.",
           }
         label: { type: string, description: "Human-readable name." }
-        group_label:
+        groupLabel:
           {
             type: string,
             description: "Section header for the picker (e.g. `Entertainment`, `No category`).",
@@ -2508,41 +2519,41 @@ components:
     ImportSplitwiseRequest:
       type: object
       additionalProperties: false
-      required: [csv, group_name, default_currency, members]
+      required: [csv, groupName, defaultCurrency, members]
       properties:
         csv:
           type: string
           maxLength: 262144
           description: Raw CSV text exactly as exported by Splitwise. Hard cap 256 KiB.
-        group_name: { type: string, minLength: 1, maxLength: 80 }
-        default_currency: { type: string, minLength: 3, maxLength: 3 }
+        groupName: { type: string, minLength: 1, maxLength: 80 }
+        defaultCurrency: { type: string, minLength: 3, maxLength: 3 }
         members:
           type: array
           minItems: 2
           maxItems: 32
           description: One entry per CSV user column, in column order. Must match the header exactly.
           items: { $ref: "#/components/schemas/ImportSplitwiseMember" }
-        dry_run:
+        dryRun:
           type: boolean
           default: false
           description: When true, parses the CSV and returns the preview without writing anything.
       example:
         csv: "Date,Description,Category,Cost,Currency,Alice,Bob\n2024-01-01,Coffee,Dining out,4.00,EUR,2.00,-2.00\n"
-        group_name: Prost
-        default_currency: EUR
+        groupName: Prost
+        defaultCurrency: EUR
         members:
-          - csv_name: Alice
+          - csvName: Alice
             email: alice@example.com
-          - csv_name: Bob
+          - csvName: Bob
             email: bob@example.com
-        dry_run: true
+        dryRun: true
 
     ImportSplitwiseMember:
       type: object
       additionalProperties: false
-      required: [csv_name, email]
+      required: [csvName, email]
       properties:
-        csv_name:
+        csvName:
           {
             type: string,
             minLength: 1,
@@ -2555,37 +2566,37 @@ components:
       type: object
       required:
         [
-          group_name,
-          default_currency,
+          groupName,
+          defaultCurrency,
           members,
-          expense_count,
-          settlement_count,
-          skipped_count,
+          expenseCount,
+          settlementCount,
+          skippedCount,
           skipped,
           balances,
           preview,
-          settlement_preview,
-          csv_currencies,
+          settlementPreview,
+          csvCurrencies,
         ]
       properties:
-        group_id:
+        groupId:
           type: string
           format: uuid
-          description: "Set only when the import was committed (`dry_run: false`)."
-        group_name: { type: string }
-        default_currency: { type: string, minLength: 3, maxLength: 3 }
+          description: "Set only when the import was committed (`dryRun: false`)."
+        groupName: { type: string }
+        defaultCurrency: { type: string, minLength: 3, maxLength: 3 }
         members:
           type: array
           minItems: 2
           maxItems: 32
           items: { $ref: "#/components/schemas/ImportSplitwiseMember" }
-        expense_count:
+        expenseCount:
           type: integer
           description: Number of valid expenses parsed from the CSV.
-        settlement_count:
+        settlementCount:
           type: integer
           description: Number of valid settlements parsed from the CSV (rows whose Splitwise category is "Payment").
-        skipped_count:
+        skippedCount:
           type: integer
           description: Number of rows skipped (malformed, structurally invalid, or the trailing "Total balance" row).
         skipped:
@@ -2603,31 +2614,31 @@ components:
           type: array
           maxItems: 6
           items: { $ref: "#/components/schemas/ImportSplitwisePreviewRow" }
-        settlement_preview:
+        settlementPreview:
           type: array
           maxItems: 6
           items:
             { $ref: "#/components/schemas/ImportSplitwiseSettlementPreview" }
-        csv_currencies:
+        csvCurrencies:
           type: array
           description: |
             Distinct ISO currency codes seen in the CSV, in first-seen order.
             DoTheSplit groups are single-currency, so a length > 1 means the
             CSV mixes currencies and the imported values will be stored under
-            the chosen `default_currency` regardless of their original code.
+            the chosen `defaultCurrency` regardless of their original code.
             UI clients should warn the user in that case.
           items: { type: string, minLength: 3, maxLength: 3 }
 
     ImportSplitwiseBalance:
       type: object
-      required: [csv_name, net_cents]
+      required: [csvName, netCents]
       properties:
-        csv_name:
+        csvName:
           {
             type: string,
             description: Member name as it appears in the CSV header.,
           }
-        net_cents:
+        netCents:
           type: integer
           format: int64
           description: Net cents; positive = member is owed, negative = member owes.
@@ -2637,32 +2648,32 @@ components:
       required:
         [
           description,
-          incurred_at,
-          amount_cents,
+          incurredAt,
+          amountCents,
           currency,
-          category_slug,
-          payer_csv_name,
+          categorySlug,
+          payerCsvName,
         ]
       properties:
         description: { type: string }
-        incurred_at: { type: string, format: date-time }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        incurredAt: { type: string, format: date-time }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
-        category_slug: { type: string }
-        payer_csv_name: { type: string }
+        categorySlug: { type: string }
+        payerCsvName: { type: string }
 
     ImportSplitwiseSettlementPreview:
       type: object
       required:
-        [note, settled_at, amount_cents, currency, from_csv_name, to_csv_name]
+        [note, settledAt, amountCents, currency, fromCsvName, toCsvName]
       properties:
         note: { type: string }
-        settled_at: { type: string, format: date-time }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        settledAt: { type: string, format: date-time }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
-        from_csv_name:
+        fromCsvName:
           { type: string, description: Member who paid (CSV column header). }
-        to_csv_name:
+        toCsvName:
           {
             type: string,
             description: Member who received the payment (CSV column header).,
@@ -2677,22 +2688,22 @@ components:
           type: string
           maxLength: 262144
           description: Raw CSV text. DoTheSplit-shaped header. Hard cap 256 KiB.
-        dry_run:
+        dryRun:
           type: boolean
           default: false
           description: When true, parses the CSV and returns the preview without writing anything.
       example:
         csv: "Date,Description,Category,Cost,Currency,Payer,Notes\n2026-06-01,Pizza,Food,42.00,EUR,Alice,Friday night\n2026-06-03,Taxi,,18.50,,,\n"
-        dry_run: true
+        dryRun: true
 
     ImportGroupExpensesResponse:
       type: object
-      required: [expense_count, skipped_count, skipped, preview, csv_currencies]
+      required: [expenseCount, skippedCount, skipped, preview, csvCurrencies]
       properties:
-        expense_count:
+        expenseCount:
           type: integer
           description: Number of valid expenses parsed from the CSV.
-        skipped_count:
+        skippedCount:
           type: integer
           description: Number of rows skipped (malformed, unknown payer, empty description, etc.).
         skipped:
@@ -2704,13 +2715,13 @@ components:
           type: array
           maxItems: 6
           items: { $ref: "#/components/schemas/ImportGroupExpensesPreviewRow" }
-        csv_currencies:
+        csvCurrencies:
           type: array
           description: |
             Distinct ISO currency codes seen in the CSV, in first-seen order.
             DoTheSplit groups are single-currency; rows with a different
             currency code (or none at all) are stored under the group's
-            `default_currency`. UI clients should warn when length > 1.
+            `defaultCurrency`. UI clients should warn when length > 1.
           items: { type: string, minLength: 3, maxLength: 3 }
 
     ImportGroupExpensesPreviewRow:
@@ -2718,19 +2729,19 @@ components:
       required:
         [
           description,
-          incurred_at,
-          amount_cents,
+          incurredAt,
+          amountCents,
           currency,
-          category_slug,
-          payer_display_name,
+          categorySlug,
+          payerDisplayName,
         ]
       properties:
         description: { type: string }
-        incurred_at: { type: string, format: date-time }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        incurredAt: { type: string, format: date-time }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
-        category_slug: { type: string }
-        payer_display_name:
+        categorySlug: { type: string }
+        payerDisplayName:
           {
             type: string,
             description: Display name of the resolved member who paid this row.,
@@ -2739,35 +2750,35 @@ components:
     ExpenseRevision:
       type: object
       required:
-        [id, expense_id, edited_by, edited_at, field, old_value, new_value]
+        [id, expenseId, editedBy, editedAt, field, oldValue, newValue]
       properties:
         id: { type: string, format: uuid }
-        expense_id: { type: string, format: uuid }
-        edited_by: { type: string, format: uuid }
-        edited_at: { type: string, format: date-time }
+        expenseId: { type: string, format: uuid }
+        editedBy: { type: string, format: uuid }
+        editedAt: { type: string, format: date-time }
         field:
           type: string
           enum:
             [
               description,
-              amount_cents,
-              category_id,
-              payer_id,
+              amountCents,
+              categoryId,
+              payerId,
               splits,
-              incurred_at,
+              incurredAt,
               notes,
             ]
           description: Which field was changed.
-        old_value: { type: string, description: "Previous value, stringified." }
-        new_value: { type: string, description: "New value, stringified." }
+        oldValue: { type: string, description: "Previous value, stringified." }
+        newValue: { type: string, description: "New value, stringified." }
 
     Balance:
       type: object
-      required: [user_id, display_name, net_cents]
+      required: [userId, displayName, netCents]
       properties:
-        user_id: { type: string, format: uuid }
-        display_name: { type: string }
-        net_cents:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        netCents:
           {
             type: integer,
             format: int64,
@@ -2776,11 +2787,11 @@ components:
 
     SimplifiedDebt:
       type: object
-      required: [from_user_id, to_user_id, amount_cents]
+      required: [fromUserId, toUserId, amountCents]
       properties:
-        from_user_id: { type: string, format: uuid }
-        to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        fromUserId: { type: string, format: uuid }
+        toUserId: { type: string, format: uuid }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
 
     BalancesResponse:
       type: object
@@ -2796,53 +2807,53 @@ components:
     CreateSettlementRequest:
       type: object
       additionalProperties: false
-      required: [to_user_id, amount_cents]
+      required: [toUserId, amountCents]
       properties:
-        from_user_id:
+        fromUserId:
           type: string
           format: uuid
           description: |
             Member who is paying. Optional, defaults to the authenticated user
             when omitted. Must be a current group member, and must differ from
-            `to_user_id`.
-        to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+            `toUserId`.
+        toUserId: { type: string, format: uuid }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string, maxLength: 200 }
-        settled_at: { type: string, format: date-time }
+        settledAt: { type: string, format: date-time }
 
     UpdateSettlementRequest:
       type: object
       additionalProperties: false
       minProperties: 1
       properties:
-        from_user_id: { type: string, format: uuid }
-        to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        fromUserId: { type: string, format: uuid }
+        toUserId: { type: string, format: uuid }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string, maxLength: 200 }
-        settled_at: { type: string, format: date-time }
+        settledAt: { type: string, format: date-time }
 
     Settlement:
       type: object
       required:
         [
           id,
-          group_id,
-          from_user_id,
-          to_user_id,
-          amount_cents,
-          settled_at,
-          created_at,
+          groupId,
+          fromUserId,
+          toUserId,
+          amountCents,
+          settledAt,
+          createdAt,
         ]
       properties:
         id: { type: string, format: uuid }
-        group_id: { type: string, format: uuid }
-        from_user_id: { type: string, format: uuid }
-        to_user_id: { type: string, format: uuid }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        groupId: { type: string, format: uuid }
+        fromUserId: { type: string, format: uuid }
+        toUserId: { type: string, format: uuid }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         note: { type: string }
-        settled_at: { type: string, format: date-time }
-        created_at: { type: string, format: date-time }
-        deleted_at:
+        settledAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        deletedAt:
           type: string
           format: date-time
           nullable: true
@@ -2850,12 +2861,12 @@ components:
 
     TransactionItem:
       type: object
-      required: [kind, occurred_at]
+      required: [kind, occurredAt]
       properties:
         kind:
           type: string
           enum: [expense, settlement]
-        occurred_at: { type: string, format: date-time }
+        occurredAt: { type: string, format: date-time }
         cadence:
           allOf: [{ $ref: "#/components/schemas/Cadence" }]
           description: "When kind=expense and the expense matches a recurring template by content, the template's cadence. Omitted otherwise."
@@ -2873,19 +2884,19 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/TransactionItem" }
-        next_cursor:
+        nextCursor:
           type: string
           description: "Pass to the next request as `cursor`. Absent when there are no more items."
 
     ActivityActor:
       type: object
-      required: [user_id, display_name, has_avatar]
+      required: [userId, displayName, hasAvatar]
       description: The member who performed the action. Omitted for system/recurring rows.
       properties:
-        user_id: { type: string, format: uuid }
-        display_name: { type: string }
-        has_avatar: { type: boolean }
-        avatar_updated_at: { type: string, format: date-time }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        hasAvatar: { type: boolean }
+        avatarUpdatedAt: { type: string, format: date-time }
 
     ActivityItem:
       type: object
@@ -2893,11 +2904,11 @@ components:
         [
           id,
           action,
-          occurred_at,
-          target_id,
-          target_kind,
+          occurredAt,
+          targetId,
+          targetKind,
           description,
-          amount_cents,
+          amountCents,
           currency,
           recurring,
         ]
@@ -2917,34 +2928,34 @@ components:
             - settlement.updated
             - settlement.deleted
             - settlement.restored
-        occurred_at:
+        occurredAt:
           type: string
           format: date-time
           description: When the action happened (the event timestamp, not the expense/settlement date).
         actor:
           allOf: [{ $ref: "#/components/schemas/ActivityActor" }]
           description: The member who performed the action. Omitted for system/recurring rows.
-        target_id: { type: string, format: uuid }
-        target_kind:
+        targetId: { type: string, format: uuid }
+        targetKind:
           type: string
           enum: [expense, settlement]
         description:
           type: string
           description: Expense description, or settlement note (may be empty). Survives soft-delete.
-        from_user_id:
+        fromUserId:
           type: string
           format: uuid
           description: 'Settlements only: the member who paid. Lets the client render "X paid Y".'
-        to_user_id:
+        toUserId:
           type: string
           format: uuid
           description: "Settlements only: the member who was paid."
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string, minLength: 3, maxLength: 3 }
-        category_slug:
+        categorySlug:
           type: string
           description: "Category slug at the time of the action (the new slug on a category change). Expenses only."
-        category_group_label:
+        categoryGroupLabel:
           type: string
           description: "Category group label, used for the icon fallback. Expenses only."
         recurring:
@@ -2958,13 +2969,13 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/ActivityItem" }
-        next_cursor:
+        nextCursor:
           type: string
           description: "Pass to the next request as `cursor`. Absent when there are no more items."
 
     SearchGroupRef:
       type: object
-      required: [id, name, default_currency, members]
+      required: [id, name, defaultCurrency, members]
       description: |
         Group descriptor returned alongside search results so the client can
         render the "GroupA" section heading, payer/recipient avatars, and the
@@ -2972,23 +2983,23 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        default_currency: { type: string, minLength: 3, maxLength: 3 }
+        defaultCurrency: { type: string, minLength: 3, maxLength: 3 }
         members:
           type: array
           items: { $ref: "#/components/schemas/GroupMember" }
 
     SearchResponse:
       type: object
-      required: [query, items, groups, available_category_ids]
+      required: [query, items, groups, availableCategoryIds]
       description: |
         Flat list of matching expenses and settlements, newest first across
-        all groups. The client groups them by `group_id` for display. The
+        all groups. The client groups them by `groupId` for display. The
         `groups` field is the set of groups the caller is a member of (or the
         subset they filtered to) and is what the per-group filter chip row
         is built from - it is *not* limited to groups that produced a hit.
-        `available_category_ids` lists every distinct category present among
-        the expenses that match `q` + `group_id` (independent of the active
-        `category_id` filter), so the client can hide categories that have
+        `availableCategoryIds` lists every distinct category present among
+        the expenses that match `q` + `groupId` (independent of the active
+        `categoryId` filter), so the client can hide categories that have
         no hits in the current search from the category picker.
       properties:
         query: { type: string }
@@ -2998,12 +3009,12 @@ components:
         groups:
           type: array
           items: { $ref: "#/components/schemas/SearchGroupRef" }
-        available_category_ids:
+        availableCategoryIds:
           type: array
           items: { type: string, format: uuid }
           description: |
-            Distinct expense categories matching `q` + `group_id`, ignoring
-            the active `category_id` filter. Empty when no expenses match.
+            Distinct expense categories matching `q` + `groupId`, ignoring
+            the active `categoryId` filter. Empty when no expenses match.
 
     Cadence:
       type: string
@@ -3015,25 +3026,25 @@ components:
       required:
         [
           description,
-          amount_cents,
-          payer_id,
+          amountCents,
+          payerId,
           mode,
           splits,
           cadence,
-          next_run_at,
+          nextRunAt,
         ]
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency:
           {
             type: string,
             minLength: 3,
             maxLength: 3,
-            description: "Defaults to group.default_currency if omitted",
+            description: "Defaults to group.defaultCurrency if omitted",
           }
-        payer_id: { type: string, format: uuid }
-        category_id:
+        payerId: { type: string, format: uuid }
+        categoryId:
           {
             type: string,
             format: uuid,
@@ -3046,41 +3057,41 @@ components:
           minItems: 1
           items: { $ref: "#/components/schemas/SplitInput" }
         cadence: { $ref: "#/components/schemas/Cadence" }
-        next_run_at: { type: string, format: date-time }
+        nextRunAt: { type: string, format: date-time }
 
     RecurringExpense:
       type: object
       required:
         [
           id,
-          group_id,
+          groupId,
           description,
-          amount_cents,
+          amountCents,
           currency,
-          payer_id,
-          category_id,
+          payerId,
+          categoryId,
           mode,
           splits,
           cadence,
-          next_run_at,
-          created_at,
+          nextRunAt,
+          createdAt,
         ]
       properties:
         id: { type: string, format: uuid }
-        group_id: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
         description: { type: string }
-        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         currency: { type: string }
-        payer_id: { type: string, format: uuid }
-        category_id: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
         mode: { $ref: "#/components/schemas/SplitMode" }
         splits:
           type: array
           maxItems: 500
           items: { $ref: "#/components/schemas/SplitInput" }
         cadence: { $ref: "#/components/schemas/Cadence" }
-        next_run_at: { type: string, format: date-time }
-        created_at: { type: string, format: date-time }
+        nextRunAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
 
     StepUpRequest:
       type: object
@@ -3096,7 +3107,7 @@ components:
     AdminUser:
       type: object
       required:
-        [id, email, display_name, role, created_at, has_avatar, week_start]
+        [id, email, displayName, role, createdAt, hasAvatar, weekStart]
       properties:
         id: { type: string, format: uuid }
         email:
@@ -3105,17 +3116,17 @@ components:
           maxLength: 254
           nullable: true
           description: Decrypted email. Null for soft-deleted users (their encrypted email is scrambled at delete time).
-        display_name: { type: string }
+        displayName: { type: string }
         role:
           type: string
           enum: [user, admin]
-        created_at: { type: string, format: date-time }
-        deleted_at:
+        createdAt: { type: string, format: date-time }
+        deletedAt:
           type: string
           format: date-time
           description: Set when the account is soft-deleted.
-        has_avatar: { type: boolean }
-        week_start: { type: integer, format: int32, enum: [0, 1] }
+        hasAvatar: { type: boolean }
+        weekStart: { type: integer, format: int32, enum: [0, 1] }
 
     AdminUserListResponse:
       type: object
@@ -3131,17 +3142,17 @@ components:
     AdminUserCreateRequest:
       type: object
       additionalProperties: false
-      required: [email, display_name]
+      required: [email, displayName]
       properties:
         email: { type: string, format: email, maxLength: 254 }
-        display_name: { type: string, minLength: 1, maxLength: 80 }
+        displayName: { type: string, minLength: 1, maxLength: 80 }
         role:
           type: string
           enum: [user, admin]
           default: user
       example:
         email: "alice@example.org"
-        display_name: "Alice"
+        displayName: "Alice"
         role: "user"
 
     AdminSetUserRoleRequest:
@@ -3164,20 +3175,20 @@ components:
         [
           id,
           name,
-          default_currency,
-          created_by,
-          created_at,
-          member_count,
-          expense_count,
+          defaultCurrency,
+          createdBy,
+          createdAt,
+          memberCount,
+          expenseCount,
         ]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        default_currency: { type: string, minLength: 3, maxLength: 3 }
-        created_by: { type: string, format: uuid }
-        created_at: { type: string, format: date-time }
-        member_count: { type: integer, minimum: 0 }
-        expense_count: { type: integer, minimum: 0 }
+        defaultCurrency: { type: string, minLength: 3, maxLength: 3 }
+        createdBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        memberCount: { type: integer, minimum: 0 }
+        expenseCount: { type: integer, minimum: 0 }
 
     AdminGroupListResponse:
       type: object
@@ -3196,20 +3207,20 @@ components:
 
     SmtpConfig:
       type: object
-      required: [host, port, from_address, tls_mode, password_set]
+      required: [host, port, fromAddress, tlsMode, passwordSet]
       properties:
         host: { type: string }
         port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
         username:
           type: string
           nullable: true
-        from_address: { type: string, format: email, maxLength: 254 }
-        tls_mode: { $ref: "#/components/schemas/SmtpTlsMode" }
-        password_set:
+        fromAddress: { type: string, format: email, maxLength: 254 }
+        tlsMode: { $ref: "#/components/schemas/SmtpTlsMode" }
+        passwordSet:
           type: boolean
           description: True when an encrypted password is stored. The cleartext is never returned.
-        updated_at: { type: string, format: date-time }
-        updated_by:
+        updatedAt: { type: string, format: date-time }
+        updatedBy:
           type: string
           format: uuid
           nullable: true
@@ -3217,7 +3228,7 @@ components:
     SmtpConfigUpdateRequest:
       type: object
       additionalProperties: false
-      required: [host, port, from_address, tls_mode]
+      required: [host, port, fromAddress, tlsMode]
       properties:
         host: { type: string, minLength: 1, maxLength: 253 }
         port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
@@ -3225,17 +3236,17 @@ components:
           type: string
           maxLength: 254
           nullable: true
-        from_address: { type: string, format: email, maxLength: 254 }
-        tls_mode: { $ref: "#/components/schemas/SmtpTlsMode" }
-        smtp_password:
+        fromAddress: { type: string, format: email, maxLength: 254 }
+        tlsMode: { $ref: "#/components/schemas/SmtpTlsMode" }
+        smtpPassword:
           type: string
           maxLength: 256
           nullable: true
           description: SMTP password. Pass null to leave the existing one untouched; pass empty string to clear it; pass a non-empty value to set a new one.
-        allow_plaintext_credentials:
+        allowPlaintextCredentials:
           type: boolean
           default: false
-          description: Required when tls_mode='none' and a username/password is provided.
+          description: Required when tlsMode='none' and a username/password is provided.
 
     SmtpPasswordResponse:
       type: object
@@ -3256,31 +3267,31 @@ components:
 
     AdminEmailOutboxItem:
       type: object
-      required: [id, template, attempts, created_at]
+      required: [id, template, attempts, createdAt]
       properties:
         id: { type: string, format: uuid }
         template:
           type: string
           description: Email template key (e.g. "verify_email", "password_reset").
         attempts: { type: integer }
-        last_error:
+        lastError:
           type: string
           nullable: true
           description: Last SMTP or encoding error, truncated to 500 characters.
-        created_at: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
 
     AdminEmailOutboxStatus:
       type: object
-      required: [pending, failed, max_attempts, failed_items]
+      required: [pending, failed, maxAttempts, failedItems]
       properties:
         pending:
           type: integer
           description: Unsent rows still eligible for (re)delivery.
         failed:
           type: integer
-          description: Dead-lettered rows (attempts reached max_attempts).
-        max_attempts: { type: integer }
-        failed_items:
+          description: Dead-lettered rows (attempts reached maxAttempts).
+        maxAttempts: { type: integer }
+        failedItems:
           type: array
           items: { $ref: "#/components/schemas/AdminEmailOutboxItem" }
 
@@ -3292,15 +3303,15 @@ components:
 
     AdminAuditEntry:
       type: object
-      required: [id, actor_user_id, action, success, created_at]
+      required: [id, actorUserId, action, success, createdAt]
       properties:
         id: { type: string, format: uuid }
-        actor_user_id: { type: string, format: uuid }
-        target_user_id:
+        actorUserId: { type: string, format: uuid }
+        targetUserId:
           type: string
           format: uuid
           nullable: true
-        target_group_id:
+        targetGroupId:
           type: string
           format: uuid
           nullable: true
@@ -3308,7 +3319,7 @@ components:
         ip:
           type: string
           nullable: true
-        user_agent:
+        userAgent:
           type: string
           nullable: true
         success: { type: boolean }
@@ -3316,7 +3327,7 @@ components:
           type: object
           additionalProperties: true
           nullable: true
-        created_at: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
 
     AdminAuditListResponse:
       type: object

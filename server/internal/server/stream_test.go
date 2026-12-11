@@ -89,11 +89,11 @@ func TestActivityStream(t *testing.T) {
 	// A creates an expense in a separate goroutine (the read below blocks).
 	go func() {
 		_, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-			"description":  "StreamedExpense",
-			"amount_cents": 1000,
-			"payer_id":     userA["id"],
-			"mode":         "equal",
-			"splits":       []map[string]any{{"user_id": userA["id"]}},
+			"description": "StreamedExpense",
+			"amountCents": 1000,
+			"payerId":     userA["id"],
+			"mode":        "equal",
+			"splits":      []map[string]any{{"userId": userA["id"]}},
 		}, cookieA)
 	}()
 
@@ -146,11 +146,11 @@ func TestUnreadActivityCount(t *testing.T) {
 	// A creates an expense. From B's perspective that's 1 unread; from A's own
 	// perspective it's 0 (own actions never badge).
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Lunch",
-		"amount_cents": 1000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userA["id"]}},
+		"description": "Lunch",
+		"amountCents": 1000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userA["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -174,11 +174,11 @@ func TestUnreadActivityCount(t *testing.T) {
 
 	// A creates another expense → B is unread again (1), A still 0.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Dinner",
-		"amount_cents": 2000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userA["id"]}},
+		"description": "Dinner",
+		"amountCents": 2000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userA["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -207,10 +207,10 @@ func unreadCount(t *testing.T, base string, cred *http.Cookie, groupID string) f
 	}
 	for _, g := range groups {
 		if g["id"] == groupID {
-			if _, ok := g["unread_count"]; !ok {
-				t.Fatalf("Group payload must carry unread_count: g = %v, want it to contain %v", g, "unread_count")
+			if _, ok := g["unreadCount"]; !ok {
+				t.Fatalf("Group payload must carry unread_count: g = %v, want it to contain %v", g, "unreadCount")
 			}
-			return g["unread_count"].(float64)
+			return g["unreadCount"].(float64)
 		}
 	}
 	t.Fatalf("group %s not found in list for caller", groupID)

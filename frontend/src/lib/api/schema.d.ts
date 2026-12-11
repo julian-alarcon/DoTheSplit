@@ -90,7 +90,7 @@ export interface paths {
         /**
          * Register a new user
          * @description When SMTP is configured the new account starts unverified: the response
-         *     body's `verification_required` is `true` and a 6-digit verification code
+         *     body's `verificationRequired` is `true` and a 6-digit verification code
          *     is emailed to the address. The user must POST it to `/v1/auth/verify`
          *     before they can log in. When SMTP is not configured the account is
          *     auto-verified immediately and the user can log in via `/v1/auth/token`.
@@ -262,7 +262,7 @@ export interface paths {
         get: operations["me"];
         put?: never;
         post?: never;
-        /** Soft-delete the current user (tombstones display_name, scrubs email, revokes refresh tokens) */
+        /** Soft-delete the current user (tombstones displayName, scrubs email, revokes refresh tokens) */
         delete: operations["deleteMe"];
         options?: never;
         head?: never;
@@ -387,7 +387,7 @@ export interface paths {
          *     uploaded by the client; the server upscales it with nearest-neighbour
          *     sampling before storage so it renders crisp at any CSS size. Callers
          *     must share at least one group with the target user. Browsers should
-         *     cache on `?v={avatar_updated_at}` to avoid stale renders when the owner
+         *     cache on `?v={avatarUpdatedAt}` to avoid stale renders when the owner
          *     updates.
          */
         get: operations["getUserAvatar"];
@@ -467,7 +467,7 @@ export interface paths {
          *
          *     Per-row member columns hold each member's signed `paid - share`
          *     in the group's default currency, formatted with two fraction
-         *     digits. Members are listed in `joined_at` order. Soft-deleted
+         *     digits. Members are listed in `joinedAt` order. Soft-deleted
          *     users render with their stored display name (a stable
          *     non-identifying tombstone), so the column header is stable.
          */
@@ -514,7 +514,7 @@ export interface paths {
          *     ownership transfer or full group deletion is required first.
          *     The target's net balance for the group must be exactly zero (settle up
          *     first), so removing them never silently writes off debt. If the group
-         *     ends up with fewer than 2 members, any pinned `default_split` is
+         *     ends up with fewer than 2 members, any pinned `defaultSplit` is
          *     cleared automatically.
          */
         delete: operations["removeGroupMember"];
@@ -558,8 +558,8 @@ export interface paths {
         head?: never;
         /**
          * Update description, amount, category, or payer (payer or group creator only)
-         * @description Editable fields: `description`, `amount_cents`, `category_id`, `payer_id`.
-         *     Splits are rescaled proportionally when `amount_cents` changes, preserving
+         * @description Editable fields: `description`, `amountCents`, `categoryId`, `payerId`.
+         *     Splits are rescaled proportionally when `amountCents` changes, preserving
          *     each member's relative share. A row is appended to `expense_revisions`
          *     for every change.
          */
@@ -669,8 +669,8 @@ export interface paths {
         head?: never;
         /**
          * Update a settlement (any group member)
-         * @description Editable fields: `from_user_id`, `to_user_id`, `amount_cents`, `note`,
-         *     `settled_at`. Both parties must be current members of the settlement's
+         * @description Editable fields: `fromUserId`, `toUserId`, `amountCents`, `note`,
+         *     `settledAt`. Both parties must be current members of the settlement's
          *     group, and must differ from each other. Any group member may edit.
          */
         patch: operations["updateSettlement"];
@@ -738,7 +738,7 @@ export interface paths {
         put?: never;
         /**
          * Mark the group activity feed as read for the caller
-         * @description Sets the caller's last-read marker to now, so `unread_count` on the
+         * @description Sets the caller's last-read marker to now, so `unreadCount` on the
          *     group drops to 0 until new activity arrives. Called when the member
          *     opens the activity log. Idempotent. No request body.
          */
@@ -763,8 +763,8 @@ export interface paths {
          *     is created, updated, deleted, or restored (by any member or the
          *     recurring worker), plus periodic `: ping` comment heartbeats.
          *
-         *     Each frame's `data` is a minimal JSON signal (ids + action + actor +
-         *     timestamp), NOT the full entity: clients react by re-fetching the
+         *     Each frame's `data` is a `StreamEvent`: a minimal JSON signal (ids +
+         *     action + actor + timestamp), NOT the full entity: clients react by re-fetching the
          *     affected views, so they always render exactly what a manual refresh
          *     would. No amounts or notes ride this channel.
          *
@@ -794,10 +794,10 @@ export interface paths {
          * @description Case-insensitive substring match over the expense `description`/`notes`
          *     fields and the settlement `note` field. Results are limited to groups
          *     the caller is a member of, exclude soft-deleted rows, and are returned
-         *     newest-first across all groups (by `occurred_at`, then `created_at`).
-         *     The optional repeated `group_id` parameter narrows the search to those
+         *     newest-first across all groups (by `occurredAt`, then `createdAt`).
+         *     The optional repeated `groupId` parameter narrows the search to those
          *     groups; group ids the caller is not a member of are silently ignored.
-         *     The optional `category_id` parameter narrows results to a single
+         *     The optional `categoryId` parameter narrows results to a single
          *     category and implies "expenses only" - settlements are excluded when
          *     it is set, since they have no category. Unknown ids yield zero matches.
          */
@@ -822,7 +822,7 @@ export interface paths {
         /**
          * Import a group from a Splitwise CSV export (2..32 members)
          * @description Parses a Splitwise CSV export and either previews the result
-         *     (`dry_run: true`) or commits it (`dry_run: false`) by creating a new
+         *     (`dryRun: true`) or commits it (`dryRun: false`) by creating a new
          *     group, resolving member emails, and creating one or more expenses per
          *     valid row.
          *
@@ -833,7 +833,7 @@ export interface paths {
          *     least one user on each side. Rows that violate the invariant (all
          *     zero, same sign, sum too far from zero, blank, or the trailing
          *     "Total balance" row) are skipped silently and counted in
-         *     `skipped_count`. The strict header
+         *     `skippedCount`. The strict header
          *     `Date,Description,Category,Cost,Currency,<name1>,<name2>,...` is
          *     enforced.
          *
@@ -873,7 +873,7 @@ export interface paths {
          * Import a group from a dothesplit CSV export (2..32 members)
          * @description Parses a dothesplit-formatted CSV (the file produced by
          *     `GET /v1/groups/{id}/export.csv`) and either previews the
-         *     result (`dry_run: true`) or commits it (`dry_run: false`).
+         *     result (`dryRun: true`) or commits it (`dryRun: false`).
          *
          *     Same shape as `/v1/imports/splitwise`: dry-run preview, then
          *     commit, with the same email-resolution rules. The difference
@@ -887,10 +887,10 @@ export interface paths {
          *
          *     On commit the importer prefers the explicit `Payer` column
          *     when present, combines `Date` + `Time` into the new
-         *     `incurred_at`, and round-trips `Notes` into `expense.notes`.
+         *     `incurredAt`, and round-trips `Notes` into `expense.notes`.
          *     `Created` / `CreatedBy` are surfaced in the preview but not
          *     stored: the new group has fresh audit columns, with the
-         *     importing user as `created_by`.
+         *     importing user as `createdBy`.
          *
          *     Limits and error handling match `/v1/imports/splitwise`.
          */
@@ -927,7 +927,7 @@ export interface paths {
          *     optional. Empty cells fall back to the group's defaults.
          *
          *     Splits are derived from the group, not the CSV: a 2-member
-         *     group with a pinned `default_split` uses those basis points;
+         *     group with a pinned `defaultSplit` uses those basis points;
          *     every other configuration falls back to an equal split across
          *     all current members.
          *
@@ -1185,7 +1185,7 @@ export interface paths {
          * Email outbox health (admin)
          * @description Counts of pending and dead-lettered outbound emails, plus the most
          *     recent dead letters (newest first, at most 50). A row is dead-lettered
-         *     once it has failed `max_attempts` times; the worker no longer retries
+         *     once it has failed `maxAttempts` times; the worker no longer retries
          *     it. Recipients are never returned.
          */
         get: operations["adminGetEmailOutbox"];
@@ -1239,6 +1239,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The `data` of each `event: activity` frame on /v1/groups/{id}/events. */
+        StreamEvent: {
+            /**
+             * Format: uuid
+             * @description Activity event id.
+             */
+            id: string;
+            /** Format: uuid */
+            groupId: string;
+            /** Format: uuid */
+            actorId: string | null;
+            /** @description Activity action, e.g. `expense.created`. */
+            action: string;
+            /** Format: uuid */
+            expenseId: string | null;
+            /** Format: uuid */
+            settlementId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         Error: {
             code: string;
             message: string;
@@ -1248,69 +1268,69 @@ export interface components {
             id: string;
             /** Format: email */
             email: string;
-            display_name: string;
+            displayName: string;
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
             /** @description True when the user has uploaded a pixel avatar. Fetch it at `/v1/users/{id}/avatar`. */
-            has_avatar: boolean;
+            hasAvatar: boolean;
             /**
              * Format: date-time
              * @description Cache-buster for the avatar URL. Changes on every upload/delete.
              */
-            avatar_updated_at?: string;
+            avatarUpdatedAt?: string;
             /**
              * Format: date-time
-             * @description Set when the account has been soft-deleted; `display_name` is then a tombstone.
+             * @description Set when the account has been soft-deleted; `displayName` is then a tombstone.
              */
-            deleted_at?: string;
+            deletedAt?: string;
             /**
              * Format: int32
              * @description First day of the week in calendar UIs. 0 = Sunday, 1 = Monday.
              * @enum {integer}
              */
-            week_start: 0 | 1;
+            weekStart: 0 | 1;
             /** @description True when the user has the admin role. Read-only; promotion only happens via the bootstrap path or an admin endpoint. */
-            readonly is_admin?: boolean;
+            readonly isAdmin?: boolean;
             /**
              * Format: date-time
              * @description When the email address was confirmed. Null until the user verifies, or set automatically at registration when SMTP is unconfigured.
              */
-            email_verified_at?: string | null;
+            emailVerifiedAt?: string | null;
         };
         UpdateMeRequest: {
-            display_name?: string;
+            displayName?: string;
             /**
              * Format: int32
              * @description First day of the week. 0 = Sunday, 1 = Monday.
              * @enum {integer}
              */
-            week_start?: 0 | 1;
+            weekStart?: 0 | 1;
         };
         ChangePasswordRequest: {
-            old_password: string;
-            new_password: string;
+            oldPassword: string;
+            newPassword: string;
         };
         SetAvatarRequest: {
             /** @description Base64-encoded PNG. Decoded size must be <= 1024 bytes and the image exactly 8x8 pixels. */
-            png_base64: string;
+            pngBase64: string;
         };
         /**
          * @example {
          *       "email": "alice@example.com",
          *       "password": "correct-horse-battery-staple",
-         *       "display_name": "Alice"
+         *       "displayName": "Alice"
          *     }
          */
         RegisterRequest: {
             /** Format: email */
             email: string;
             password: string;
-            display_name: string;
+            displayName: string;
         };
         RegisterResponse: {
             user: components["schemas"]["User"];
             /** @description True when the user must POST a 6-digit code to `/v1/auth/verify` before logging in. False when SMTP is unconfigured and the account was auto-verified. */
-            verification_required: boolean;
+            verificationRequired: boolean;
         };
         /**
          * @example {
@@ -1337,7 +1357,7 @@ export interface components {
          * @example {
          *       "email": "alice@example.com",
          *       "code": "482193",
-         *       "new_password": "correct-horse-battery-staple"
+         *       "newPassword": "correct-horse-battery-staple"
          *     }
          */
         PasswordResetConfirm: {
@@ -1345,7 +1365,7 @@ export interface components {
             email: string;
             /** @description 6-digit numeric code received by email. */
             code: string;
-            new_password: string;
+            newPassword: string;
         };
         /**
          * @example {
@@ -1358,13 +1378,13 @@ export interface components {
         };
         /**
          * @example {
-         *       "new_email": "alice.new@example.com",
+         *       "newEmail": "alice.new@example.com",
          *       "password": "correct-horse-battery-staple"
          *     }
          */
         ChangeEmailRequest: {
             /** Format: email */
-            new_email: string;
+            newEmail: string;
             /** @description The caller's current password (step-up). */
             password: string;
         };
@@ -1384,11 +1404,11 @@ export interface components {
          */
         NotificationPrefs: {
             /** @description Email me when a recurring expense is materialized in one of my groups. */
-            notify_recurring_run?: boolean;
+            notifyRecurringRun?: boolean;
             /** @description Email me when a settlement is recorded in one of my groups. */
-            notify_settlement?: boolean;
+            notifySettlement?: boolean;
             /** @description Email me when I am added to a new group. */
-            notify_group_added?: boolean;
+            notifyGroupAdded?: boolean;
         };
         SetupStatus: {
             /** @description True after the install ceremony has been completed; false while it is still pending. */
@@ -1399,7 +1419,7 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
-            display_name: string;
+            displayName: string;
         };
         LoginRequest: {
             /** Format: email */
@@ -1407,99 +1427,99 @@ export interface components {
             password: string;
         };
         TokenResponse: {
-            /** @description Short-lived JWT. Send as `Authorization: Bearer <access_token>`. */
-            access_token: string;
+            /** @description Short-lived JWT. Send as `Authorization: Bearer <accessToken>`. */
+            accessToken: string;
             /** @enum {string} */
-            token_type: "Bearer";
+            tokenType: "Bearer";
             /** @description Access token lifetime in seconds. */
-            expires_in: number;
+            expiresIn: number;
             /**
              * @description Rotating refresh token. Only present for native clients (no cookie
              *     jar); web clients receive it as the `dts_refresh` httpOnly cookie
              *     and this field is omitted.
              */
-            refresh_token?: string;
+            refreshToken?: string;
         };
         RefreshRequest: {
             /**
              * @description Refresh token for native clients. Web clients omit this and rely on
              *     the `dts_refresh` httpOnly cookie instead.
              */
-            refresh_token?: string;
+            refreshToken?: string;
         };
         Group: {
             /** Format: uuid */
             id: string;
             name: string;
             /** @description ISO-4217 code used when expenses omit currency */
-            default_currency: string;
+            defaultCurrency: string;
             /** Format: uuid */
-            created_by: string;
+            createdBy: string;
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
             /**
              * @description Number of activity-feed events in this group the caller has not yet
              *     seen, excluding the caller's own actions. Computed against the
              *     member's last-read marker; drops to 0 after opening the activity log
              *     (POST /v1/groups/{id}/activity/read).
              */
-            unread_count: number;
+            unreadCount: number;
             members: components["schemas"]["GroupMember"][];
             /**
              * @description Optional 2-member percentage split that prefills the create-expense form.
              *     Automatically cleared by the server when the group grows past 2 members.
              */
-            default_split?: components["schemas"]["DefaultSplitEntry"][];
+            defaultSplit?: components["schemas"]["DefaultSplitEntry"][];
         };
         DefaultSplitEntry: {
             /** Format: uuid */
-            user_id: string;
+            userId: string;
             /**
              * Format: int32
              * @description 0..10000; the two entries must sum to exactly 10000.
              */
-            basis_points: number;
+            basisPoints: number;
         };
         GroupMember: {
             /** Format: uuid */
-            user_id: string;
-            display_name: string;
+            userId: string;
+            displayName: string;
             /** Format: date-time */
-            joined_at: string;
-            has_avatar: boolean;
+            joinedAt: string;
+            hasAvatar: boolean;
             /** Format: date-time */
-            avatar_updated_at?: string;
+            avatarUpdatedAt?: string;
             /**
              * Format: date-time
-             * @description Set when the user has soft-deleted their account; `display_name` is a tombstone.
+             * @description Set when the user has soft-deleted their account; `displayName` is a tombstone.
              */
-            deleted_at?: string;
+            deletedAt?: string;
         };
         /**
          * @example {
          *       "name": "Trip to Lisbon",
-         *       "default_currency": "EUR"
+         *       "defaultCurrency": "EUR"
          *     }
          */
         CreateGroupRequest: {
             name: string;
             /** @default EUR */
-            default_currency: string;
+            defaultCurrency: string;
         };
         UpdateGroupRequest: {
             name?: string;
-            default_currency?: string;
+            defaultCurrency?: string;
             /**
              * @description Set the default 2-member split. Pass an empty array (or null) to clear it.
              *     Only valid when the group has exactly 2 members.
              */
-            default_split?: components["schemas"]["DefaultSplitEntry"][] | null;
+            defaultSplit?: components["schemas"]["DefaultSplitEntry"][] | null;
             /**
              * Format: uuid
              * @description Transfer group ownership to another member. Only the current owner
              *     may set this; the target must already be a member of the group.
              */
-            created_by?: string;
+            createdBy?: string;
         };
         AddMemberRequest: {
             /** Format: email */
@@ -1509,28 +1529,28 @@ export interface components {
         SplitMode: "equal" | "exact" | "percent" | "shares";
         SplitInput: {
             /** Format: uuid */
-            user_id: string;
+            userId: string;
             /** Format: int64 */
             value?: number;
         };
         Split: {
             /** Format: uuid */
-            user_id: string;
+            userId: string;
             /** Format: int64 */
-            share_cents: number;
+            shareCents: number;
         };
         /**
          * @example {
          *       "description": "Hotel",
-         *       "amount_cents": 20000,
-         *       "payer_id": "7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1",
+         *       "amountCents": 20000,
+         *       "payerId": "7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1",
          *       "mode": "equal",
          *       "splits": [
          *         {
-         *           "user_id": "7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1"
+         *           "userId": "7a1d5b9e-0c0a-4a12-9a55-0c55cf2b6fb1"
          *         },
          *         {
-         *           "user_id": "9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24"
+         *           "userId": "9c0e3a31-6b2f-41d7-bf80-7a3f1b6d3d24"
          *         }
          *       ]
          *     }
@@ -1538,18 +1558,18 @@ export interface components {
         CreateExpenseRequest: {
             description: string;
             /** Format: int64 */
-            amount_cents: number;
-            /** @description Defaults to group.default_currency if omitted */
+            amountCents: number;
+            /** @description Defaults to group.defaultCurrency if omitted */
             currency?: string;
             /** Format: uuid */
-            payer_id: string;
+            payerId: string;
             /** Format: date-time */
-            incurred_at?: string;
+            incurredAt?: string;
             /**
              * Format: uuid
              * @description Defaults to the `other` category when omitted.
              */
-            category_id?: string;
+            categoryId?: string;
             /** @description Optional free-form notes about the expense. */
             notes?: string;
             mode: components["schemas"]["SplitMode"];
@@ -1558,20 +1578,20 @@ export interface components {
         UpdateExpenseRequest: {
             description?: string;
             /** Format: int64 */
-            amount_cents?: number;
+            amountCents?: number;
             /** Format: uuid */
-            category_id?: string;
+            categoryId?: string;
             /** @description Optional free-form notes about the expense. */
             notes?: string;
             /**
              * Format: uuid
              * @description New payer; must be a current group member.
              */
-            payer_id?: string;
+            payerId?: string;
             /**
              * @description Must be supplied together with `splits`. When both are present, the server
              *     re-resolves per-user shares. When neither is present, existing splits are
-             *     rescaled proportionally if `amount_cents` changes.
+             *     rescaled proportionally if `amountCents` changes.
              */
             mode?: components["schemas"]["SplitMode"];
             /** @description Must be supplied together with `mode`. */
@@ -1582,38 +1602,38 @@ export interface components {
              *     Defaults to the creation time if omitted on create, then immutable
              *     unless explicitly set here.
              */
-            incurred_at?: string;
+            incurredAt?: string;
         };
         Expense: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            group_id: string;
+            groupId: string;
             description: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             currency: string;
             /** Format: uuid */
-            payer_id: string;
+            payerId: string;
             /**
              * Format: uuid
-             * @description User who recorded the expense. Distinct from `payer_id` (who fronted
+             * @description User who recorded the expense. Distinct from `payerId` (who fronted
              *     the money) - any group member may create an expense on behalf of any
              *     other member, and the history attributes the action to this user.
              */
-            created_by: string;
+            createdBy: string;
             /** Format: date-time */
-            incurred_at: string;
+            incurredAt: string;
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
             /** Format: uuid */
-            category_id: string;
+            categoryId: string;
             notes: string;
             /**
              * Format: date-time
              * @description When the expense was soft-deleted; null/absent when active.
              */
-            deleted_at?: string | null;
+            deletedAt?: string | null;
             splits: components["schemas"]["Split"][];
         };
         Category: {
@@ -1624,110 +1644,110 @@ export interface components {
             /** @description Human-readable name. */
             label: string;
             /** @description Section header for the picker (e.g. `Entertainment`, `No category`). */
-            group_label: string;
+            groupLabel: string;
         };
         /**
          * @example {
          *       "csv": "Date,Description,Category,Cost,Currency,Alice,Bob\n2024-01-01,Coffee,Dining out,4.00,EUR,2.00,-2.00\n",
-         *       "group_name": "Prost",
-         *       "default_currency": "EUR",
+         *       "groupName": "Prost",
+         *       "defaultCurrency": "EUR",
          *       "members": [
          *         {
-         *           "csv_name": "Alice",
+         *           "csvName": "Alice",
          *           "email": "alice@example.com"
          *         },
          *         {
-         *           "csv_name": "Bob",
+         *           "csvName": "Bob",
          *           "email": "bob@example.com"
          *         }
          *       ],
-         *       "dry_run": true
+         *       "dryRun": true
          *     }
          */
         ImportSplitwiseRequest: {
             /** @description Raw CSV text exactly as exported by Splitwise. Hard cap 256 KiB. */
             csv: string;
-            group_name: string;
-            default_currency: string;
+            groupName: string;
+            defaultCurrency: string;
             /** @description One entry per CSV user column, in column order. Must match the header exactly. */
             members: components["schemas"]["ImportSplitwiseMember"][];
             /**
              * @description When true, parses the CSV and returns the preview without writing anything.
              * @default false
              */
-            dry_run: boolean;
+            dryRun: boolean;
         };
         ImportSplitwiseMember: {
             /** @description Name as it appears in the CSV column header. */
-            csv_name: string;
+            csvName: string;
             /** Format: email */
             email: string;
         };
         ImportSplitwiseResponse: {
             /**
              * Format: uuid
-             * @description Set only when the import was committed (`dry_run: false`).
+             * @description Set only when the import was committed (`dryRun: false`).
              */
-            group_id?: string;
-            group_name: string;
-            default_currency: string;
+            groupId?: string;
+            groupName: string;
+            defaultCurrency: string;
             members: components["schemas"]["ImportSplitwiseMember"][];
             /** @description Number of valid expenses parsed from the CSV. */
-            expense_count: number;
+            expenseCount: number;
             /** @description Number of valid settlements parsed from the CSV (rows whose Splitwise category is "Payment"). */
-            settlement_count: number;
+            settlementCount: number;
             /** @description Number of rows skipped (malformed, structurally invalid, or the trailing "Total balance" row). */
-            skipped_count: number;
+            skippedCount: number;
             /** @description Raw CSV records (rejoined with commas) for rows that were skipped, capped at 50 entries. Useful for surfacing why an import didn't include certain rows. */
             skipped: string[];
             /** @description Projected net balance per member after the import, derived from the expenses AND settlements that will actually be created (sign convention matches /v1/groups/{id}/balances). */
             balances: components["schemas"]["ImportSplitwiseBalance"][];
             preview: components["schemas"]["ImportSplitwisePreviewRow"][];
-            settlement_preview: components["schemas"]["ImportSplitwiseSettlementPreview"][];
+            settlementPreview: components["schemas"]["ImportSplitwiseSettlementPreview"][];
             /**
              * @description Distinct ISO currency codes seen in the CSV, in first-seen order.
              *     DoTheSplit groups are single-currency, so a length > 1 means the
              *     CSV mixes currencies and the imported values will be stored under
-             *     the chosen `default_currency` regardless of their original code.
+             *     the chosen `defaultCurrency` regardless of their original code.
              *     UI clients should warn the user in that case.
              */
-            csv_currencies: string[];
+            csvCurrencies: string[];
         };
         ImportSplitwiseBalance: {
             /** @description Member name as it appears in the CSV header. */
-            csv_name: string;
+            csvName: string;
             /**
              * Format: int64
              * @description Net cents; positive = member is owed, negative = member owes.
              */
-            net_cents: number;
+            netCents: number;
         };
         ImportSplitwisePreviewRow: {
             description: string;
             /** Format: date-time */
-            incurred_at: string;
+            incurredAt: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             currency: string;
-            category_slug: string;
-            payer_csv_name: string;
+            categorySlug: string;
+            payerCsvName: string;
         };
         ImportSplitwiseSettlementPreview: {
             note: string;
             /** Format: date-time */
-            settled_at: string;
+            settledAt: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             currency: string;
             /** @description Member who paid (CSV column header). */
-            from_csv_name: string;
+            fromCsvName: string;
             /** @description Member who received the payment (CSV column header). */
-            to_csv_name: string;
+            toCsvName: string;
         };
         /**
          * @example {
          *       "csv": "Date,Description,Category,Cost,Currency,Payer,Notes\n2026-06-01,Pizza,Food,42.00,EUR,Alice,Friday night\n2026-06-03,Taxi,,18.50,,,\n",
-         *       "dry_run": true
+         *       "dryRun": true
          *     }
          */
         ImportGroupExpensesRequest: {
@@ -1737,13 +1757,13 @@ export interface components {
              * @description When true, parses the CSV and returns the preview without writing anything.
              * @default false
              */
-            dry_run: boolean;
+            dryRun: boolean;
         };
         ImportGroupExpensesResponse: {
             /** @description Number of valid expenses parsed from the CSV. */
-            expense_count: number;
+            expenseCount: number;
             /** @description Number of rows skipped (malformed, unknown payer, empty description, etc.). */
-            skipped_count: number;
+            skippedCount: number;
             /** @description Raw CSV records (rejoined with commas) for skipped rows, capped at 50 entries. */
             skipped: string[];
             preview: components["schemas"]["ImportGroupExpensesPreviewRow"][];
@@ -1751,57 +1771,57 @@ export interface components {
              * @description Distinct ISO currency codes seen in the CSV, in first-seen order.
              *     DoTheSplit groups are single-currency; rows with a different
              *     currency code (or none at all) are stored under the group's
-             *     `default_currency`. UI clients should warn when length > 1.
+             *     `defaultCurrency`. UI clients should warn when length > 1.
              */
-            csv_currencies: string[];
+            csvCurrencies: string[];
         };
         ImportGroupExpensesPreviewRow: {
             description: string;
             /** Format: date-time */
-            incurred_at: string;
+            incurredAt: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             currency: string;
-            category_slug: string;
+            categorySlug: string;
             /** @description Display name of the resolved member who paid this row. */
-            payer_display_name: string;
+            payerDisplayName: string;
         };
         ExpenseRevision: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            expense_id: string;
+            expenseId: string;
             /** Format: uuid */
-            edited_by: string;
+            editedBy: string;
             /** Format: date-time */
-            edited_at: string;
+            editedAt: string;
             /**
              * @description Which field was changed.
              * @enum {string}
              */
-            field: "description" | "amount_cents" | "category_id" | "payer_id" | "splits" | "incurred_at" | "notes";
+            field: "description" | "amountCents" | "categoryId" | "payerId" | "splits" | "incurredAt" | "notes";
             /** @description Previous value, stringified. */
-            old_value: string;
+            oldValue: string;
             /** @description New value, stringified. */
-            new_value: string;
+            newValue: string;
         };
         Balance: {
             /** Format: uuid */
-            user_id: string;
-            display_name: string;
+            userId: string;
+            displayName: string;
             /**
              * Format: int64
              * @description positive = owed to user; negative = user owes
              */
-            net_cents: number;
+            netCents: number;
         };
         SimplifiedDebt: {
             /** Format: uuid */
-            from_user_id: string;
+            fromUserId: string;
             /** Format: uuid */
-            to_user_id: string;
+            toUserId: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
         };
         BalancesResponse: {
             net: components["schemas"]["Balance"][];
@@ -1812,55 +1832,55 @@ export interface components {
              * Format: uuid
              * @description Member who is paying. Optional, defaults to the authenticated user
              *     when omitted. Must be a current group member, and must differ from
-             *     `to_user_id`.
+             *     `toUserId`.
              */
-            from_user_id?: string;
+            fromUserId?: string;
             /** Format: uuid */
-            to_user_id: string;
+            toUserId: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             note?: string;
             /** Format: date-time */
-            settled_at?: string;
+            settledAt?: string;
         };
         UpdateSettlementRequest: {
             /** Format: uuid */
-            from_user_id?: string;
+            fromUserId?: string;
             /** Format: uuid */
-            to_user_id?: string;
+            toUserId?: string;
             /** Format: int64 */
-            amount_cents?: number;
+            amountCents?: number;
             note?: string;
             /** Format: date-time */
-            settled_at?: string;
+            settledAt?: string;
         };
         Settlement: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            group_id: string;
+            groupId: string;
             /** Format: uuid */
-            from_user_id: string;
+            fromUserId: string;
             /** Format: uuid */
-            to_user_id: string;
+            toUserId: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             note?: string;
             /** Format: date-time */
-            settled_at: string;
+            settledAt: string;
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
             /**
              * Format: date-time
              * @description When the settlement was soft-deleted; null/absent when active.
              */
-            deleted_at?: string | null;
+            deletedAt?: string | null;
         };
         TransactionItem: {
             /** @enum {string} */
             kind: "expense" | "settlement";
             /** Format: date-time */
-            occurred_at: string;
+            occurredAt: string;
             /** @description When kind=expense and the expense matches a recurring template by content, the template's cadence. Omitted otherwise. */
             cadence?: components["schemas"]["Cadence"];
             /** @description Present iff kind=expense. */
@@ -1871,16 +1891,16 @@ export interface components {
         TransactionPage: {
             items: components["schemas"]["TransactionItem"][];
             /** @description Pass to the next request as `cursor`. Absent when there are no more items. */
-            next_cursor?: string;
+            nextCursor?: string;
         };
         /** @description The member who performed the action. Omitted for system/recurring rows. */
         ActivityActor: {
             /** Format: uuid */
-            user_id: string;
-            display_name: string;
-            has_avatar: boolean;
+            userId: string;
+            displayName: string;
+            hasAvatar: boolean;
             /** Format: date-time */
-            avatar_updated_at?: string;
+            avatarUpdatedAt?: string;
         };
         ActivityItem: {
             /**
@@ -1894,39 +1914,39 @@ export interface components {
              * Format: date-time
              * @description When the action happened (the event timestamp, not the expense/settlement date).
              */
-            occurred_at: string;
+            occurredAt: string;
             /** @description The member who performed the action. Omitted for system/recurring rows. */
             actor?: components["schemas"]["ActivityActor"];
             /** Format: uuid */
-            target_id: string;
+            targetId: string;
             /** @enum {string} */
-            target_kind: "expense" | "settlement";
+            targetKind: "expense" | "settlement";
             /** @description Expense description, or settlement note (may be empty). Survives soft-delete. */
             description: string;
             /**
              * Format: uuid
              * @description Settlements only: the member who paid. Lets the client render "X paid Y".
              */
-            from_user_id?: string;
+            fromUserId?: string;
             /**
              * Format: uuid
              * @description Settlements only: the member who was paid.
              */
-            to_user_id?: string;
+            toUserId?: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             currency: string;
             /** @description Category slug at the time of the action (the new slug on a category change). Expenses only. */
-            category_slug?: string;
+            categorySlug?: string;
             /** @description Category group label, used for the icon fallback. Expenses only. */
-            category_group_label?: string;
+            categoryGroupLabel?: string;
             /** @description True when the expense was generated from a recurring template; the client prefixes "New recurring expense:". */
             recurring: boolean;
         };
         ActivityPage: {
             items: components["schemas"]["ActivityItem"][];
             /** @description Pass to the next request as `cursor`. Absent when there are no more items. */
-            next_cursor?: string;
+            nextCursor?: string;
         };
         /**
          * @description Group descriptor returned alongside search results so the client can
@@ -1937,18 +1957,18 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            default_currency: string;
+            defaultCurrency: string;
             members: components["schemas"]["GroupMember"][];
         };
         /**
          * @description Flat list of matching expenses and settlements, newest first across
-         *     all groups. The client groups them by `group_id` for display. The
+         *     all groups. The client groups them by `groupId` for display. The
          *     `groups` field is the set of groups the caller is a member of (or the
          *     subset they filtered to) and is what the per-group filter chip row
          *     is built from - it is *not* limited to groups that produced a hit.
-         *     `available_category_ids` lists every distinct category present among
-         *     the expenses that match `q` + `group_id` (independent of the active
-         *     `category_id` filter), so the client can hide categories that have
+         *     `availableCategoryIds` lists every distinct category present among
+         *     the expenses that match `q` + `groupId` (independent of the active
+         *     `categoryId` filter), so the client can hide categories that have
          *     no hits in the current search from the category picker.
          */
         SearchResponse: {
@@ -1956,52 +1976,52 @@ export interface components {
             items: components["schemas"]["TransactionItem"][];
             groups: components["schemas"]["SearchGroupRef"][];
             /**
-             * @description Distinct expense categories matching `q` + `group_id`, ignoring
-             *     the active `category_id` filter. Empty when no expenses match.
+             * @description Distinct expense categories matching `q` + `groupId`, ignoring
+             *     the active `categoryId` filter. Empty when no expenses match.
              */
-            available_category_ids: string[];
+            availableCategoryIds: string[];
         };
         /** @enum {string} */
         Cadence: "daily" | "weekly" | "biweekly" | "monthly" | "yearly";
         CreateRecurringExpenseRequest: {
             description: string;
             /** Format: int64 */
-            amount_cents: number;
-            /** @description Defaults to group.default_currency if omitted */
+            amountCents: number;
+            /** @description Defaults to group.defaultCurrency if omitted */
             currency?: string;
             /** Format: uuid */
-            payer_id: string;
+            payerId: string;
             /**
              * Format: uuid
              * @description Defaults to the `other` category when omitted.
              */
-            category_id?: string;
+            categoryId?: string;
             mode: components["schemas"]["SplitMode"];
             splits: components["schemas"]["SplitInput"][];
             cadence: components["schemas"]["Cadence"];
             /** Format: date-time */
-            next_run_at: string;
+            nextRunAt: string;
         };
         RecurringExpense: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            group_id: string;
+            groupId: string;
             description: string;
             /** Format: int64 */
-            amount_cents: number;
+            amountCents: number;
             currency: string;
             /** Format: uuid */
-            payer_id: string;
+            payerId: string;
             /** Format: uuid */
-            category_id: string;
+            categoryId: string;
             mode: components["schemas"]["SplitMode"];
             splits: components["schemas"]["SplitInput"][];
             cadence: components["schemas"]["Cadence"];
             /** Format: date-time */
-            next_run_at: string;
+            nextRunAt: string;
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
         };
         StepUpRequest: {
             /** @description The admin's own password, re-entered for the destructive action. */
@@ -2015,22 +2035,22 @@ export interface components {
              * @description Decrypted email. Null for soft-deleted users (their encrypted email is scrambled at delete time).
              */
             email: string | null;
-            display_name: string;
+            displayName: string;
             /** @enum {string} */
             role: "user" | "admin";
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
             /**
              * Format: date-time
              * @description Set when the account is soft-deleted.
              */
-            deleted_at?: string;
-            has_avatar: boolean;
+            deletedAt?: string;
+            hasAvatar: boolean;
             /**
              * Format: int32
              * @enum {integer}
              */
-            week_start: 0 | 1;
+            weekStart: 0 | 1;
         };
         AdminUserListResponse: {
             items: components["schemas"]["AdminUser"][];
@@ -2041,14 +2061,14 @@ export interface components {
         /**
          * @example {
          *       "email": "alice@example.org",
-         *       "display_name": "Alice",
+         *       "displayName": "Alice",
          *       "role": "user"
          *     }
          */
         AdminUserCreateRequest: {
             /** Format: email */
             email: string;
-            display_name: string;
+            displayName: string;
             /**
              * @default user
              * @enum {string}
@@ -2065,13 +2085,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            default_currency: string;
+            defaultCurrency: string;
             /** Format: uuid */
-            created_by: string;
+            createdBy: string;
             /** Format: date-time */
-            created_at: string;
-            member_count: number;
-            expense_count: number;
+            createdAt: string;
+            memberCount: number;
+            expenseCount: number;
         };
         AdminGroupListResponse: {
             items: components["schemas"]["AdminGroup"][];
@@ -2087,14 +2107,14 @@ export interface components {
             port: number;
             username?: string | null;
             /** Format: email */
-            from_address: string;
-            tls_mode: components["schemas"]["SmtpTlsMode"];
+            fromAddress: string;
+            tlsMode: components["schemas"]["SmtpTlsMode"];
             /** @description True when an encrypted password is stored. The cleartext is never returned. */
-            password_set: boolean;
+            passwordSet: boolean;
             /** Format: date-time */
-            updated_at?: string;
+            updatedAt?: string;
             /** Format: uuid */
-            updated_by?: string | null;
+            updatedBy?: string | null;
         };
         SmtpConfigUpdateRequest: {
             host: string;
@@ -2102,15 +2122,15 @@ export interface components {
             port: number;
             username?: string | null;
             /** Format: email */
-            from_address: string;
-            tls_mode: components["schemas"]["SmtpTlsMode"];
+            fromAddress: string;
+            tlsMode: components["schemas"]["SmtpTlsMode"];
             /** @description SMTP password. Pass null to leave the existing one untouched; pass empty string to clear it; pass a non-empty value to set a new one. */
-            smtp_password?: string | null;
+            smtpPassword?: string | null;
             /**
-             * @description Required when tls_mode='none' and a username/password is provided.
+             * @description Required when tlsMode='none' and a username/password is provided.
              * @default false
              */
-            allow_plaintext_credentials: boolean;
+            allowPlaintextCredentials: boolean;
         };
         SmtpPasswordResponse: {
             /** @description Cleartext SMTP password. Empty string when no password is stored. */
@@ -2128,17 +2148,17 @@ export interface components {
             template: string;
             attempts: number;
             /** @description Last SMTP or encoding error, truncated to 500 characters. */
-            last_error?: string | null;
+            lastError?: string | null;
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
         };
         AdminEmailOutboxStatus: {
             /** @description Unsent rows still eligible for (re)delivery. */
             pending: number;
-            /** @description Dead-lettered rows (attempts reached max_attempts). */
+            /** @description Dead-lettered rows (attempts reached maxAttempts). */
             failed: number;
-            max_attempts: number;
-            failed_items: components["schemas"]["AdminEmailOutboxItem"][];
+            maxAttempts: number;
+            failedItems: components["schemas"]["AdminEmailOutboxItem"][];
         };
         AdminEmailOutboxRetryResponse: {
             requeued: number;
@@ -2147,20 +2167,20 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            actor_user_id: string;
+            actorUserId: string;
             /** Format: uuid */
-            target_user_id?: string | null;
+            targetUserId?: string | null;
             /** Format: uuid */
-            target_group_id?: string | null;
+            targetGroupId?: string | null;
             action: string;
             ip?: string | null;
-            user_agent?: string | null;
+            userAgent?: string | null;
             success: boolean;
             metadata?: {
                 [key: string]: unknown;
             } | null;
             /** Format: date-time */
-            created_at: string;
+            createdAt: string;
         };
         AdminAuditListResponse: {
             items: components["schemas"]["AdminAuditEntry"][];
@@ -2262,6 +2282,12 @@ export interface components {
         ExpenseId: string;
         RecurringId: string;
         SettlementId: string;
+        /**
+         * @description The caller's current password, re-entered to confirm a destructive
+         *     delete, as standard base64 of its UTF-8 bytes (header values must be
+         *     ASCII). Never logged.
+         */
+        StepUpPassword: string;
         /** @description Rotating refresh token set by the API (web clients). Native clients send it in the body instead. */
         RefreshCookie: string;
     };
@@ -2685,15 +2711,18 @@ export interface operations {
     deleteMe: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The caller's current password, re-entered to confirm a destructive
+                 *     delete, as standard base64 of its UTF-8 bytes (header values must be
+                 *     ASCII). Never logged.
+                 */
+                "X-Step-Up-Password": components["parameters"]["StepUpPassword"];
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StepUpRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Account deleted; refresh cookie cleared */
             204: {
@@ -2943,7 +2972,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Cache-busting version token; pass the user's `avatar_updated_at`.
+                 * @description Cache-busting version token; pass the user's `avatarUpdatedAt`.
                  *     The server ignores it, but a changed value gives the browser a
                  *     distinct URL so an updated avatar isn't served stale from cache.
                  */
@@ -3692,12 +3721,12 @@ export interface operations {
                 /** @description Substring to match. Whitespace is trimmed. */
                 q: string;
                 /** @description Repeat to filter to one or more groups. Omit to search all groups the caller belongs to. */
-                group_id?: string[];
+                groupId?: string[];
                 /**
                  * @description Narrow results to a single category. When set, settlements are
                  *     excluded from the response. Unknown id silently yields zero matches.
                  */
-                category_id?: string;
+                categoryId?: string;
                 /** @description Max items returned. Defaults to 100. */
                 limit?: number;
             };
@@ -3734,7 +3763,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Preview (when `dry_run: true`) */
+            /** @description Preview (when `dryRun: true`) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3743,7 +3772,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportSplitwiseResponse"];
                 };
             };
-            /** @description Created (when `dry_run: false`) */
+            /** @description Created (when `dryRun: false`) */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3770,7 +3799,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Preview (when `dry_run: true`) */
+            /** @description Preview (when `dryRun: true`) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3779,7 +3808,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportSplitwiseResponse"];
                 };
             };
-            /** @description Created (when `dry_run: false`) */
+            /** @description Created (when `dryRun: false`) */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3808,7 +3837,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Preview (when `dry_run: true`) */
+            /** @description Preview (when `dryRun: true`) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3817,7 +3846,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportGroupExpensesResponse"];
                 };
             };
-            /** @description Created (when `dry_run: false`) */
+            /** @description Created (when `dryRun: false`) */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3919,7 +3948,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                include_deleted?: boolean;
+                includeDeleted?: boolean;
             };
             header?: never;
             path?: never;
@@ -4002,17 +4031,20 @@ export interface operations {
     adminDeleteUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The caller's current password, re-entered to confirm a destructive
+                 *     delete, as standard base64 of its UTF-8 bytes (header values must be
+                 *     ASCII). Never logged.
+                 */
+                "X-Step-Up-Password": components["parameters"]["StepUpPassword"];
+            };
             path: {
                 id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StepUpRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Deleted */
             204: {
@@ -4147,17 +4179,20 @@ export interface operations {
     adminDeleteGroup: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The caller's current password, re-entered to confirm a destructive
+                 *     delete, as standard base64 of its UTF-8 bytes (header values must be
+                 *     ASCII). Never logged.
+                 */
+                "X-Step-Up-Password": components["parameters"]["StepUpPassword"];
+            };
             path: {
                 id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StepUpRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Deleted */
             204: {

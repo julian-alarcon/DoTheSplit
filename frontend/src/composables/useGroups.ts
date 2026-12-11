@@ -39,7 +39,7 @@ export async function getBalances(
 }
 
 // True when the group's ledger has at least one transaction (the currency is
-// then locked, since changing it would reinterpret stored amount_cents).
+// then locked, since changing it would reinterpret stored amountCents).
 export async function hasTransactions(groupId: string): Promise<boolean> {
   const { data } = await api.GET("/v1/groups/{id}/transactions", {
     params: { path: { id: groupId }, query: { limit: 1 } },
@@ -65,16 +65,16 @@ export async function removeMember(
   return { ok: !error, message: error?.message };
 }
 
-// All group-settings mutations (rename, currency, default_split, ownership
+// All group-settings mutations (rename, currency, defaultSplit, ownership
 // transfer) go through the single updateGroup PATCH.
 type DefaultSplitEntry = components["schemas"]["DefaultSplitEntry"];
 export async function updateGroup(
   groupId: string,
   patch: {
     name?: string;
-    default_currency?: string;
-    default_split?: DefaultSplitEntry[] | null;
-    created_by?: string;
+    defaultCurrency?: string;
+    defaultSplit?: DefaultSplitEntry[] | null;
+    createdBy?: string;
   },
 ): Promise<{ ok: boolean }> {
   const { error } = await api.PATCH("/v1/groups/{id}", {
@@ -138,7 +138,7 @@ export async function listActivity(
     params: { path: { id: groupId }, query: cursor ? { cursor } : {} },
   });
   if (error || !data) return { items: [], nextCursor: "" };
-  return { items: data.items, nextCursor: data.next_cursor ?? "" };
+  return { items: data.items, nextCursor: data.nextCursor ?? "" };
 }
 
 // Mark the group's activity feed as read, clearing the unread badge. Called
@@ -152,11 +152,11 @@ export async function markActivityRead(groupId: string): Promise<{ ok: boolean }
 
 export async function createGroup(input: {
   name: string;
-  default_currency?: string;
+  defaultCurrency?: string;
 }): Promise<{ ok: boolean; group?: Group }> {
-  const currency = (input.default_currency ?? "").trim().toUpperCase() || "EUR";
+  const currency = (input.defaultCurrency ?? "").trim().toUpperCase() || "EUR";
   const { data, error } = await api.POST("/v1/groups", {
-    body: { name: input.name, default_currency: currency },
+    body: { name: input.name, defaultCurrency: currency },
   });
   if (error || !data) return { ok: false };
   return { ok: true, group: data };

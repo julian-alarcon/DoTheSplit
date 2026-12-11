@@ -33,28 +33,28 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request) {
 
 	// The request validator doesn't apply maxItems to an exploded query
 	// array, so the handler enforces the spec's bound.
-	if len(query["group_id"]) > maxSearchGroupFilters {
-		writeErr(w, http.StatusBadRequest, "bad_request", fmt.Sprintf("at most %d group_id filters", maxSearchGroupFilters))
+	if len(query["groupId"]) > maxSearchGroupFilters {
+		writeErr(w, http.StatusBadRequest, "bad_request", fmt.Sprintf("at most %d groupId filters", maxSearchGroupFilters))
 		return
 	}
 	var groupIDs []uuid.UUID
-	for _, raw := range query["group_id"] {
+	for _, raw := range query["groupId"] {
 		if raw == "" {
 			continue
 		}
 		id, err := uuid.Parse(raw)
 		if err != nil {
-			writeErr(w, http.StatusBadRequest, "bad_request", "group_id must be a UUID")
+			writeErr(w, http.StatusBadRequest, "bad_request", "groupId must be a UUID")
 			return
 		}
 		groupIDs = append(groupIDs, id)
 	}
 
 	var categoryID *uuid.UUID
-	if raw := query.Get("category_id"); raw != "" {
+	if raw := query.Get("categoryId"); raw != "" {
 		id, err := uuid.Parse(raw)
 		if err != nil {
-			writeErr(w, http.StatusBadRequest, "bad_request", "category_id must be a UUID")
+			writeErr(w, http.StatusBadRequest, "bad_request", "categoryId must be a UUID")
 			return
 		}
 		categoryID = &id

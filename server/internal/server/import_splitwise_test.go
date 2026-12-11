@@ -24,14 +24,14 @@ func TestImportSplitwise_DryRunAndCommit(t *testing.T) {
 		",Total balance, , ,EUR,93.00,-93.00\n"
 
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "Prost",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "Prost",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob-stub@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob-stub@example.com"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 
 	// --- Dry run ---
@@ -39,17 +39,17 @@ func TestImportSplitwise_DryRunAndCommit(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
-	if out["group_name"] != "Prost" {
-		t.Fatalf(`out["group_name"] = %v, want %v`, out["group_name"], "Prost")
+	if out["groupName"] != "Prost" {
+		t.Fatalf(`out["groupName"] = %v, want %v`, out["groupName"], "Prost")
 	}
-	if out["default_currency"] != "EUR" {
-		t.Fatalf(`out["default_currency"] = %v, want %v`, out["default_currency"], "EUR")
+	if out["defaultCurrency"] != "EUR" {
+		t.Fatalf(`out["defaultCurrency"] = %v, want %v`, out["defaultCurrency"], "EUR")
 	}
-	if got, ok := out["expense_count"].(float64); !ok || got != 3 {
-		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 3)
+	if got, ok := out["expenseCount"].(float64); !ok || got != 3 {
+		t.Fatalf(`out["expenseCount"] = %v, want %v`, out["expenseCount"], 3)
 	}
-	if got, ok := out["skipped_count"].(float64); !ok || got != 1 {
-		t.Fatalf(`out["skipped_count"] = %v, want %v`, out["skipped_count"], 1)
+	if got, ok := out["skippedCount"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["skippedCount"] = %v, want %v`, out["skippedCount"], 1)
 	}
 	preview, _ := out["preview"].([]any)
 	if len(preview) != 3 {
@@ -59,23 +59,23 @@ func TestImportSplitwise_DryRunAndCommit(t *testing.T) {
 	if first["description"] != "Coffee" {
 		t.Fatalf(`first["description"] = %v, want %v`, first["description"], "Coffee")
 	}
-	if got, ok := first["amount_cents"].(float64); !ok || got != 400 {
-		t.Fatalf(`first["amount_cents"] = %v, want %v`, first["amount_cents"], 400)
+	if got, ok := first["amountCents"].(float64); !ok || got != 400 {
+		t.Fatalf(`first["amountCents"] = %v, want %v`, first["amountCents"], 400)
 	}
-	if first["payer_csv_name"] != "Bob" {
-		t.Fatalf(`first["payer_csv_name"] = %v, want %v`, first["payer_csv_name"], "Bob")
+	if first["payerCsvName"] != "Bob" {
+		t.Fatalf(`first["payerCsvName"] = %v, want %v`, first["payerCsvName"], "Bob")
 	}
-	if out["group_id"] != nil {
-		t.Fatalf(`dry_run must not create a group: out["group_id"] = %v, want nil`, out["group_id"])
+	if out["groupId"] != nil {
+		t.Fatalf(`dry_run must not create a group: out["groupId"] = %v, want nil`, out["groupId"])
 	}
 
 	// --- Commit ---
-	body["dry_run"] = false
+	body["dryRun"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	gid, _ := out["group_id"].(string)
+	gid, _ := out["groupId"].(string)
 	if gid == "" {
 		t.Fatalf("gid is empty, want non-empty")
 	}
@@ -105,23 +105,23 @@ func TestImportSplitwise_ThreeMembers(t *testing.T) {
 		"2024-01-03,FinalP,Childcare,90.00,EUR,22.50,45.00,-67.50\n" // alice+bob paid (multi-creditor)
 
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "Trip",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "Trip",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob@example.com"},
-			{"csv_name": "Carol", "email": "carol@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob@example.com"},
+			{"csvName": "Carol", "email": "carol@example.com"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
 	// Row 1 -> 1 expense; row 2 -> 2 expenses; row 3 -> 2 expenses. Total 5.
-	if got, ok := out["expense_count"].(float64); !ok || got != 5 {
-		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 5)
+	if got, ok := out["expenseCount"].(float64); !ok || got != 5 {
+		t.Fatalf(`out["expenseCount"] = %v, want %v`, out["expenseCount"], 5)
 	}
 	preview, _ := out["preview"].([]any)
 	if len(preview) != 5 {
@@ -129,12 +129,12 @@ func TestImportSplitwise_ThreeMembers(t *testing.T) {
 	}
 
 	// Commit and verify the group has the three members + 5 expenses.
-	body["dry_run"] = false
+	body["dryRun"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	gid, _ := out["group_id"].(string)
+	gid, _ := out["groupId"].(string)
 	if gid == "" {
 		t.Fatalf("gid is empty, want non-empty")
 	}
@@ -193,21 +193,21 @@ func TestImportSplitwise_MixedCurrenciesAreSurfaced(t *testing.T) {
 		"2024-01-01,Coffee,Dining out,4.00,EUR,-2.00,2.00\n" +
 		"2024-01-02,Hotel,Hotel,200.00,USD,100.00,-100.00\n"
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "Mixed",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "Mixed",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob-stub@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob-stub@example.com"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 	resp, out := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
 
-	csvCurrencies, _ := out["csv_currencies"].([]any)
+	csvCurrencies, _ := out["csvCurrencies"].([]any)
 	if len(csvCurrencies) != 2 {
 		t.Fatalf("len(csvCurrencies) = %d, want %d", len(csvCurrencies), 2)
 	}
@@ -231,12 +231,12 @@ func TestImportSplitwise_MixedCurrenciesAreSurfaced(t *testing.T) {
 	}
 
 	// Commit and verify the committed expenses use the group currency too.
-	body["dry_run"] = false
+	body["dryRun"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	gid, _ := out["group_id"].(string)
+	gid, _ := out["groupId"].(string)
 	resp, exps := requestList(t, "GET", base+"/v1/groups/"+gid+"/expenses", nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -263,14 +263,14 @@ func TestImportSplitwise_Settlements(t *testing.T) {
 		"2024-01-01,Coffee,Dining out,4.00,EUR,-2.00,2.00\n" + // Bob paid; Alice owes 2
 		"2024-01-02,Alice paid Bob,Payment,2.00,EUR,2.00,-2.00\n" // Alice settles 2 with Bob
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "Vacuna",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "Vacuna",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "alice@example.com"},
-			{"csv_name": "Bob", "email": "bob-stub@example.com"},
+			{"csvName": "Alice", "email": "alice@example.com"},
+			{"csvName": "Bob", "email": "bob-stub@example.com"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 
 	// Dry run: 1 expense, 1 settlement, 0 skipped, balances both zero.
@@ -278,28 +278,28 @@ func TestImportSplitwise_Settlements(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
-	if got, ok := out["expense_count"].(float64); !ok || got != 1 {
-		t.Fatalf(`out["expense_count"] = %v, want %v`, out["expense_count"], 1)
+	if got, ok := out["expenseCount"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["expenseCount"] = %v, want %v`, out["expenseCount"], 1)
 	}
-	if got, ok := out["settlement_count"].(float64); !ok || got != 1 {
-		t.Fatalf(`out["settlement_count"] = %v, want %v`, out["settlement_count"], 1)
+	if got, ok := out["settlementCount"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["settlementCount"] = %v, want %v`, out["settlementCount"], 1)
 	}
-	if got, ok := out["skipped_count"].(float64); !ok || got != 0 {
-		t.Fatalf(`out["skipped_count"] = %v, want %v`, out["skipped_count"], 0)
+	if got, ok := out["skippedCount"].(float64); !ok || got != 0 {
+		t.Fatalf(`out["skippedCount"] = %v, want %v`, out["skippedCount"], 0)
 	}
-	stPrev, _ := out["settlement_preview"].([]any)
+	stPrev, _ := out["settlementPreview"].([]any)
 	if len(stPrev) != 1 {
 		t.Fatalf("len(stPrev) = %d, want %d", len(stPrev), 1)
 	}
 	first, _ := stPrev[0].(map[string]any)
-	if first["from_csv_name"] != "Alice" {
-		t.Fatalf(`first["from_csv_name"] = %v, want %v`, first["from_csv_name"], "Alice")
+	if first["fromCsvName"] != "Alice" {
+		t.Fatalf(`first["fromCsvName"] = %v, want %v`, first["fromCsvName"], "Alice")
 	}
-	if first["to_csv_name"] != "Bob" {
-		t.Fatalf(`first["to_csv_name"] = %v, want %v`, first["to_csv_name"], "Bob")
+	if first["toCsvName"] != "Bob" {
+		t.Fatalf(`first["toCsvName"] = %v, want %v`, first["toCsvName"], "Bob")
 	}
-	if got, ok := first["amount_cents"].(float64); !ok || got != 200 {
-		t.Fatalf(`first["amount_cents"] = %v, want %v`, first["amount_cents"], 200)
+	if got, ok := first["amountCents"].(float64); !ok || got != 200 {
+		t.Fatalf(`first["amountCents"] = %v, want %v`, first["amountCents"], 200)
 	}
 	bals, _ := out["balances"].([]any)
 	if len(bals) != 2 {
@@ -307,19 +307,19 @@ func TestImportSplitwise_Settlements(t *testing.T) {
 	}
 	for _, b := range bals {
 		m, _ := b.(map[string]any)
-		if got, ok := m["net_cents"].(float64); !ok || got != 0 {
-			t.Fatalf(`balances must net to zero after expense + matching settlement: m["net_cents"] = %v, want %v`, m["net_cents"], 0)
+		if got, ok := m["netCents"].(float64); !ok || got != 0 {
+			t.Fatalf(`balances must net to zero after expense + matching settlement: m["netCents"] = %v, want %v`, m["netCents"], 0)
 		}
 	}
 
 	// Commit: group has 1 expense and 1 settlement; the /balances endpoint
 	// agrees with the projection (zero on both sides).
-	body["dry_run"] = false
+	body["dryRun"] = false
 	resp, out = request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)
 	}
-	gid, _ := out["group_id"].(string)
+	gid, _ := out["groupId"].(string)
 	if gid == "" {
 		t.Fatalf("gid is empty, want non-empty")
 	}
@@ -339,8 +339,8 @@ func TestImportSplitwise_Settlements(t *testing.T) {
 	if len(sts) != 1 {
 		t.Fatalf("len(sts) = %d, want %d", len(sts), 1)
 	}
-	if got, ok := sts[0]["amount_cents"].(float64); !ok || got != 200 {
-		t.Fatalf(`sts[0]["amount_cents"] = %v, want %v`, sts[0]["amount_cents"], 200)
+	if got, ok := sts[0]["amountCents"].(float64); !ok || got != 200 {
+		t.Fatalf(`sts[0]["amountCents"] = %v, want %v`, sts[0]["amountCents"], 200)
 	}
 
 	// /balances should report zero for both members (expense + settlement cancel).
@@ -354,8 +354,8 @@ func TestImportSplitwise_Settlements(t *testing.T) {
 	}
 	for _, n := range netList {
 		row, _ := n.(map[string]any)
-		if got, ok := row["net_cents"].(float64); !ok || got != 0 {
-			t.Fatalf(`row["net_cents"] = %v, want %v`, row["net_cents"], 0)
+		if got, ok := row["netCents"].(float64); !ok || got != 0 {
+			t.Fatalf(`row["netCents"] = %v, want %v`, row["netCents"], 0)
 		}
 	}
 }
@@ -365,14 +365,14 @@ func TestImportSplitwise_BadHeader(t *testing.T) {
 	base := ts.srv.URL
 	_, cookieA := registerUser(t, base, "a@test.dev", "passwordpassword", "Alice")
 	body := map[string]any{
-		"csv":              "Day,Description,Category,Cost,Currency,Alice,Bob\n",
-		"group_name":       "X",
-		"default_currency": "EUR",
+		"csv":             "Day,Description,Category,Cost,Currency,Alice,Bob\n",
+		"groupName":       "X",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "a@test.dev"},
-			{"csv_name": "Bob", "email": "b@test.dev"},
+			{"csvName": "Alice", "email": "a@test.dev"},
+			{"csvName": "Bob", "email": "b@test.dev"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 	resp, _ := request(t, "POST", base+"/v1/imports/splitwise", body, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
@@ -386,14 +386,14 @@ func TestImportSplitwise_Oversized(t *testing.T) {
 	_, cookieA := registerUser(t, base, "a@test.dev", "passwordpassword", "Alice")
 	csv := splitwiseHeader + strings.Repeat("a", 300*1024)
 	body := map[string]any{
-		"csv":              csv,
-		"group_name":       "X",
-		"default_currency": "EUR",
+		"csv":             csv,
+		"groupName":       "X",
+		"defaultCurrency": "EUR",
 		"members": []map[string]any{
-			{"csv_name": "Alice", "email": "a@test.dev"},
-			{"csv_name": "Bob", "email": "b@test.dev"},
+			{"csvName": "Alice", "email": "a@test.dev"},
+			{"csvName": "Bob", "email": "b@test.dev"},
 		},
-		"dry_run": true,
+		"dryRun": true,
 	}
 	// The OpenAPI maxLength rejects this at JSON decode time only if the
 	// generator enforces it. Our handler also enforces it via Parse; we
@@ -419,14 +419,14 @@ func TestImportSplitwise_StubUserNoEnumeration(t *testing.T) {
 
 	mk := func(email string) map[string]any {
 		return map[string]any{
-			"csv":              csv,
-			"group_name":       "Prost",
-			"default_currency": "EUR",
+			"csv":             csv,
+			"groupName":       "Prost",
+			"defaultCurrency": "EUR",
 			"members": []map[string]any{
-				{"csv_name": "Alice", "email": "alice@example.com"},
-				{"csv_name": "Bob", "email": email},
+				{"csvName": "Alice", "email": "alice@example.com"},
+				{"csvName": "Bob", "email": email},
 			},
-			"dry_run": true,
+			"dryRun": true,
 		}
 	}
 
@@ -442,14 +442,14 @@ func TestImportSplitwise_StubUserNoEnumeration(t *testing.T) {
 	// The two responses differ only in the echoed email; everything else
 	// (counts, preview content, ordering) must match exactly so the
 	// caller can't tell whether the address was already registered.
-	if !reflect.DeepEqual(outStub["expense_count"], outReal["expense_count"]) {
-		t.Fatalf(`outStub["expense_count"] = %v, want %v`, outStub["expense_count"], outReal["expense_count"])
+	if !reflect.DeepEqual(outStub["expenseCount"], outReal["expenseCount"]) {
+		t.Fatalf(`outStub["expenseCount"] = %v, want %v`, outStub["expenseCount"], outReal["expenseCount"])
 	}
-	if !reflect.DeepEqual(outStub["skipped_count"], outReal["skipped_count"]) {
-		t.Fatalf(`outStub["skipped_count"] = %v, want %v`, outStub["skipped_count"], outReal["skipped_count"])
+	if !reflect.DeepEqual(outStub["skippedCount"], outReal["skippedCount"]) {
+		t.Fatalf(`outStub["skippedCount"] = %v, want %v`, outStub["skippedCount"], outReal["skippedCount"])
 	}
-	if !reflect.DeepEqual(outStub["group_name"], outReal["group_name"]) {
-		t.Fatalf(`outStub["group_name"] = %v, want %v`, outStub["group_name"], outReal["group_name"])
+	if !reflect.DeepEqual(outStub["groupName"], outReal["groupName"]) {
+		t.Fatalf(`outStub["groupName"] = %v, want %v`, outStub["groupName"], outReal["groupName"])
 	}
 	if !reflect.DeepEqual(outStub["preview"], outReal["preview"]) {
 		t.Fatalf(`outStub["preview"] = %v, want %v`, outStub["preview"], outReal["preview"])

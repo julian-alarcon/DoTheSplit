@@ -3,6 +3,7 @@ package server_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
@@ -422,6 +423,27 @@ func request(t *testing.T, method, url string, body any, cred *http.Cookie) (*ht
 	return resp, out
 }
 
+// stepUpDelete issues a DELETE carrying the step-up password in the
+// X-Step-Up-Password header (base64 of the UTF-8 password), as the account and
+// admin deletes require.
+func stepUpDelete(t *testing.T, url, password string, cred *http.Cookie) (*http.Response, map[string]any) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodDelete, url, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	req.Header.Set("X-Step-Up-Password", base64.StdEncoding.EncodeToString([]byte(password)))
+	applyAuth(req, cred)
+	resp, err := testHTTPClient.Do(req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out map[string]any
+	_ = jsonv2.UnmarshalRead(resp.Body, &out)
+	return resp, out
+}
+
 // rawRequest issues the same kind of authenticated call as request(), but
 // returns the live response so callers can read headers / non-JSON bodies.
 // Useful for the avatar download (image/png) and Set-Cookie inspection.
@@ -492,7 +514,7 @@ func tokenLogin(t *testing.T, base, email, pw string) *http.Cookie {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusOK)
 	}
-	access, _ := out["access_token"].(string)
+	access, _ := out["accessToken"].(string)
 	if access == "" {
 		t.Fatalf("token login returned no access_token: access is empty, want non-empty")
 	}
@@ -502,9 +524,9 @@ func tokenLogin(t *testing.T, base, email, pw string) *http.Cookie {
 func registerUser(t *testing.T, base, email, pw, name string) (map[string]any, *http.Cookie) {
 	t.Helper()
 	body := map[string]any{
-		"email":        email,
-		"password":     pw,
-		"display_name": name,
+		"email":       email,
+		"password":    pw,
+		"displayName": name,
 	}
 	resp, out := request(t, "POST", base+"/v1/auth/register", body, nil)
 	if resp.StatusCode == http.StatusForbidden {
@@ -549,28 +571,28 @@ func TestGoldenPath(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", me, resp.StatusCode, http.StatusOK)
 	}
-	if me["display_name"] != "Alice" {
-		t.Fatalf(`me["display_name"] = %v, want %v`, me["display_name"], "Alice")
+	if me["displayName"] != "Alice" {
+		t.Fatalf(`me["displayName"] = %v, want %v`, me["displayName"], "Alice")
 	}
 	// Defaults: week_start = 1 (Monday).
-	if got, ok := me["week_start"].(float64); !ok || got != 1 {
-		t.Fatalf(`me["week_start"] = %v, want %v`, me["week_start"], 1)
+	if got, ok := me["weekStart"].(float64); !ok || got != 1 {
+		t.Fatalf(`me["weekStart"] = %v, want %v`, me["weekStart"], 1)
 	}
 
 	// PATCH /v1/me: flip week_start to Sunday.
-	resp, updMe := request(t, "PATCH", base+"/v1/me", map[string]any{"week_start": 0}, cookieA)
+	resp, updMe := request(t, "PATCH", base+"/v1/me", map[string]any{"weekStart": 0}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", updMe, resp.StatusCode, http.StatusOK)
 	}
-	if got, ok := updMe["week_start"].(float64); !ok || got != 0 {
-		t.Fatalf(`updMe["week_start"] = %v, want %v`, updMe["week_start"], 0)
+	if got, ok := updMe["weekStart"].(float64); !ok || got != 0 {
+		t.Fatalf(`updMe["weekStart"] = %v, want %v`, updMe["weekStart"], 0)
 	}
-	if updMe["display_name"] != "Alice" {
-		t.Fatalf(`updMe["display_name"] = %v, want %v`, updMe["display_name"], "Alice")
+	if updMe["displayName"] != "Alice" {
+		t.Fatalf(`updMe["displayName"] = %v, want %v`, updMe["displayName"], "Alice")
 	} // unchanged
 
 	// Invalid week_start (outside enum) → 400.
-	resp, _ = request(t, "PATCH", base+"/v1/me", map[string]any{"week_start": 2}, cookieA)
+	resp, _ = request(t, "PATCH", base+"/v1/me", map[string]any{"weekStart": 2}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
 	}
@@ -582,7 +604,7 @@ func TestGoldenPath(t *testing.T) {
 	}
 
 	// Restore for downstream tests.
-	resp, _ = request(t, "PATCH", base+"/v1/me", map[string]any{"week_start": 1}, cookieA)
+	resp, _ = request(t, "PATCH", base+"/v1/me", map[string]any{"weekStart": 1}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
@@ -594,7 +616,7 @@ func TestGoldenPath(t *testing.T) {
 
 	// Duplicate register → 409
 	resp, _ = request(t, "POST", base+"/v1/auth/register", map[string]any{
-		"email": "a@test.dev", "password": "passwordpassword", "display_name": "Alice2",
+		"email": "a@test.dev", "password": "passwordpassword", "displayName": "Alice2",
 	}, nil)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
@@ -633,9 +655,9 @@ func TestGoldenPath(t *testing.T) {
 	// --- Default split (2-member group) ---
 	// Pin a 60/40 default; should round-trip on the GET.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID, map[string]any{
-		"default_split": []map[string]any{
-			{"user_id": userA["id"], "basis_points": 6000},
-			{"user_id": userB["id"], "basis_points": 4000},
+		"defaultSplit": []map[string]any{
+			{"userId": userA["id"], "basisPoints": 6000},
+			{"userId": userB["id"], "basisPoints": 4000},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
@@ -655,16 +677,16 @@ func TestGoldenPath(t *testing.T) {
 	if thisGroup == nil {
 		t.Fatalf("thisGroup = nil, want non-nil")
 	}
-	ds := thisGroup["default_split"].([]any)
+	ds := thisGroup["defaultSplit"].([]any)
 	if len(ds) != 2 {
 		t.Fatalf("len(ds) = %d, want %d", len(ds), 2)
 	}
 
 	// Sum != 10000 → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID, map[string]any{
-		"default_split": []map[string]any{
-			{"user_id": userA["id"], "basis_points": 5000},
-			{"user_id": userB["id"], "basis_points": 4000},
+		"defaultSplit": []map[string]any{
+			{"userId": userA["id"], "basisPoints": 5000},
+			{"userId": userB["id"], "basisPoints": 4000},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
@@ -686,17 +708,17 @@ func TestGoldenPath(t *testing.T) {
 	}
 	for _, g := range listed {
 		if g["id"] == groupID {
-			if g["default_split"] != nil {
-				t.Fatalf(`default_split should auto-clear when group grows past 2: g["default_split"] = %v, want nil`, g["default_split"])
+			if g["defaultSplit"] != nil {
+				t.Fatalf(`default_split should auto-clear when group grows past 2: g["defaultSplit"] = %v, want nil`, g["defaultSplit"])
 			}
 		}
 	}
 
 	// Pinning a default on a 3-member group → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID, map[string]any{
-		"default_split": []map[string]any{
-			{"user_id": userA["id"], "basis_points": 6000},
-			{"user_id": userB["id"], "basis_points": 4000},
+		"defaultSplit": []map[string]any{
+			{"userId": userA["id"], "basisPoints": 6000},
+			{"userId": userB["id"], "basisPoints": 4000},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
@@ -705,12 +727,12 @@ func TestGoldenPath(t *testing.T) {
 
 	// --- Expenses: equal split ---
 	resp, e1 := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Hotel",
-		"amount_cents": 20000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
+		"description": "Hotel",
+		"amountCents": 20000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": userA["id"]}, {"user_id": userB["id"]},
+			{"userId": userA["id"]}, {"userId": userB["id"]},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
@@ -736,25 +758,25 @@ func TestGoldenPath(t *testing.T) {
 		t.Fatalf("len(simp) = %d, want %d", len(simp), 1)
 	}
 	d := simp[0].(map[string]any)
-	if !reflect.DeepEqual(d["from_user_id"], userB["id"]) {
-		t.Fatalf(`d["from_user_id"] = %v, want %v`, d["from_user_id"], userB["id"])
+	if !reflect.DeepEqual(d["fromUserId"], userB["id"]) {
+		t.Fatalf(`d["fromUserId"] = %v, want %v`, d["fromUserId"], userB["id"])
 	}
-	if !reflect.DeepEqual(d["to_user_id"], userA["id"]) {
-		t.Fatalf(`d["to_user_id"] = %v, want %v`, d["to_user_id"], userA["id"])
+	if !reflect.DeepEqual(d["toUserId"], userA["id"]) {
+		t.Fatalf(`d["toUserId"] = %v, want %v`, d["toUserId"], userA["id"])
 	}
-	if got, ok := d["amount_cents"].(float64); !ok || got != 10000 {
-		t.Fatalf(`d["amount_cents"] = %v, want %v`, d["amount_cents"], 10000)
+	if got, ok := d["amountCents"].(float64); !ok || got != 10000 {
+		t.Fatalf(`d["amountCents"] = %v, want %v`, d["amountCents"], 10000)
 	}
 
 	// --- Expenses: exact split ---
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Food",
-		"amount_cents": 4000,
-		"payer_id":     userB["id"],
-		"mode":         "exact",
+		"description": "Food",
+		"amountCents": 4000,
+		"payerId":     userB["id"],
+		"mode":        "exact",
 		"splits": []map[string]any{
-			{"user_id": userA["id"], "value": 1000},
-			{"user_id": userB["id"], "value": 3000},
+			{"userId": userA["id"], "value": 1000},
+			{"userId": userB["id"], "value": 3000},
 		},
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
@@ -773,13 +795,13 @@ func TestGoldenPath(t *testing.T) {
 
 	// Exact split that doesn't sum → 400
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Bad",
-		"amount_cents": 1000,
-		"payer_id":     userA["id"],
-		"mode":         "exact",
+		"description": "Bad",
+		"amountCents": 1000,
+		"payerId":     userA["id"],
+		"mode":        "exact",
 		"splits": []map[string]any{
-			{"user_id": userA["id"], "value": 500},
-			{"user_id": userB["id"], "value": 400},
+			{"userId": userA["id"], "value": 500},
+			{"userId": userB["id"], "value": 400},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
@@ -788,8 +810,8 @@ func TestGoldenPath(t *testing.T) {
 
 	// --- Settlement: B pays A $50 ---
 	resp, settlementBody := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-		"to_user_id":   userA["id"],
-		"amount_cents": 5000,
+		"toUserId":    userA["id"],
+		"amountCents": 5000,
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -830,8 +852,8 @@ func TestGoldenPath(t *testing.T) {
 	}
 	// Re-create the settlement so subsequent assertions in this test still hold.
 	resp, settlementBody = request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-		"to_user_id":   userA["id"],
-		"amount_cents": 5000,
+		"toUserId":    userA["id"],
+		"amountCents": 5000,
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -864,25 +886,25 @@ func TestGoldenPath(t *testing.T) {
 
 	// Expense created without a category → defaults to "other".
 	resp, exp := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Bus",
-		"amount_cents": 1000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userA["id"]}, {"user_id": userB["id"]}},
+		"description": "Bus",
+		"amountCents": 1000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userA["id"]}, {"userId": userB["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
 	}
 	busID := exp["id"].(string)
-	if got, _ := exp["category_id"].(string); got == "" {
-		t.Fatalf(`exp["category_id"] = %v, want a non-empty string`, exp["category_id"])
+	if got, _ := exp["categoryId"].(string); got == "" {
+		t.Fatalf(`exp["categoryId"] = %v, want a non-empty string`, exp["categoryId"])
 	}
 
 	// PATCH: rename + change category + change amount. 1000→2000 doubles each share.
 	resp, upd := request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
-		"description":  "Train",
-		"amount_cents": 2000,
-		"category_id":  trainID,
+		"description": "Train",
+		"amountCents": 2000,
+		"categoryId":  trainID,
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", upd, resp.StatusCode, http.StatusOK)
@@ -890,15 +912,15 @@ func TestGoldenPath(t *testing.T) {
 	if upd["description"] != "Train" {
 		t.Fatalf(`upd["description"] = %v, want %v`, upd["description"], "Train")
 	}
-	if got, ok := upd["amount_cents"].(float64); !ok || got != 2000 {
-		t.Fatalf(`upd["amount_cents"] = %v, want %v`, upd["amount_cents"], 2000)
+	if got, ok := upd["amountCents"].(float64); !ok || got != 2000 {
+		t.Fatalf(`upd["amountCents"] = %v, want %v`, upd["amountCents"], 2000)
 	}
-	if upd["category_id"] != trainID {
-		t.Fatalf(`upd["category_id"] = %v, want %v`, upd["category_id"], trainID)
+	if upd["categoryId"] != trainID {
+		t.Fatalf(`upd["categoryId"] = %v, want %v`, upd["categoryId"], trainID)
 	}
 	for _, s := range upd["splits"].([]any) {
-		if got, ok := s.(map[string]any)["share_cents"].(float64); !ok || got != 1000 {
-			t.Fatalf(`s.(map[string]any)["share_cents"] = %v, want %v`, s.(map[string]any)["share_cents"], 1000)
+		if got, ok := s.(map[string]any)["shareCents"].(float64); !ok || got != 1000 {
+			t.Fatalf(`s.(map[string]any)["shareCents"] = %v, want %v`, s.(map[string]any)["shareCents"], 1000)
 		}
 	}
 
@@ -930,20 +952,20 @@ func TestGoldenPath(t *testing.T) {
 
 	// Change the payer to B. Actor A is still the original payer, so allowed.
 	resp, updPayer := request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
-		"payer_id": userB["id"],
+		"payerId": userB["id"],
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", updPayer, resp.StatusCode, http.StatusOK)
 	}
-	if !reflect.DeepEqual(updPayer["payer_id"], userB["id"]) {
-		t.Fatalf(`updPayer["payer_id"] = %v, want %v`, updPayer["payer_id"], userB["id"])
+	if !reflect.DeepEqual(updPayer["payerId"], userB["id"]) {
+		t.Fatalf(`updPayer["payerId"] = %v, want %v`, updPayer["payerId"], userB["id"])
 	}
 
 	// After reassigning the payer to B, original payer A loses edit permission
 	// unless A is the group creator - A *is* the creator here, so A can still edit.
 	// Non-member payer change → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
-		"payer_id": "00000000-0000-0000-0000-000000000000",
+		"payerId": "00000000-0000-0000-0000-000000000000",
 	}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
@@ -958,26 +980,26 @@ func TestGoldenPath(t *testing.T) {
 		t.Fatalf("len(revs) = %d, want %d", len(revs), 5)
 	}
 	last := revs[len(revs)-1]
-	if last["field"] != "payer_id" {
-		t.Fatalf(`last["field"] = %v, want %v`, last["field"], "payer_id")
+	if last["field"] != "payerId" {
+		t.Fatalf(`last["field"] = %v, want %v`, last["field"], "payerId")
 	}
 
 	// --- incurred_at on update ---
 	// Set the bus expense to a specific historical date and verify the
 	// revision row captures it. created_at must NOT change.
-	preCreatedAt := upd["created_at"].(string)
+	preCreatedAt := upd["createdAt"].(string)
 	newDate := "2025-01-15T12:00:00Z"
 	resp, withDate := request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
-		"incurred_at": newDate,
+		"incurredAt": newDate,
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", withDate, resp.StatusCode, http.StatusOK)
 	}
-	if withDate["incurred_at"] != newDate {
-		t.Fatalf(`withDate["incurred_at"] = %v, want %v`, withDate["incurred_at"], newDate)
+	if withDate["incurredAt"] != newDate {
+		t.Fatalf(`withDate["incurredAt"] = %v, want %v`, withDate["incurredAt"], newDate)
 	}
-	if withDate["created_at"] != preCreatedAt {
-		t.Fatalf(`created_at must remain immutable: withDate["created_at"] = %v, want %v`, withDate["created_at"], preCreatedAt)
+	if withDate["createdAt"] != preCreatedAt {
+		t.Fatalf(`created_at must remain immutable: withDate["createdAt"] = %v, want %v`, withDate["createdAt"], preCreatedAt)
 	}
 
 	// Revision log gets a new 'incurred_at' row.
@@ -987,10 +1009,10 @@ func TestGoldenPath(t *testing.T) {
 	}
 	foundDate := false
 	for _, rv := range revs {
-		if rv["field"] == "incurred_at" {
+		if rv["field"] == "incurredAt" {
 			foundDate = true
-			if got, _ := rv["new_value"].(string); !strings.Contains(got, "2025-01-15") {
-				t.Fatalf(`rv["new_value"] = %q, want it to contain %v`, got, "2025-01-15")
+			if got, _ := rv["newValue"].(string); !strings.Contains(got, "2025-01-15") {
+				t.Fatalf(`rv["newValue"] = %q, want it to contain %v`, got, "2025-01-15")
 			}
 		}
 	}
@@ -1001,7 +1023,7 @@ func TestGoldenPath(t *testing.T) {
 	// Re-PATCH with the same value → no new revision row.
 	preLen := len(revs)
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
-		"incurred_at": newDate,
+		"incurredAt": newDate,
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -1019,8 +1041,8 @@ func TestGoldenPath(t *testing.T) {
 	resp, updSplits := request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"mode": "percent",
 		"splits": []map[string]any{
-			{"user_id": userA["id"], "value": 7000},
-			{"user_id": userB["id"], "value": 3000},
+			{"userId": userA["id"], "value": 7000},
+			{"userId": userB["id"], "value": 3000},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
@@ -1029,7 +1051,7 @@ func TestGoldenPath(t *testing.T) {
 	shareByUser := map[string]int64{}
 	for _, s := range updSplits["splits"].([]any) {
 		m := s.(map[string]any)
-		shareByUser[m["user_id"].(string)] = int64(m["share_cents"].(float64))
+		shareByUser[m["userId"].(string)] = int64(m["shareCents"].(float64))
 	}
 	if shareByUser[userA["id"].(string)] != 1400 {
 		t.Fatalf(`shareByUser[userA["id"].(string)] = %v, want %v`, shareByUser[userA["id"].(string)], 1400)
@@ -1048,8 +1070,8 @@ func TestGoldenPath(t *testing.T) {
 		if rv["field"] == "splits" {
 			foundSplits = true
 			var parsed []map[string]any
-			if err := jsonv2.Unmarshal([]byte(rv["new_value"].(string)), &parsed); err != nil {
-				t.Fatalf(`jsonv2.Unmarshal([]byte(rv["new_value"].(string)), &parsed): %v`, err)
+			if err := jsonv2.Unmarshal([]byte(rv["newValue"].(string)), &parsed); err != nil {
+				t.Fatalf(`jsonv2.Unmarshal([]byte(rv["newValue"].(string)), &parsed): %v`, err)
 			}
 			if len(parsed) != 2 {
 				t.Fatalf("len(parsed) = %d, want %d", len(parsed), 2)
@@ -1064,8 +1086,8 @@ func TestGoldenPath(t *testing.T) {
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
 		"mode": "percent",
 		"splits": []map[string]any{
-			{"user_id": userA["id"], "value": 5000},
-			{"user_id": userB["id"], "value": 4000},
+			{"userId": userA["id"], "value": 5000},
+			{"userId": userB["id"], "value": 4000},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
@@ -1082,7 +1104,7 @@ func TestGoldenPath(t *testing.T) {
 
 	// Unknown category → 400.
 	resp, _ = request(t, "PATCH", base+"/v1/expenses/"+busID, map[string]any{
-		"category_id": "00000000-0000-0000-0000-000000000000",
+		"categoryId": "00000000-0000-0000-0000-000000000000",
 	}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
@@ -1090,12 +1112,12 @@ func TestGoldenPath(t *testing.T) {
 
 	// Create expense with an explicit category_id.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Market",
-		"amount_cents": 500,
-		"payer_id":     userA["id"],
-		"category_id":  groceriesID,
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userA["id"]}},
+		"description": "Market",
+		"amountCents": 500,
+		"payerId":     userA["id"],
+		"categoryId":  groceriesID,
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userA["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -1110,11 +1132,11 @@ func TestGoldenPath(t *testing.T) {
 	}
 	// Any group member (here B - neither creator nor payer of this expense) can delete.
 	resp, snack := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Snacks",
-		"amount_cents": 200,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userA["id"]}, {"user_id": userB["id"]}},
+		"description": "Snacks",
+		"amountCents": 200,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userA["id"]}, {"userId": userB["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -1151,7 +1173,7 @@ func TestGoldenPath(t *testing.T) {
 
 	// Non-creator cannot transfer ownership.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
-		"created_by": userB["id"],
+		"createdBy": userB["id"],
 	}, cookieB)
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
@@ -1160,7 +1182,7 @@ func TestGoldenPath(t *testing.T) {
 	// Creator cannot hand the group to a non-member.
 	stranger, _ := registerUser(t, base, "stranger@test.dev", "passwordpassword", "Stranger")
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
-		"created_by": stranger["id"],
+		"createdBy": stranger["id"],
 	}, cookieA)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusBadRequest)
@@ -1168,18 +1190,18 @@ func TestGoldenPath(t *testing.T) {
 
 	// Happy path: A transfers to B.
 	resp, transferred := request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
-		"created_by": userB["id"],
+		"createdBy": userB["id"],
 	}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", transferred, resp.StatusCode, http.StatusOK)
 	}
-	if !reflect.DeepEqual(transferred["created_by"], userB["id"]) {
-		t.Fatalf(`transferred["created_by"] = %v, want %v`, transferred["created_by"], userB["id"])
+	if !reflect.DeepEqual(transferred["createdBy"], userB["id"]) {
+		t.Fatalf(`transferred["createdBy"] = %v, want %v`, transferred["createdBy"], userB["id"])
 	}
 
 	// Now A (former creator) is just a regular member; can no longer transfer.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
-		"created_by": userA["id"],
+		"createdBy": userA["id"],
 	}, cookieA)
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusForbidden)
@@ -1187,7 +1209,7 @@ func TestGoldenPath(t *testing.T) {
 
 	// B (the new creator) can transfer back to A.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+tgID, map[string]any{
-		"created_by": userA["id"],
+		"createdBy": userA["id"],
 	}, cookieB)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -1243,12 +1265,12 @@ func TestGoldenPath(t *testing.T) {
 
 	// Add an expense so B has a non-zero balance.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+rgID+"/expenses", map[string]any{
-		"description":  "Snack",
-		"amount_cents": 1000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
+		"description": "Snack",
+		"amountCents": 1000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": userA["id"]}, {"user_id": userB["id"]},
+			{"userId": userA["id"]}, {"userId": userB["id"]},
 		},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
@@ -1278,8 +1300,8 @@ func TestGoldenPath(t *testing.T) {
 
 	// B settles their share → balance back to zero.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+rgID+"/settlements", map[string]any{
-		"to_user_id":   userA["id"],
-		"amount_cents": 500,
+		"toUserId":    userA["id"],
+		"amountCents": 500,
 	}, cookieB)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -1350,9 +1372,9 @@ func TestTransactionFeed(t *testing.T) {
 		atStr := at.Format(time.RFC3339Nano)
 		if (i%4 == 3) && setIdx < settlementCount {
 			resp, _ := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-				"to_user_id":   userA["id"],
-				"amount_cents": 100 + i,
-				"settled_at":   atStr,
+				"toUserId":    userA["id"],
+				"amountCents": 100 + i,
+				"settledAt":   atStr,
 			}, cookieB)
 			if resp.StatusCode != http.StatusCreated {
 				t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -1362,13 +1384,13 @@ func TestTransactionFeed(t *testing.T) {
 		}
 		if expIdx < expenseCount {
 			resp, _ := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-				"description":  fmt.Sprintf("E%d", expIdx),
-				"amount_cents": 200 + i,
-				"payer_id":     userA["id"],
-				"mode":         "equal",
-				"incurred_at":  atStr,
+				"description": fmt.Sprintf("E%d", expIdx),
+				"amountCents": 200 + i,
+				"payerId":     userA["id"],
+				"mode":        "equal",
+				"incurredAt":  atStr,
 				"splits": []map[string]any{
-					{"user_id": userA["id"]}, {"user_id": userB["id"]},
+					{"userId": userA["id"]}, {"userId": userB["id"]},
 				},
 			}, cookieA)
 			if resp.StatusCode != http.StatusCreated {
@@ -1378,9 +1400,9 @@ func TestTransactionFeed(t *testing.T) {
 			continue
 		}
 		resp, _ := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-			"to_user_id":   userA["id"],
-			"amount_cents": 100 + i,
-			"settled_at":   atStr,
+			"toUserId":    userA["id"],
+			"amountCents": 100 + i,
+			"settledAt":   atStr,
 		}, cookieB)
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -1405,12 +1427,12 @@ func TestTransactionFeed(t *testing.T) {
 	if len(items1) != 50 {
 		t.Fatalf("len(items1) = %d, want %d", len(items1), 50)
 	}
-	if p1["next_cursor"] == nil {
-		t.Fatalf(`p1["next_cursor"] = nil, want non-nil`)
+	if p1["nextCursor"] == nil {
+		t.Fatalf(`p1["nextCursor"] = nil, want non-nil`)
 	}
 	for _, raw := range items1 {
 		item := raw.(map[string]any)
-		at := item["occurred_at"].(string)
+		at := item["occurredAt"].(string)
 		if lastAt != "" {
 			if at > lastAt {
 				t.Fatalf("items must be newest first; got %s after %s: at <= lastAt = false, want true", at, lastAt)
@@ -1430,7 +1452,7 @@ func TestTransactionFeed(t *testing.T) {
 	}
 
 	// Page 2: cursor + limit 25.
-	cursor := p1["next_cursor"].(string)
+	cursor := p1["nextCursor"].(string)
 	resp, p2 := request(t, "GET", base+"/v1/groups/"+groupID+"/transactions?limit=25&cursor="+cursor, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -1439,12 +1461,12 @@ func TestTransactionFeed(t *testing.T) {
 	if len(items2) != 25 {
 		t.Fatalf("len(items2) = %d, want %d", len(items2), 25)
 	}
-	if p2["next_cursor"] == nil {
-		t.Fatalf(`p2["next_cursor"] = nil, want non-nil`)
+	if p2["nextCursor"] == nil {
+		t.Fatalf(`p2["nextCursor"] = nil, want non-nil`)
 	}
 	for _, raw := range items2 {
 		item := raw.(map[string]any)
-		at := item["occurred_at"].(string)
+		at := item["occurredAt"].(string)
 		if at > lastAt {
 			t.Fatalf("page-2 items must continue strictly newest-first; got %s after %s: at <= lastAt = false, want true", at, lastAt)
 		}
@@ -1462,7 +1484,7 @@ func TestTransactionFeed(t *testing.T) {
 	}
 
 	// Page 3: drains the remaining 5 items, no next_cursor.
-	cursor = p2["next_cursor"].(string)
+	cursor = p2["nextCursor"].(string)
 	resp, p3 := request(t, "GET", base+"/v1/groups/"+groupID+"/transactions?limit=25&cursor="+cursor, nil, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
@@ -1471,12 +1493,12 @@ func TestTransactionFeed(t *testing.T) {
 	if len(items3) != totalCount-50-25 {
 		t.Fatalf("len(items3) = %d, want %d", len(items3), totalCount-50-25)
 	}
-	if p3["next_cursor"] != nil {
-		t.Fatalf(`p3["next_cursor"] = %v, want nil`, p3["next_cursor"])
+	if p3["nextCursor"] != nil {
+		t.Fatalf(`p3["nextCursor"] = %v, want nil`, p3["nextCursor"])
 	}
 	for _, raw := range items3 {
 		item := raw.(map[string]any)
-		at := item["occurred_at"].(string)
+		at := item["occurredAt"].(string)
 		if at > lastAt {
 			t.Fatalf("at <= lastAt = false, want true")
 		}
@@ -1523,23 +1545,23 @@ func TestCurrencyLock(t *testing.T) {
 
 	// Create the group with EUR.
 	_, gBody := request(t, "POST", base+"/v1/groups",
-		map[string]any{"name": "FX", "default_currency": "EUR"}, cookieA)
+		map[string]any{"name": "FX", "defaultCurrency": "EUR"}, cookieA)
 	groupID := gBody["id"].(string)
 
 	// Empty group: switching EUR → USD is allowed.
 	resp, _ := request(t, "PATCH", base+"/v1/groups/"+groupID,
-		map[string]any{"default_currency": "USD"}, cookieA)
+		map[string]any{"defaultCurrency": "USD"}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
 
 	// Add an expense that anchors the ledger to USD.
 	resp, _ = request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Anchor",
-		"amount_cents": 1000,
-		"payer_id":     userA["id"],
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": userA["id"]}},
+		"description": "Anchor",
+		"amountCents": 1000,
+		"payerId":     userA["id"],
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": userA["id"]}},
 	}, cookieA)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusCreated)
@@ -1547,7 +1569,7 @@ func TestCurrencyLock(t *testing.T) {
 
 	// Now switching USD → GBP must 409.
 	resp, body := request(t, "PATCH", base+"/v1/groups/"+groupID,
-		map[string]any{"default_currency": "GBP"}, cookieA)
+		map[string]any{"defaultCurrency": "GBP"}, cookieA)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusConflict)
 	}
@@ -1557,7 +1579,7 @@ func TestCurrencyLock(t *testing.T) {
 
 	// Same-value PATCH (no change) must still succeed.
 	resp, _ = request(t, "PATCH", base+"/v1/groups/"+groupID,
-		map[string]any{"default_currency": "USD"}, cookieA)
+		map[string]any{"defaultCurrency": "USD"}, cookieA)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 	}
@@ -1574,7 +1596,7 @@ func netMap(balBody map[string]any) map[string]float64 {
 	out := map[string]float64{}
 	for _, n := range balBody["net"].([]any) {
 		m := n.(map[string]any)
-		out[m["user_id"].(string)] = m["net_cents"].(float64)
+		out[m["userId"].(string)] = m["netCents"].(float64)
 	}
 	return out
 }

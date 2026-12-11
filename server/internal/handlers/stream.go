@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/julian-alarcon/dothesplit/server/internal/apigen"
 	"github.com/julian-alarcon/dothesplit/server/internal/middleware"
 	"github.com/julian-alarcon/dothesplit/server/internal/service"
 )
@@ -85,7 +86,12 @@ func (s *Server) StreamGroupEvents(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
-			payload, err := jsonv2.Marshal(ev)
+			// Event keeps the snake_case keys of the pg_notify payload; the wire
+			// format is the spec's camelCase StreamEvent.
+			payload, err := jsonv2.Marshal(apigen.StreamEvent{
+				Id: ev.ID, GroupId: ev.GroupID, ActorId: ev.ActorID, Action: ev.Action,
+				ExpenseId: ev.ExpenseID, SettlementId: ev.SettlementID, CreatedAt: ev.CreatedAt,
+			})
 			if err != nil {
 				continue
 			}

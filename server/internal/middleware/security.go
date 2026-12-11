@@ -62,7 +62,7 @@ func CORS(allowedOrigins ...string) Middleware {
 				h.Set("Access-Control-Allow-Origin", origin)
 				h.Set("Vary", "Origin")
 				h.Set("Access-Control-Allow-Credentials", "true")
-				h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+				h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Step-Up-Password")
 				h.Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
 				if r.Method == http.MethodOptions {
 					w.WriteHeader(http.StatusNoContent)

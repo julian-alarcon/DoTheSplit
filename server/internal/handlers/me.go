@@ -137,11 +137,11 @@ func (s *Server) DeleteMe(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
 		return
 	}
-	var req apigen.DeleteMeJSONRequestBody
-	if !bindStrictJSON(w, r, &req) {
+	password, ok := stepUpPassword(w, r)
+	if !ok {
 		return
 	}
-	if err := s.Auth.VerifyPassword(r.Context(), u.ID, req.Password); err != nil {
+	if err := s.Auth.VerifyPassword(r.Context(), u.ID, password); err != nil {
 		switch {
 		case errors.Is(err, service.ErrStepUpRateLimited):
 			writeErr(w, http.StatusLocked, "rate_limited", "too many failed password attempts")

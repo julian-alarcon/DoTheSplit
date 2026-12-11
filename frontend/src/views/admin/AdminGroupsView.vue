@@ -64,7 +64,7 @@ onMounted(load);
               <RouterLink :to="`/groups/${g.id}`" class="text-inherit no-underline hover:underline">{{ g.name }}</RouterLink>
             </div>
             <div class="text-xs text-muted-foreground">
-              {{ g.member_count }} members · {{ g.expense_count }} expenses · {{ g.default_currency }} · created {{ fmtDate(g.created_at) }}
+              {{ g.memberCount }} members · {{ g.expenseCount }} expenses · {{ g.defaultCurrency }} · created {{ fmtDate(g.createdAt) }}
             </div>
           </div>
           <button type="button" class="btn-danger btn-sm ml-auto" @click="deleteTarget = g.id">

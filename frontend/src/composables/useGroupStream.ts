@@ -14,21 +14,14 @@
 import { readonly, ref } from "vue";
 
 import { baseUrl, ensureFreshToken } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 import { getAccessToken } from "@/lib/api/token-store";
 import { parseSSEChunk, type SSEEvent } from "@/lib/sse";
 import { useNetworkStatus } from "@/composables/useNetworkStatus";
 
-// The minimal signal the server sends (mirrors realtime.Event). Clients react
+// The minimal signal the server sends (the spec's StreamEvent). Clients react
 // by re-fetching, so this carries ids only.
-export interface ActivitySignal {
-  id: string;
-  group_id: string;
-  actor_id: string | null;
-  action: string;
-  expense_id: string | null;
-  settlement_id: string | null;
-  created_at: string;
-}
+export type ActivitySignal = components["schemas"]["StreamEvent"];
 
 type SignalHandler = (signal: ActivitySignal) => void;
 
@@ -123,7 +116,7 @@ async function connect(token: number): Promise<void> {
 function dispatch(ev: SSEEvent, token: number): void {
   if (token !== runToken || ev.event !== "activity" || !handler) return;
   const signal = ev.data as ActivitySignal | undefined;
-  if (signal && signal.group_id === currentGroupId) handler(signal);
+  if (signal && signal.groupId === currentGroupId) handler(signal);
 }
 
 function scheduleReconnect(token: number, immediate = false): void {

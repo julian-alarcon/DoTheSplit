@@ -31,7 +31,7 @@ func TestAvatarUploadHappyPath(t *testing.T) {
 	src := makeAvatarPNG(t, color.RGBA{R: 255, G: 64, B: 128, A: 255})
 
 	resp, body := request(t, "PUT", base+"/v1/me/avatar", map[string]any{
-		"png_base64": base64.StdEncoding.EncodeToString(src),
+		"pngBase64": base64.StdEncoding.EncodeToString(src),
 	}, cookie)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusNoContent)
@@ -108,7 +108,7 @@ func TestAvatarUploadRejectsOversize(t *testing.T) {
 		huge[i] = 0x42
 	}
 	resp, body := request(t, "PUT", base+"/v1/me/avatar", map[string]any{
-		"png_base64": base64.StdEncoding.EncodeToString(huge),
+		"pngBase64": base64.StdEncoding.EncodeToString(huge),
 	}, cookie)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusBadRequest)
@@ -139,7 +139,7 @@ func TestAvatarUploadRejectsWrongDimensions(t *testing.T) {
 	}
 
 	resp, body := request(t, "PUT", base+"/v1/me/avatar", map[string]any{
-		"png_base64": base64.StdEncoding.EncodeToString(buf.Bytes()),
+		"pngBase64": base64.StdEncoding.EncodeToString(buf.Bytes()),
 	}, cookie)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusBadRequest)

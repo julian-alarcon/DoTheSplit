@@ -28,8 +28,8 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 	bob, _ := registerUser(t, base, "bob@test.dev", "passwordpassword", "Bob")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "House",
-		"default_currency": "EUR",
+		"name":            "House",
+		"defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -58,18 +58,18 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 	// next_run_at <= now() so anything in the past qualifies.
 	dueAt := time.Now().Add(-30 * time.Second).UTC()
 	resp, body := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-		"payer_id":     alice["id"].(string),
-		"category_id":  categoryID,
-		"amount_cents": 1000,
-		"currency":     "EUR",
-		"description":  "Rent",
-		"mode":         "equal",
+		"payerId":     alice["id"].(string),
+		"categoryId":  categoryID,
+		"amountCents": 1000,
+		"currency":    "EUR",
+		"description": "Rent",
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": alice["id"].(string)},
-			{"user_id": bob["id"].(string)},
+			{"userId": alice["id"].(string)},
+			{"userId": bob["id"].(string)},
 		},
-		"cadence":     "daily",
-		"next_run_at": dueAt.Format(time.RFC3339),
+		"cadence":   "daily",
+		"nextRunAt": dueAt.Format(time.RFC3339),
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
@@ -94,8 +94,8 @@ func TestRecurringTickMaterializesAndAdvances(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("tick materialized expense should be visible via /expenses: len(items) = %d, want %d", len(items), 1)
 	}
-	if got, ok := items[0]["amount_cents"].(float64); !ok || got != 1000 {
-		t.Fatalf(`items[0]["amount_cents"] = %v, want %v`, items[0]["amount_cents"], 1000)
+	if got, ok := items[0]["amountCents"].(float64); !ok || got != 1000 {
+		t.Fatalf(`items[0]["amountCents"] = %v, want %v`, items[0]["amountCents"], 1000)
 	}
 	if items[0]["description"] != "Rent" {
 		t.Fatalf(`items[0]["description"] = %v, want %v`, items[0]["description"], "Rent")
@@ -135,8 +135,8 @@ func TestRecurringTickCadenceVariants(t *testing.T) {
 	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "Solo",
-		"default_currency": "EUR",
+		"name":            "Solo",
+		"defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -168,15 +168,15 @@ func TestRecurringTickCadenceVariants(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.cadence, func(t *testing.T) {
 			resp, body := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-				"payer_id":     alice["id"].(string),
-				"category_id":  categoryID,
-				"amount_cents": 100,
-				"currency":     "EUR",
-				"description":  "T-" + tc.cadence,
-				"mode":         "equal",
-				"splits":       []map[string]any{{"user_id": alice["id"].(string)}},
-				"cadence":      tc.cadence,
-				"next_run_at":  due.Format(time.RFC3339),
+				"payerId":     alice["id"].(string),
+				"categoryId":  categoryID,
+				"amountCents": 100,
+				"currency":    "EUR",
+				"description": "T-" + tc.cadence,
+				"mode":        "equal",
+				"splits":      []map[string]any{{"userId": alice["id"].(string)}},
+				"cadence":     tc.cadence,
+				"nextRunAt":   due.Format(time.RFC3339),
 			}, aCookie)
 			if resp.StatusCode != http.StatusCreated {
 				t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
@@ -216,8 +216,8 @@ func TestRecurringTickIsolatesFailingTemplate(t *testing.T) {
 
 	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "Solo",
-		"default_currency": "EUR",
+		"name":            "Solo",
+		"defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -233,15 +233,15 @@ func TestRecurringTickIsolatesFailingTemplate(t *testing.T) {
 	// The broken template is due first so it is processed before the good one.
 	create := func(desc string, due time.Time) string {
 		resp, body := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-			"payer_id":     alice["id"].(string),
-			"category_id":  categoryID,
-			"amount_cents": 500,
-			"currency":     "EUR",
-			"description":  desc,
-			"mode":         "equal",
-			"splits":       []map[string]any{{"user_id": alice["id"].(string)}},
-			"cadence":      "daily",
-			"next_run_at":  due.Format(time.RFC3339),
+			"payerId":     alice["id"].(string),
+			"categoryId":  categoryID,
+			"amountCents": 500,
+			"currency":    "EUR",
+			"description": desc,
+			"mode":        "equal",
+			"splits":      []map[string]any{{"userId": alice["id"].(string)}},
+			"cadence":     "daily",
+			"nextRunAt":   due.Format(time.RFC3339),
 		}, aCookie)
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)
@@ -317,8 +317,8 @@ func recurringNotifyFixture(t *testing.T, ts *testStack) (string, func(due time.
 	carol, _ := registerUser(t, base, "carol@test.dev", "passwordpassword", "Carol")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "House",
-		"default_currency": "EUR",
+		"name":            "House",
+		"defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -331,7 +331,7 @@ func recurringNotifyFixture(t *testing.T, ts *testStack) (string, func(due time.
 		}
 	}
 	for _, c := range []*http.Cookie{aCookie, bCookie} {
-		resp, _ = request(t, "PATCH", base+"/v1/me/notifications", map[string]any{"notify_recurring_run": true}, c)
+		resp, _ = request(t, "PATCH", base+"/v1/me/notifications", map[string]any{"notifyRecurringRun": true}, c)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusOK)
 		}
@@ -345,18 +345,18 @@ func recurringNotifyFixture(t *testing.T, ts *testStack) (string, func(due time.
 
 	create := func(due time.Time) string {
 		resp, body := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-			"payer_id":     alice["id"].(string),
-			"category_id":  categoryID,
-			"amount_cents": 1000,
-			"currency":     "EUR",
-			"description":  "Internet",
-			"mode":         "equal",
+			"payerId":     alice["id"].(string),
+			"categoryId":  categoryID,
+			"amountCents": 1000,
+			"currency":    "EUR",
+			"description": "Internet",
+			"mode":        "equal",
 			"splits": []map[string]any{
-				{"user_id": alice["id"].(string)},
-				{"user_id": carol["id"].(string)},
+				{"userId": alice["id"].(string)},
+				{"userId": carol["id"].(string)},
 			},
-			"cadence":     "daily",
-			"next_run_at": due.Format(time.RFC3339),
+			"cadence":   "daily",
+			"nextRunAt": due.Format(time.RFC3339),
 		}, aCookie)
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("%+v: resp.StatusCode = %v, want %v", body, resp.StatusCode, http.StatusCreated)

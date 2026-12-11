@@ -27,7 +27,7 @@ func TestWorkerRunOnceDrainsOutboxDespiteRecurringError(t *testing.T) {
 
 	alice, aCookie := registerUser(t, base, "alice@test.dev", "passwordpassword", "Alice")
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name": "Solo", "default_currency": "EUR",
+		"name": "Solo", "defaultCurrency": "EUR",
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -35,13 +35,13 @@ func TestWorkerRunOnceDrainsOutboxDespiteRecurringError(t *testing.T) {
 	groupID := group["id"].(string)
 
 	resp, tmpl := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-		"payer_id":     alice["id"].(string),
-		"amount_cents": 500,
-		"description":  "Broken",
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": alice["id"].(string)}},
-		"cadence":      "daily",
-		"next_run_at":  time.Now().Add(-time.Minute).UTC().Format(time.RFC3339),
+		"payerId":     alice["id"].(string),
+		"amountCents": 500,
+		"description": "Broken",
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": alice["id"].(string)}},
+		"cadence":     "daily",
+		"nextRunAt":   time.Now().Add(-time.Minute).UTC().Format(time.RFC3339),
 	}, aCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", tmpl, resp.StatusCode, http.StatusCreated)

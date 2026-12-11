@@ -29,8 +29,8 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 	other, otherCookie := registerUser(t, base, "other@test.dev", "passwordpassword", "Other")
 
 	resp, group := request(t, "POST", base+"/v1/groups", map[string]any{
-		"name":             "Private",
-		"default_currency": "EUR",
+		"name":            "Private",
+		"defaultCurrency": "EUR",
 	}, ownerCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", group, resp.StatusCode, http.StatusCreated)
@@ -60,14 +60,14 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 	secondUserID := secondUser["id"].(string)
 
 	resp, expense := request(t, "POST", base+"/v1/groups/"+groupID+"/expenses", map[string]any{
-		"description":  "Dinner",
-		"amount_cents": 2000,
-		"payer_id":     owner["id"],
-		"category_id":  categoryID,
-		"mode":         "equal",
+		"description": "Dinner",
+		"amountCents": 2000,
+		"payerId":     owner["id"],
+		"categoryId":  categoryID,
+		"mode":        "equal",
 		"splits": []map[string]any{
-			{"user_id": owner["id"]},
-			{"user_id": secondUserID},
+			{"userId": owner["id"]},
+			{"userId": secondUserID},
 		},
 	}, ownerCookie)
 	if resp.StatusCode != http.StatusCreated {
@@ -77,8 +77,8 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 
 	// Settled by second member; the API infers from_user from the session.
 	resp, settlement := request(t, "POST", base+"/v1/groups/"+groupID+"/settlements", map[string]any{
-		"to_user_id":   owner["id"],
-		"amount_cents": 500,
+		"toUserId":    owner["id"],
+		"amountCents": 500,
 	}, secondCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", settlement, resp.StatusCode, http.StatusCreated)
@@ -86,14 +86,14 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 	settlementID := settlement["id"].(string)
 
 	resp, recurring := request(t, "POST", base+"/v1/groups/"+groupID+"/recurring-expenses", map[string]any{
-		"description":  "Rent",
-		"amount_cents": 100,
-		"payer_id":     owner["id"],
-		"category_id":  categoryID,
-		"mode":         "equal",
-		"splits":       []map[string]any{{"user_id": owner["id"]}, {"user_id": secondUserID}},
-		"cadence":      "monthly",
-		"next_run_at":  "2030-01-01T12:00:00Z",
+		"description": "Rent",
+		"amountCents": 100,
+		"payerId":     owner["id"],
+		"categoryId":  categoryID,
+		"mode":        "equal",
+		"splits":      []map[string]any{{"userId": owner["id"]}, {"userId": secondUserID}},
+		"cadence":     "monthly",
+		"nextRunAt":   "2030-01-01T12:00:00Z",
 	}, ownerCookie)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", recurring, resp.StatusCode, http.StatusCreated)
@@ -130,16 +130,16 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 		{"patch_group", "PATCH", "/v1/groups/" + groupID, map[string]any{"name": "Hijacked"}},
 		{"delete_group", "DELETE", "/v1/groups/" + groupID, nil},
 		{"create_expense", "POST", "/v1/groups/" + groupID + "/expenses", map[string]any{
-			"description": "x", "amount_cents": 100, "payer_id": owner["id"], "category_id": categoryID,
-			"mode": "equal", "splits": []map[string]any{{"user_id": owner["id"]}},
+			"description": "x", "amountCents": 100, "payerId": owner["id"], "categoryId": categoryID,
+			"mode": "equal", "splits": []map[string]any{{"userId": owner["id"]}},
 		}},
 		{"create_settlement", "POST", "/v1/groups/" + groupID + "/settlements", map[string]any{
-			"to_user_id": secondUserID, "amount_cents": 100,
+			"toUserId": secondUserID, "amountCents": 100,
 		}},
 		{"create_recurring", "POST", "/v1/groups/" + groupID + "/recurring-expenses", map[string]any{
-			"description": "x", "amount_cents": 100, "payer_id": owner["id"], "category_id": categoryID,
-			"mode": "equal", "splits": []map[string]any{{"user_id": owner["id"]}},
-			"cadence": "monthly", "next_run_at": "2030-01-01T12:00:00Z",
+			"description": "x", "amountCents": 100, "payerId": owner["id"], "categoryId": categoryID,
+			"mode": "equal", "splits": []map[string]any{{"userId": owner["id"]}},
+			"cadence": "monthly", "nextRunAt": "2030-01-01T12:00:00Z",
 		}},
 		{"import_group_expenses_csv", "POST", "/v1/groups/" + groupID + "/imports/expenses", map[string]any{
 			"csv": "Date,Description,Category,Cost,Currency\n2026-06-01,x,,1.00,EUR\n",
@@ -152,7 +152,7 @@ func TestGroupAuthzNegativeMatrix(t *testing.T) {
 		{"restore_expense", "POST", "/v1/expenses/" + expenseID + "/restore", nil},
 		{"list_expense_revisions", "GET", "/v1/expenses/" + expenseID + "/revisions", nil},
 		{"get_settlement", "GET", "/v1/settlements/" + settlementID, nil},
-		{"update_settlement", "PATCH", "/v1/settlements/" + settlementID, map[string]any{"amount_cents": 9999}},
+		{"update_settlement", "PATCH", "/v1/settlements/" + settlementID, map[string]any{"amountCents": 9999}},
 		{"delete_settlement", "DELETE", "/v1/settlements/" + settlementID, nil},
 		{"restore_settlement", "POST", "/v1/settlements/" + settlementID + "/restore", nil},
 		{"delete_recurring", "DELETE", "/v1/recurring-expenses/" + recurringID, nil},

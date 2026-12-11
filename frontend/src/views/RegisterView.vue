@@ -21,7 +21,7 @@ async function onSubmit() {
   const res = await register({
     email: email.value,
     password: password.value,
-    display_name: displayName.value,
+    displayName: displayName.value,
   });
   submitting.value = false;
   if (!res.ok) {

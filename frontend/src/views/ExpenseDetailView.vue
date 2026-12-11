@@ -55,13 +55,13 @@ function money(cents: number) {
 
 const viewerId = computed(() => state.user?.id);
 const isMember = computed(() =>
-  (group.value?.members ?? []).some((m) => m.user_id === viewerId.value),
+  (group.value?.members ?? []).some((m) => m.userId === viewerId.value),
 );
-const isDeleted = computed(() => !!expense.value?.deleted_at);
+const isDeleted = computed(() => !!expense.value?.deletedAt);
 const canEdit = computed(() => isMember.value && !isDeleted.value);
 
 const currentCategory = computed(() =>
-  expense.value ? categoryByID.value.get(expense.value.category_id) : undefined,
+  expense.value ? categoryByID.value.get(expense.value.categoryId) : undefined,
 );
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -80,15 +80,15 @@ const expenseCadence = computed(() => {
   return recurring.value.find(
     (r) =>
       r.description === e.description &&
-      r.amount_cents === e.amount_cents &&
-      r.payer_id === e.payer_id &&
+      r.amountCents === e.amountCents &&
+      r.payerId === e.payerId &&
       r.currency === e.currency &&
-      r.category_id === e.category_id,
+      r.categoryId === e.categoryId,
   )?.cadence;
 });
 
 const deletedAtFmt = computed(() =>
-  expense.value?.deleted_at ? dateTimeFmt.format(new Date(expense.value.deleted_at)) : "",
+  expense.value?.deletedAt ? dateTimeFmt.format(new Date(expense.value.deletedAt)) : "",
 );
 
 // --- Edit form ---------------------------------------------------------------
@@ -107,12 +107,12 @@ const categoryDialog = useTemplateRef<HTMLDialogElement>("categoryDialog");
 
 const selectedCategory = computed(() => categoryByID.value.get(form.value.categoryId));
 const initialSplits = computed(
-  () => expense.value?.splits.map((s) => ({ user_id: s.user_id, share_cents: s.share_cents })) ?? [],
+  () => expense.value?.splits.map((s) => ({ userId: s.userId, shareCents: s.shareCents })) ?? [],
 );
-const weekStart = computed<0 | 1>(() => (state.user?.week_start === 0 ? 0 : 1));
+const weekStart = computed<0 | 1>(() => (state.user?.weekStart === 0 ? 0 : 1));
 
 function isNewGroupRow(i: number): boolean {
-  return i === 0 || categories.value[i - 1].group_label !== categories.value[i].group_label;
+  return i === 0 || categories.value[i - 1].groupLabel !== categories.value[i].groupLabel;
 }
 function pickCategory(c: Category) {
   form.value.categoryId = c.id;
@@ -154,32 +154,32 @@ async function onRestore() {
 // --- History rendering -------------------------------------------------------
 const fieldLabel: Record<string, string> = {
   description: "Description",
-  amount_cents: "Amount",
-  category_id: "Category",
-  payer_id: "Paid by",
+  amountCents: "Amount",
+  categoryId: "Category",
+  payerId: "Paid by",
   splits: "Splits",
-  incurred_at: "Date",
+  incurredAt: "Date",
   notes: "Notes",
 };
 function renderValue(field: string, value: string): string {
-  if (field === "amount_cents") {
+  if (field === "amountCents") {
     const n = Number(value);
     return Number.isFinite(n) ? money(n) : value;
   }
-  if (field === "category_id") return categoryByID.value.get(value)?.label ?? value;
-  if (field === "payer_id") return nameByID.value.get(value) ?? value;
+  if (field === "categoryId") return categoryByID.value.get(value)?.label ?? value;
+  if (field === "payerId") return nameByID.value.get(value) ?? value;
   if (field === "splits") {
     try {
-      const parsed = JSON.parse(value) as { user_id: string; share_cents: number }[];
+      const parsed = JSON.parse(value) as { userId: string; shareCents: number }[];
       if (!Array.isArray(parsed) || parsed.length === 0) return "-";
       return parsed
-        .map((s) => `${nameByID.value.get(s.user_id) ?? s.user_id}: ${money(s.share_cents)}`)
+        .map((s) => `${nameByID.value.get(s.userId) ?? s.userId}: ${money(s.shareCents)}`)
         .join(", ");
     } catch {
       return value;
     }
   }
-  if (field === "incurred_at") {
+  if (field === "incurredAt") {
     const d = new Date(value);
     return Number.isNaN(d.getTime()) ? value : dateFmt.format(d);
   }
@@ -199,11 +199,11 @@ async function reload() {
   revisions.value = revs;
   form.value = {
     description: e.description,
-    amountCents: e.amount_cents,
-    payerId: e.payer_id,
-    categoryId: e.category_id,
+    amountCents: e.amountCents,
+    payerId: e.payerId,
+    categoryId: e.categoryId,
     notes: e.notes ?? "",
-    incurredAt: new Date(e.incurred_at).toISOString().slice(0, 10),
+    incurredAt: new Date(e.incurredAt).toISOString().slice(0, 10),
   };
 }
 
@@ -228,7 +228,7 @@ onMounted(async () => {
     <div class="mb-6 flex items-center gap-3">
       <CategoryIcon
         :slug="currentCategory?.slug"
-        :group-label="currentCategory?.group_label"
+        :group-label="currentCategory?.groupLabel"
         :size="40"
       />
       <div>
@@ -240,16 +240,16 @@ onMounted(async () => {
           </span>
         </div>
         <p class="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-          <span>{{ dateFmt.format(new Date(expense.incurred_at)) }} · paid by</span>
+          <span>{{ dateFmt.format(new Date(expense.incurredAt)) }} · paid by</span>
           <MemberAvatar
-            :user-id="expense.payer_id"
-            :display-name="nameByID.get(expense.payer_id) ?? '?'"
-            :has-avatar="memberByID.get(expense.payer_id)?.has_avatar"
-            :avatar-updated-at="memberByID.get(expense.payer_id)?.avatar_updated_at"
+            :user-id="expense.payerId"
+            :display-name="nameByID.get(expense.payerId) ?? '?'"
+            :has-avatar="memberByID.get(expense.payerId)?.hasAvatar"
+            :avatar-updated-at="memberByID.get(expense.payerId)?.avatarUpdatedAt"
             :size="18"
           />
-          <span>{{ nameByID.get(expense.payer_id) ?? "?" }}</span>
-          <span>· {{ money(expense.amount_cents) }}</span>
+          <span>{{ nameByID.get(expense.payerId) ?? "?" }}</span>
+          <span>· {{ money(expense.amountCents) }}</span>
         </p>
       </div>
     </div>
@@ -269,7 +269,7 @@ onMounted(async () => {
           <button type="button" class="field-category-trigger" aria-label="Choose category" @click="categoryDialog?.showModal()">
             <CategoryIcon
               :slug="selectedCategory?.slug ?? currentCategory?.slug"
-              :group-label="selectedCategory?.group_label ?? currentCategory?.group_label"
+              :group-label="selectedCategory?.groupLabel ?? currentCategory?.groupLabel"
               :size="38"
             />
           </button>
@@ -293,7 +293,7 @@ onMounted(async () => {
         <label class="field-select-row">
           <span>Paid by</span>
           <select v-model="form.payerId" class="field-select">
-            <option v-for="m in group.members" :key="m.user_id" :value="m.user_id">{{ m.display_name }}</option>
+            <option v-for="m in group.members" :key="m.userId" :value="m.userId">{{ m.displayName }}</option>
           </select>
         </label>
 
@@ -322,18 +322,18 @@ onMounted(async () => {
     <section class="mb-4 rounded-md border border-border bg-card p-3">
       <h2 class="mb-3 font-medium">Splits</h2>
       <ul class="flex list-none flex-col gap-2 text-sm">
-        <li v-for="s in expense.splits" :key="s.user_id" class="flex items-center justify-between gap-2">
+        <li v-for="s in expense.splits" :key="s.userId" class="flex items-center justify-between gap-2">
           <span class="flex min-w-0 items-center gap-2">
             <MemberAvatar
-              :user-id="s.user_id"
-              :display-name="nameByID.get(s.user_id) ?? s.user_id"
-              :has-avatar="memberByID.get(s.user_id)?.has_avatar"
-              :avatar-updated-at="memberByID.get(s.user_id)?.avatar_updated_at"
+              :user-id="s.userId"
+              :display-name="nameByID.get(s.userId) ?? s.userId"
+              :has-avatar="memberByID.get(s.userId)?.hasAvatar"
+              :avatar-updated-at="memberByID.get(s.userId)?.avatarUpdatedAt"
               :size="18"
             />
-            <span class="truncate">{{ nameByID.get(s.user_id) ?? s.user_id }}</span>
+            <span class="truncate">{{ nameByID.get(s.userId) ?? s.userId }}</span>
           </span>
-          <span class="shrink-0 [font-family:var(--font-mono)]">{{ money(s.share_cents) }}</span>
+          <span class="shrink-0 [font-family:var(--font-mono)]">{{ money(s.shareCents) }}</span>
         </li>
       </ul>
     </section>
@@ -346,31 +346,31 @@ onMounted(async () => {
           <span class="font-medium">Created</span>
           <span class="flex items-center gap-1.5 text-xs text-muted-foreground">
             <MemberAvatar
-              :user-id="expense.created_by"
-              :display-name="nameByID.get(expense.created_by) ?? '?'"
-              :has-avatar="memberByID.get(expense.created_by)?.has_avatar"
-              :avatar-updated-at="memberByID.get(expense.created_by)?.avatar_updated_at"
+              :user-id="expense.createdBy"
+              :display-name="nameByID.get(expense.createdBy) ?? '?'"
+              :has-avatar="memberByID.get(expense.createdBy)?.hasAvatar"
+              :avatar-updated-at="memberByID.get(expense.createdBy)?.avatarUpdatedAt"
               :size="16"
             />
-            <span>{{ nameByID.get(expense.created_by) ?? "?" }} · {{ dateTimeFmt.format(new Date(expense.created_at)) }}</span>
+            <span>{{ nameByID.get(expense.createdBy) ?? "?" }} · {{ dateTimeFmt.format(new Date(expense.createdAt)) }}</span>
           </span>
         </li>
         <li v-for="r in revisions" :key="r.id" class="flex flex-col gap-1 border-t border-border py-2 first:border-t-0 first:pt-0 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-2">
           <span>
             <span class="font-medium">{{ fieldLabel[r.field] ?? r.field }}</span>:
-            <span class="text-muted-foreground line-through">{{ renderValue(r.field, r.old_value) }}</span>
+            <span class="text-muted-foreground line-through">{{ renderValue(r.field, r.oldValue) }}</span>
             <Icon name="arrow-right" :size="11" class="mx-1 align-middle text-muted-foreground" />
-            <span>{{ renderValue(r.field, r.new_value) }}</span>
+            <span>{{ renderValue(r.field, r.newValue) }}</span>
           </span>
           <span class="flex items-center gap-1.5 text-xs text-muted-foreground">
             <MemberAvatar
-              :user-id="r.edited_by"
-              :display-name="nameByID.get(r.edited_by) ?? '?'"
-              :has-avatar="memberByID.get(r.edited_by)?.has_avatar"
-              :avatar-updated-at="memberByID.get(r.edited_by)?.avatar_updated_at"
+              :user-id="r.editedBy"
+              :display-name="nameByID.get(r.editedBy) ?? '?'"
+              :has-avatar="memberByID.get(r.editedBy)?.hasAvatar"
+              :avatar-updated-at="memberByID.get(r.editedBy)?.avatarUpdatedAt"
               :size="16"
             />
-            <span>{{ nameByID.get(r.edited_by) ?? "?" }} · {{ dateTimeFmt.format(new Date(r.edited_at)) }}</span>
+            <span>{{ nameByID.get(r.editedBy) ?? "?" }} · {{ dateTimeFmt.format(new Date(r.editedAt)) }}</span>
           </span>
         </li>
       </ul>
@@ -430,10 +430,10 @@ onMounted(async () => {
         </div>
         <ul class="flex max-h-[60vh] list-none flex-col gap-0.5 overflow-auto">
           <template v-for="(c, i) in categories" :key="c.id">
-            <li v-if="isNewGroupRow(i)" class="field-category-group">{{ c.group_label }}</li>
+            <li v-if="isNewGroupRow(i)" class="field-category-group">{{ c.groupLabel }}</li>
             <li>
               <button type="button" class="field-category-option" @click="pickCategory(c)">
-                <CategoryIcon :slug="c.slug" :group-label="c.group_label" :size="28" />
+                <CategoryIcon :slug="c.slug" :group-label="c.groupLabel" :size="28" />
                 <span>{{ c.label }}</span>
               </button>
             </li>

@@ -18,7 +18,7 @@ const total = ref(0);
 const okMsg = ref<string | null>(null);
 const errMsg = ref<string | null>(null);
 
-const form = ref({ email: "", display_name: "", role: "user" as "user" | "admin" });
+const form = ref({ email: "", displayName: "", role: "user" as "user" | "admin" });
 
 function fmtDate(s: string) {
   return new Date(s).toISOString().slice(0, 10);
@@ -36,7 +36,7 @@ async function onCreate() {
   const res = await createUser(form.value);
   if (res.ok) {
     okMsg.value = "User created.";
-    form.value = { email: "", display_name: "", role: "user" };
+    form.value = { email: "", displayName: "", role: "user" };
     await load();
   } else {
     errMsg.value =
@@ -66,7 +66,7 @@ onMounted(load);
           <span class="field-label" data-required>Email</span>
         </label>
         <label class="field">
-          <input v-model="form.display_name" required maxlength="80" autocomplete="off" class="field-input" placeholder=" " />
+          <input v-model="form.displayName" required maxlength="80" autocomplete="off" class="field-input" placeholder=" " />
           <span class="field-label" data-required>Display name</span>
         </label>
         <label class="field-select-row">
@@ -95,17 +95,17 @@ onMounted(load);
             :to="`/admin/users/${u.id}`"
             class="flex items-center gap-3 rounded-md border border-border bg-card p-3 transition-colors hover:bg-hover-surface"
           >
-            <MemberAvatar :user-id="u.id" :display-name="u.display_name" :has-avatar="u.has_avatar" :size="32" />
+            <MemberAvatar :user-id="u.id" :display-name="u.displayName" :has-avatar="u.hasAvatar" :size="32" />
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-baseline gap-2">
-                <span class="truncate font-medium">{{ u.display_name }}</span>
+                <span class="truncate font-medium">{{ u.displayName }}</span>
                 <span v-if="u.id === myId" class="text-xs text-muted-foreground">(you)</span>
               </div>
               <div class="truncate text-xs text-muted-foreground">{{ u.email ?? "(email scrubbed)" }}</div>
               <div class="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <span class="rounded-sm bg-muted px-1.5 py-px">{{ u.role }}</span>
-                <span>created {{ fmtDate(u.created_at) }}</span>
-                <span v-if="u.deleted_at" class="text-destructive">deleted {{ fmtDate(u.deleted_at) }}</span>
+                <span>created {{ fmtDate(u.createdAt) }}</span>
+                <span v-if="u.deletedAt" class="text-destructive">deleted {{ fmtDate(u.deletedAt) }}</span>
               </div>
             </div>
             <span class="ml-auto text-muted-foreground" aria-hidden="true">›</span>

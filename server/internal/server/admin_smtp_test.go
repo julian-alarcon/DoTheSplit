@@ -40,7 +40,7 @@ func TestAdminSmtpTestEndpoints(t *testing.T) {
 	smtpSrv := startFakeSMTP(t)
 	putSMTP(t, base, admin, map[string]any{
 		"host": smtpSrv.Host, "port": smtpSrv.Port,
-		"from_address": "noreply@example.test", "tls_mode": "none",
+		"fromAddress": "noreply@example.test", "tlsMode": "none",
 	})
 
 	// Authz: a regular user is forbidden, anonymous is unauthorized.
@@ -104,7 +104,7 @@ func TestAdminSmtpTestEndpoints(t *testing.T) {
 	// Unreachable host: both report failure with a short code.
 	putSMTP(t, base, admin, map[string]any{
 		"host": "127.0.0.1", "port": closedPort(t),
-		"from_address": "noreply@example.test", "tls_mode": "none",
+		"fromAddress": "noreply@example.test", "tlsMode": "none",
 	})
 	resp, out = request(t, "POST", base+"/v1/admin/smtp/test", nil, admin)
 	if resp.StatusCode != http.StatusOK {
@@ -147,23 +147,23 @@ func TestAdminGetUserDetail(t *testing.T) {
 	if out["email"] != "bob@test.dev" {
 		t.Fatalf(`out["email"] = %v, want %v`, out["email"], "bob@test.dev")
 	}
-	if out["display_name"] != "Bob" {
-		t.Fatalf(`out["display_name"] = %v, want %v`, out["display_name"], "Bob")
+	if out["displayName"] != "Bob" {
+		t.Fatalf(`out["displayName"] = %v, want %v`, out["displayName"], "Bob")
 	}
 	if out["role"] != "user" {
 		t.Fatalf(`out["role"] = %v, want %v`, out["role"], "user")
 	}
-	if out["has_avatar"] != false {
-		t.Fatalf(`out["has_avatar"] = %v, want %v`, out["has_avatar"], false)
+	if out["hasAvatar"] != false {
+		t.Fatalf(`out["hasAvatar"] = %v, want %v`, out["hasAvatar"], false)
 	}
-	if got, ok := out["week_start"].(float64); !ok || got != 1 {
-		t.Fatalf(`out["week_start"] = %v, want %v`, out["week_start"], 1)
+	if got, ok := out["weekStart"].(float64); !ok || got != 1 {
+		t.Fatalf(`out["weekStart"] = %v, want %v`, out["weekStart"], 1)
 	}
-	if got, _ := out["created_at"].(string); got == "" {
-		t.Fatalf(`out["created_at"] = %v, want a non-empty string`, out["created_at"])
+	if got, _ := out["createdAt"].(string); got == "" {
+		t.Fatalf(`out["createdAt"] = %v, want a non-empty string`, out["createdAt"])
 	}
-	if out["deleted_at"] != nil {
-		t.Fatalf(`out["deleted_at"] = %v, want nil`, out["deleted_at"])
+	if out["deletedAt"] != nil {
+		t.Fatalf(`out["deletedAt"] = %v, want nil`, out["deletedAt"])
 	}
 	for _, k := range []string{"password", "password_hash", "email_hash", "email_encrypted"} {
 		if _, ok := out[k]; ok {
@@ -211,11 +211,11 @@ func TestAdminGetSmtp(t *testing.T) {
 	const secret = "sup3r-s3cret-smtp-pass"
 	put := putSMTP(t, base, admin, map[string]any{
 		"host": "mail.example.test", "port": 587, "username": "mailer",
-		"from_address": "noreply@example.test", "tls_mode": "none",
-		"smtp_password": secret, "allow_plaintext_credentials": true,
+		"fromAddress": "noreply@example.test", "tlsMode": "none",
+		"smtpPassword": secret, "allowPlaintextCredentials": true,
 	})
-	if put["password_set"] != true {
-		t.Fatalf(`put["password_set"] = %v, want %v`, put["password_set"], true)
+	if put["passwordSet"] != true {
+		t.Fatalf(`put["passwordSet"] = %v, want %v`, put["passwordSet"], true)
 	}
 
 	resp, raw := rawRequest(t, "GET", base+"/v1/admin/smtp", nil, admin)
@@ -225,8 +225,8 @@ func TestAdminGetSmtp(t *testing.T) {
 	if strings.Contains(string(raw), secret) {
 		t.Fatalf("SMTP password must never be returned: string(raw) = %q, want it not to contain %v", string(raw), secret)
 	}
-	if strings.Contains(string(raw), "smtp_password") {
-		t.Fatalf(`strings.Contains(string(raw), "smtp_password") = true, want false`)
+	if strings.Contains(string(raw), "smtpPassword") {
+		t.Fatalf(`strings.Contains(string(raw), "smtpPassword") = true, want false`)
 	}
 
 	resp, out = request(t, "GET", base+"/v1/admin/smtp", nil, admin)
@@ -242,20 +242,20 @@ func TestAdminGetSmtp(t *testing.T) {
 	if out["username"] != "mailer" {
 		t.Fatalf(`out["username"] = %v, want %v`, out["username"], "mailer")
 	}
-	if out["from_address"] != "noreply@example.test" {
-		t.Fatalf(`out["from_address"] = %v, want %v`, out["from_address"], "noreply@example.test")
+	if out["fromAddress"] != "noreply@example.test" {
+		t.Fatalf(`out["fromAddress"] = %v, want %v`, out["fromAddress"], "noreply@example.test")
 	}
-	if out["tls_mode"] != "none" {
-		t.Fatalf(`out["tls_mode"] = %v, want %v`, out["tls_mode"], "none")
+	if out["tlsMode"] != "none" {
+		t.Fatalf(`out["tlsMode"] = %v, want %v`, out["tlsMode"], "none")
 	}
-	if out["password_set"] != true {
-		t.Fatalf(`out["password_set"] = %v, want %v`, out["password_set"], true)
+	if out["passwordSet"] != true {
+		t.Fatalf(`out["passwordSet"] = %v, want %v`, out["passwordSet"], true)
 	}
-	if !reflect.DeepEqual(out["updated_by"], adminUser["id"]) {
-		t.Fatalf(`out["updated_by"] = %v, want %v`, out["updated_by"], adminUser["id"])
+	if !reflect.DeepEqual(out["updatedBy"], adminUser["id"]) {
+		t.Fatalf(`out["updatedBy"] = %v, want %v`, out["updatedBy"], adminUser["id"])
 	}
-	if got, _ := out["updated_at"].(string); got == "" {
-		t.Fatalf(`out["updated_at"] = %v, want a non-empty string`, out["updated_at"])
+	if got, _ := out["updatedAt"].(string); got == "" {
+		t.Fatalf(`out["updatedAt"] = %v, want a non-empty string`, out["updatedAt"])
 	}
 	if _, ok := out["password"]; ok {
 		t.Fatalf("out = %v, want it not to contain %v", out, "password")
@@ -264,11 +264,11 @@ func TestAdminGetSmtp(t *testing.T) {
 	// A null smtp_password keeps the stored one; still never echoed.
 	put = putSMTP(t, base, admin, map[string]any{
 		"host": "mail.example.test", "port": 2525, "username": "mailer",
-		"from_address": "noreply@example.test", "tls_mode": "none",
-		"smtp_password": nil, "allow_plaintext_credentials": true,
+		"fromAddress": "noreply@example.test", "tlsMode": "none",
+		"smtpPassword": nil, "allowPlaintextCredentials": true,
 	})
-	if put["password_set"] != true {
-		t.Fatalf(`put["password_set"] = %v, want %v`, put["password_set"], true)
+	if put["passwordSet"] != true {
+		t.Fatalf(`put["passwordSet"] = %v, want %v`, put["passwordSet"], true)
 	}
 	if got, ok := put["port"].(float64); !ok || got != 2525 {
 		t.Fatalf(`put["port"] = %v, want %v`, put["port"], 2525)

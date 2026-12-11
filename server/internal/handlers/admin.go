@@ -53,7 +53,7 @@ func parsePagination(r *http.Request) (int, int) {
 
 func (s *Server) AdminListUsers(w http.ResponseWriter, r *http.Request) {
 	limit, offset := parsePagination(r)
-	includeDeleted := r.URL.Query().Get("include_deleted") == "true"
+	includeDeleted := r.URL.Query().Get("includeDeleted") == "true"
 	rows, total, err := s.Admin.ListUsers(r.Context(), limit, offset, includeDeleted)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal", "list users failed")
@@ -100,11 +100,11 @@ func (s *Server) AdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "bad_request", "invalid id")
 		return
 	}
-	var req apigen.StepUpRequest
-	if !bindStrictJSON(w, r, &req) {
+	password, ok := stepUpPassword(w, r)
+	if !ok {
 		return
 	}
-	if !s.stepUp(w, r, actor.ID, req.Password, "admin_delete_user", &id, nil) {
+	if !s.stepUp(w, r, actor.ID, password, "admin_delete_user", &id, nil) {
 		return
 	}
 	if err := s.Admin.DeleteUser(r.Context(), actor.ID, id, s.clientIP(r), r.UserAgent()); err != nil {
@@ -237,11 +237,11 @@ func (s *Server) AdminDeleteGroup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "bad_request", "invalid id")
 		return
 	}
-	var req apigen.StepUpRequest
-	if !bindStrictJSON(w, r, &req) {
+	password, ok := stepUpPassword(w, r)
+	if !ok {
 		return
 	}
-	if !s.stepUp(w, r, actor.ID, req.Password, "admin_delete_group", nil, &id) {
+	if !s.stepUp(w, r, actor.ID, password, "admin_delete_group", nil, &id) {
 		return
 	}
 	if err := s.Admin.DeleteGroup(r.Context(), actor.ID, id, s.clientIP(r), r.UserAgent()); err != nil {
@@ -512,6 +512,8 @@ func toAPIAuditEntry(e repo.AuditEntry) apigen.AdminAuditEntry {
 		var m map[string]any
 		_ = jsonv2.Unmarshal(e.Metadata, &m)
 		if m != nil {
+			// Stored keys are snake_case; the wire format is camelCase.
+			m = camelKeys(m).(map[string]any)
 			out.Metadata = &m
 		}
 	}

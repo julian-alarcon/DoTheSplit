@@ -10,7 +10,7 @@ export const COMMON_CURRENCIES = [
 
 // Single source of truth for money formatting. `narrowSymbol` is load-bearing
 // (CLAUDE.md): it keeps "$5.00" instead of "US$5.00" and matches the symbol
-// the rest of the UI uses. Pass the group's default_currency, or an expense's
+// the rest of the UI uses. Pass the group's defaultCurrency, or an expense's
 // own currency for per-row display. `undefined` locale follows the runtime.
 export function moneyFormatter(currency: string): Intl.NumberFormat {
   return new Intl.NumberFormat(undefined, {

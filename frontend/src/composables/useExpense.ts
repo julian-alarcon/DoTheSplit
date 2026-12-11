@@ -40,13 +40,13 @@ export async function updateExpense(
 ): Promise<{ ok: boolean }> {
   const body: components["schemas"]["UpdateExpenseRequest"] = {
     description: input.description,
-    amount_cents: input.amountCents,
-    payer_id: input.payerId,
+    amountCents: input.amountCents,
+    payerId: input.payerId,
   };
-  if (input.categoryId) body.category_id = input.categoryId;
+  if (input.categoryId) body.categoryId = input.categoryId;
   body.notes = input.notes ?? "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(input.incurredAt)) {
-    body.incurred_at = `${input.incurredAt}T12:00:00Z`;
+    body.incurredAt = `${input.incurredAt}T12:00:00Z`;
   }
   // mode + splits must be sent together; only when the editor was touched.
   if (input.split) {

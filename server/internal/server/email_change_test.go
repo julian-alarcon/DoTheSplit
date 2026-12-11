@@ -34,7 +34,7 @@ func loginWithRefresh(t *testing.T, base, email, pw string) (*http.Cookie, *http
 	if rc == nil {
 		t.Fatalf("rc = nil, want non-nil")
 	}
-	return bearerCred(out["access_token"].(string)), rc
+	return bearerCred(out["accessToken"].(string)), rc
 }
 
 // TestEmailChangeHappyPath covers request + confirm: the email swaps, the old
@@ -50,7 +50,7 @@ func TestEmailChangeHappyPath(t *testing.T) {
 	bearer, oldRefresh := loginWithRefresh(t, base, "alice@test.dev", "passwordpassword")
 
 	resp, out := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
-		"new_email": "alice.new@test.dev", "password": "passwordpassword",
+		"newEmail": "alice.new@test.dev", "password": "passwordpassword",
 	}, bearer)
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusAccepted)
@@ -121,7 +121,7 @@ func TestEmailChangeRequestErrors(t *testing.T) {
 	configureSMTP(t, ts)
 
 	resp, out := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
-		"new_email": "alice.new@test.dev", "password": "WRONG",
+		"newEmail": "alice.new@test.dev", "password": "WRONG",
 	}, alice)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusUnauthorized)
@@ -131,7 +131,7 @@ func TestEmailChangeRequestErrors(t *testing.T) {
 	}
 
 	resp, out = request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
-		"new_email": "admin@test.dev", "password": "passwordpassword",
+		"newEmail": "admin@test.dev", "password": "passwordpassword",
 	}, alice)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusConflict)
@@ -141,7 +141,7 @@ func TestEmailChangeRequestErrors(t *testing.T) {
 	}
 
 	resp, _ = request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
-		"new_email": "alice.new@test.dev", "password": "passwordpassword",
+		"newEmail": "alice.new@test.dev", "password": "passwordpassword",
 	}, nil)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusUnauthorized)
@@ -167,7 +167,7 @@ func TestEmailChangeConfirmErrors(t *testing.T) {
 	configureSMTP(t, ts)
 
 	resp, _ := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
-		"new_email": "alice.new@test.dev", "password": "passwordpassword",
+		"newEmail": "alice.new@test.dev", "password": "passwordpassword",
 	}, alice)
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusAccepted)
@@ -219,7 +219,7 @@ func TestEmailChangeConfirmRace(t *testing.T) {
 	configureSMTP(t, ts)
 
 	resp, _ := request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
-		"new_email": "shared@test.dev", "password": "passwordpassword",
+		"newEmail": "shared@test.dev", "password": "passwordpassword",
 	}, alice)
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusAccepted)
@@ -227,7 +227,7 @@ func TestEmailChangeConfirmRace(t *testing.T) {
 	pinChangeEmailCode(t, ts, "121212")
 
 	resp, _ = request(t, "POST", base+"/v1/me/email/change-request", map[string]any{
-		"new_email": "shared@test.dev", "password": "passwordpassword",
+		"newEmail": "shared@test.dev", "password": "passwordpassword",
 	}, bob)
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("resp.StatusCode = %v, want %v", resp.StatusCode, http.StatusAccepted)
@@ -259,7 +259,7 @@ func TestResendVerification(t *testing.T) {
 	registerUser(t, base, "admin@test.dev", "passwordpassword", "Admin")
 	configureSMTP(t, ts)
 	resp, out := request(t, "POST", base+"/v1/auth/register", map[string]any{
-		"email": "dan@test.dev", "password": "passwordpassword", "display_name": "Dan",
+		"email": "dan@test.dev", "password": "passwordpassword", "displayName": "Dan",
 	}, nil)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("%+v: resp.StatusCode = %v, want %v", out, resp.StatusCode, http.StatusCreated)

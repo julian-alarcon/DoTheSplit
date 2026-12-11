@@ -49,7 +49,7 @@ func TestAdminBootstrapRace(t *testing.T) {
 	var wg sync.WaitGroup
 	statuses := make([]int, N)
 	wg.Add(N)
-	for i := 0; i < N; i++ {
+	for i := range N {
 		go func(idx int) {
 			defer wg.Done()
 			resp, _ := request(t, "POST", base+"/v1/setup/admin", map[string]any{

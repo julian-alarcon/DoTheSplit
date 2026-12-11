@@ -154,11 +154,11 @@ func (s *MeService) SetAvatarFromBase64(ctx context.Context, userID uuid.UUID, b
 	// destination canvas. Equivalent to nearest-neighbour upscaling; every
 	// output pixel is a direct copy of one source pixel, no blending.
 	big := image.NewRGBA(image.Rect(0, 0, AvatarRenderSize, AvatarRenderSize))
-	for sy := 0; sy < AvatarClientSize; sy++ {
-		for sx := 0; sx < AvatarClientSize; sx++ {
+	for sy := range AvatarClientSize {
+		for sx := range AvatarClientSize {
 			c := img.At(b.Min.X+sx, b.Min.Y+sy)
-			for dy := 0; dy < AvatarUpscaleFactor; dy++ {
-				for dx := 0; dx < AvatarUpscaleFactor; dx++ {
+			for dy := range AvatarUpscaleFactor {
+				for dx := range AvatarUpscaleFactor {
 					big.Set(sx*AvatarUpscaleFactor+dx, sy*AvatarUpscaleFactor+dy, c)
 				}
 			}

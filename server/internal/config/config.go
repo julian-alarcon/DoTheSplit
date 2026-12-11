@@ -243,7 +243,7 @@ func decodeKey(s, name string) ([]byte, error) {
 // "empty list" identically.
 func splitList(s string) []string {
 	var out []string
-	for _, p := range strings.Split(s, ",") {
+	for p := range strings.SplitSeq(s, ",") {
 		p = strings.TrimSpace(p)
 		if p != "" {
 			out = append(out, p)

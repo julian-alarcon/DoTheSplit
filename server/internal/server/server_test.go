@@ -1057,7 +1057,7 @@ func TestTransactionFeed(t *testing.T) {
 	totalCount := expenseCount + settlementCount
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	expIdx, setIdx := 0, 0
-	for i := 0; i < totalCount; i++ {
+	for i := range totalCount {
 		at := t0.Add(time.Duration(i) * time.Minute)
 		atStr := at.Format(time.RFC3339Nano)
 		if (i%4 == 3) && setIdx < settlementCount {

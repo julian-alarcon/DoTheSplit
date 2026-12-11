@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -70,8 +71,8 @@ func (tp *TrustedProxies) ClientIP(r *http.Request) string {
 		return remote
 	}
 	parts := strings.Split(xff, ",")
-	for i := len(parts) - 1; i >= 0; i-- {
-		hop := strings.TrimSpace(parts[i])
+	for _, part := range slices.Backward(parts) {
+		hop := strings.TrimSpace(part)
 		ip := net.ParseIP(hop)
 		if ip == nil {
 			continue

@@ -20,7 +20,7 @@ func TestRateLimitIgnoresForgedXFF(t *testing.T) {
 	base := ts.srv.URL
 
 	var got429 bool
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		req, err := http.NewRequest(http.MethodPost, base+"/v1/auth/token",
 			strings.NewReader(`{"email":"nobody@test.dev","password":"wrongpassword"}`))
 		require.NoError(t, err)

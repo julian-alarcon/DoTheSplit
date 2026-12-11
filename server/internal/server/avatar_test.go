@@ -106,8 +106,8 @@ func TestAvatarUploadRejectsWrongDimensions(t *testing.T) {
 
 	// 16x16 PNG instead of the required 8x8.
 	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
-	for y := 0; y < 16; y++ {
-		for x := 0; x < 16; x++ {
+	for y := range 16 {
+		for x := range 16 {
 			img.Set(x, y, color.RGBA{R: 0, G: 200, B: 0, A: 255})
 		}
 	}
@@ -125,8 +125,8 @@ func TestAvatarUploadRejectsWrongDimensions(t *testing.T) {
 func makeAvatarPNG(t *testing.T, c color.RGBA) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, service.AvatarClientSize, service.AvatarClientSize))
-	for y := 0; y < service.AvatarClientSize; y++ {
-		for x := 0; x < service.AvatarClientSize; x++ {
+	for y := range service.AvatarClientSize {
+		for x := range service.AvatarClientSize {
 			img.Set(x, y, c)
 		}
 	}

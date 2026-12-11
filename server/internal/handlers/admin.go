@@ -509,7 +509,7 @@ func toAPIAuditEntry(e repo.AuditEntry) apigen.AdminAuditEntry {
 		CreatedAt:     e.CreatedAt,
 	}
 	if len(e.Metadata) > 0 {
-		var m map[string]interface{}
+		var m map[string]any
 		_ = json.Unmarshal(e.Metadata, &m)
 		if m != nil {
 			out.Metadata = &m

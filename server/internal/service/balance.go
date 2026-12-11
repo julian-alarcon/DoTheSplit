@@ -78,10 +78,7 @@ func Simplify(nets []repo.NetBalance) []SimplifiedDebt {
 	var out []SimplifiedDebt
 	i, j := 0, 0
 	for i < len(creditors) && j < len(debtors) {
-		amt := creditors[i].amt
-		if debtors[j].amt < amt {
-			amt = debtors[j].amt
-		}
+		amt := min(debtors[j].amt, creditors[i].amt)
 		if amt > 0 {
 			out = append(out, SimplifiedDebt{
 				FromUserID:  debtors[j].id,

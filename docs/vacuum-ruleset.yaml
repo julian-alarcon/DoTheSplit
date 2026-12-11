@@ -24,5 +24,8 @@ rules:
   # runtime by the request validator); these also flag response fields.
   owasp-string-limit: warn
   owasp-integer-limit: warn
-  owasp-integer-format: warn
+
+  # Clean across the spec; errors so they stay that way.
+  owasp-integer-format: error
+  oas3-parameter-description: error
   owasp-array-limit: warn

@@ -1,0 +1,48 @@
+name: ghcr cleanup
+run-name: ghcr cleanup · ${{ github.event_name }}
+
+# Dry run unless the repository variable GHCR_CLEANUP_LIVE is `true`; a manual
+# run picks with the `dry-run` input.
+
+on:
+  workflow_run:
+    workflows: [publish]
+    types: [completed]
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only list what would be deleted
+        type: boolean
+        default: true
+
+concurrency:
+  group: ghcr-cleanup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: cleanup
+    runs-on: ubuntu-26.04
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    permissions:
+      # Also needs the Admin role on the package (Manage Actions access).
+      packages: write
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: dothesplit
+          use-regex: true
+          exclude-tags: '^(latest|dev|main|\d+(\.\d+){0,2})$'
+          delete-tags: '^sha-[0-9a-f]+$'
+          keep-n-tagged: 10
+          delete-untagged: true
+          delete-ghost-images: true
+          delete-partial-images: true
+          delete-orphaned-images: true
+          validate: true
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || github.event_name != 'workflow_dispatch' && vars.GHCR_CLEANUP_LIVE != 'true' }}

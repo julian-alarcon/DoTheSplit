@@ -178,7 +178,7 @@ Linting also gates CI on every PR: `make lint` runs golangci-lint (Go, pinned in
 - `make up` - Postgres stack, but stamps `BUILD_COMMIT` (git short SHA) and `BUILD_VERSION` (from `frontend/package.json`) into the image so `/healthz` and the page footer self-identify.
 - Local non-Docker dev: `make dev-api` (Go server on `:8080`) + `make dev-frontend` (Vite dev server on `:4321`, proxying `/v1` to `:8080`).
 - `make build` builds the SPA, copies it into the embed dir, then builds the Go binary. After any change that affects the API contract: `make gen`, then rebuild the `dothesplit` image (a frontend-only change still means rebuilding it, since the SPA is embedded).
-- Production: pull pinned images from GHCR (`ghcr.io/julian-alarcon/dothesplit:X.Y.Z` - one image). Don't build from `main` on the deployment host: releases are published by CI and tagged via release-please from conventional-commit titles. The `:dev` tag tracks `main` for staging.
+- Production: pull pinned images from GHCR (`ghcr.io/julian-alarcon/dothesplit:X.Y.Z` - one image). Don't build from `main` on the deployment host: releases are published by CI and tagged via release-please from conventional-commit titles. The `:dev` tag tracks `main` for staging. Registry retention ([ghcr-cleanup.yml](.github/workflows/ghcr-cleanup.yml)): release images are kept forever, `sha-*` builds of `main` only the newest 10.
 
 ## Scope boundaries (don't build these without asking)
 

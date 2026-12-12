@@ -33,7 +33,7 @@ Don't change generated files by hand - re-run `make gen` instead. That includes 
 
 ### OpenAPI conventions we enforce
 
-- **Spec version**: `3.0.3`. We'd use 3.1 but `oapi-codegen` doesn't fully support it yet - keep it on 3.0.3 until that changes.
+- **Spec version**: `3.1.2` (JSON Schema 2020-12). Nullable is `type: [T, "null"]`, never `nullable: true`; to annotate a `$ref` (e.g. a `description`) keep the one-item `allOf` wrapper, since libopenapi-validator's strict mode ignores `$ref` siblings; raw bodies (PNG, CSV, SSE) are a plain `type: string`. oapi-codegen (v2.8+), libopenapi and openapi-typescript all read 3.1. Stay off 3.2 until there's a need for its features.
 - **API versioning**: all business endpoints live under `/v1/…`. Health probes (`/healthz`, `/readyz`) are _not_ versioned. Breaking changes cut a new `/v2`, run both mounts in parallel during migration, then retire `/v1` when clients are gone.
 - **Wire format is camelCase**: JSON properties and query parameters (`amountCents`, `?groupId=`); enum values and error codes stay snake_case (`email_taken`). The DB and stored JSON (realtime pg_notify payload, audit metadata, notification prefs, revision `field`) keep snake_case; handlers map them at the boundary. (The 2026 snake to camel switch was a one-off in-place `/v1` break, before any external client existed.)
 - **No bodies on DELETE**: step-up DELETEs (`deleteMe`, `adminDeleteUser`, `adminDeleteGroup`) take the password in the `X-Step-Up-Password` header as base64 of the UTF-8 password (header values are Latin-1). The SPA builds it with `stepUpHeader` ([step-up.ts](frontend/src/lib/api/step-up.ts)).

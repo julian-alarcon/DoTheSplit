@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.2
 info:
   title: DoTheSplit API
   version: 1.0.0
@@ -620,7 +620,7 @@ paths:
           description: PNG bytes
           content:
             image/png:
-              schema: { type: string, format: binary }
+              schema: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -741,7 +741,6 @@ paths:
             text/csv:
               schema:
                 type: string
-                format: binary
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1202,7 +1201,6 @@ paths:
             text/event-stream:
               schema:
                 type: string
-                format: binary
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1995,10 +1993,10 @@ components:
       properties:
         id: { type: string, format: uuid, description: Activity event id. }
         groupId: { type: string, format: uuid }
-        actorId: { type: string, format: uuid, nullable: true }
+        actorId: { type: [string, "null"], format: uuid }
         action: { type: string, description: "Activity action, e.g. `expense.created`." }
-        expenseId: { type: string, format: uuid, nullable: true }
-        settlementId: { type: string, format: uuid, nullable: true }
+        expenseId: { type: [string, "null"], format: uuid }
+        settlementId: { type: [string, "null"], format: uuid }
         createdAt: { type: string, format: date-time }
 
     Error:
@@ -2037,9 +2035,8 @@ components:
           readOnly: true
           description: True when the user has the admin role. Read-only; promotion only happens via the bootstrap path or an admin endpoint.
         emailVerifiedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: When the email address was confirmed. Null until the user verifies, or set automatically at registration when SMTP is unconfigured.
 
     UpdateMeRequest:
@@ -2371,9 +2368,8 @@ components:
           minLength: 3
           maxLength: 3
         defaultSplit:
-          type: array
+          type: [array, "null"]
           maxItems: 2
-          nullable: true
           description: |
             Set the default 2-member split. Pass an empty array (or null) to clear it.
             Only valid when the group has exactly 2 members.
@@ -2540,9 +2536,8 @@ components:
         categoryId: { type: string, format: uuid }
         notes: { type: string }
         deletedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: When the expense was soft-deleted; null/absent when active.
         splits:
           type: array
@@ -2915,9 +2910,8 @@ components:
         settledAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         deletedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: When the settlement was soft-deleted; null/absent when active.
 
     TransactionItem:
@@ -3184,10 +3178,9 @@ components:
       properties:
         id: { type: string, format: uuid }
         email:
-          type: string
+          type: [string, "null"]
           format: email
           maxLength: 254
-          nullable: true
           description: Decrypted email. Null for soft-deleted users (their encrypted email is scrambled at delete time).
         displayName: { type: string }
         role:
@@ -3288,8 +3281,7 @@ components:
         host: { type: string }
         port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
         username:
-          type: string
-          nullable: true
+          type: [string, "null"]
         fromAddress: { type: string, format: email, maxLength: 254 }
         tlsMode: { $ref: "#/components/schemas/SmtpTlsMode" }
         passwordSet:
@@ -3297,9 +3289,8 @@ components:
           description: True when an encrypted password is stored. The cleartext is never returned.
         updatedAt: { type: string, format: date-time }
         updatedBy:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
 
     SmtpConfigUpdateRequest:
       type: object
@@ -3309,15 +3300,13 @@ components:
         host: { type: string, minLength: 1, maxLength: 253 }
         port: { type: integer, format: int32, minimum: 1, maximum: 65535 }
         username:
-          type: string
+          type: [string, "null"]
           maxLength: 254
-          nullable: true
         fromAddress: { type: string, format: email, maxLength: 254 }
         tlsMode: { $ref: "#/components/schemas/SmtpTlsMode" }
         smtpPassword:
-          type: string
+          type: [string, "null"]
           maxLength: 256
-          nullable: true
           description: SMTP password. Pass null to leave the existing one untouched; pass empty string to clear it; pass a non-empty value to set a new one.
         allowPlaintextCredentials:
           type: boolean
@@ -3358,8 +3347,7 @@ components:
           description: Email template key (e.g. "verify_email", "password_reset").
         attempts: { type: integer, format: int32 }
         lastError:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Last SMTP or encoding error, truncated to 500 characters.
         createdAt: { type: string, format: date-time }
 
@@ -3393,25 +3381,20 @@ components:
         id: { type: string, format: uuid }
         actorUserId: { type: string, format: uuid }
         targetUserId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
         targetGroupId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
         action: { type: string }
         ip:
-          type: string
-          nullable: true
+          type: [string, "null"]
         userAgent:
-          type: string
-          nullable: true
+          type: [string, "null"]
         success: { type: boolean }
         metadata:
-          type: object
+          type: [object, "null"]
           additionalProperties: true
-          nullable: true
         createdAt: { type: string, format: date-time }
 
     AdminAuditListResponse:

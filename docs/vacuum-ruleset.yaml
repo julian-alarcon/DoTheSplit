@@ -19,6 +19,10 @@ rules:
   owasp-string-restricted: off
   # HTTP-only LAN deployment; TLS terminates at the reverse proxy when used.
   owasp-security-hosts-https-oas3: off
+  # 3.1 allows `$ref` with a sibling `description`, but libopenapi-validator's
+  # strict mode (the contract tests) then sees an empty schema. Keep the
+  # one-item `allOf` wrappers.
+  no-unnecessary-combinator: off
 
   # Request-side bounds are enforced by TestOpenAPIRequestBounds (and at
   # runtime by the request validator); these also flag response fields.

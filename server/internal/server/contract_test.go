@@ -66,7 +66,7 @@ func TestOpenAPISpecValid(t *testing.T) {
 		t.Fatalf("load spec: %v", err)
 	}
 	if ok, errs := v.ValidateDocument(); !ok {
-		t.Fatalf("docs/openapi.yaml is not a valid OpenAPI 3.0.3 document:\n%s", formatContractErrors(errs))
+		t.Fatalf("docs/openapi.yaml is not a valid OpenAPI 3.1 document:\n%s", formatContractErrors(errs))
 	}
 }
 

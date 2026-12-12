@@ -3,5 +3,5 @@
 # (see the "go toolchain", "node" and "golangci-lint" groups in renovate.json).
 [tools]
 go = "1.27.5"
-node = "26.14.0"
+node = "26.15.0"
 "aqua:golangci/golangci-lint" = "2.15.0"

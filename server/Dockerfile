@@ -40,7 +40,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
 RUN mkdir -p /data
 
 # --- Stage 3: distroless runtime --------------------------------------------
-FROM gcr.io/distroless/static-debian13:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/server /dothesplit
 COPY server/migrations /migrations
 # nonroot in distroless is uid:gid 65532; owning /data lets the SQLite

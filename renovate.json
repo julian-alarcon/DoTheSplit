@@ -32,10 +32,19 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Move every Go pin together: go.mod's go directive, the golang build image and mise.toml (after the docker base images group so this groupName wins)",
+      "description": "Move every Go pin together: go.mod's go directive, the golang build image and mise.toml (after the docker base images group so this groupName wins). A new Go changes the shipped binary (stdlib security fixes), so use fix to get a patch release",
       "matchManagers": ["gomod", "dockerfile", "mise"],
       "matchDepNames": ["go", "golang"],
-      "groupName": "go toolchain"
+      "groupName": "go toolchain",
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "The runtime base image ships in every release: pin its digest so updates arrive as PRs, and use fix so release-please cuts a patch release (after the docker base images group so this groupName wins)",
+      "matchManagers": ["dockerfile"],
+      "matchDepNames": ["gcr.io/distroless/static-debian13"],
+      "pinDigests": true,
+      "groupName": "runtime base image",
+      "semanticCommitType": "fix"
     },
     {
       "description": "Move every Node pin together: mise.toml (read by CI and mise) and the node build image",

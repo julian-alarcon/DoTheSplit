@@ -37,7 +37,7 @@ jobs:
         with:
           package: dothesplit
           use-regex: true
-          exclude-tags: '^(latest|dev|main|\d+(\.\d+){0,2})$'
+          exclude-tags: '^(latest|dev|main|\d+|\d+\.\d+|\d+\.\d+\.\d+)$'
           delete-tags: '^sha-[0-9a-f]+$'
           keep-n-tagged: 10
           delete-untagged: true

@@ -1,16 +1,8 @@
 name: ghcr cleanup
 run-name: ghcr cleanup · ${{ github.event_name }}
 
-# Prunes ghcr.io/<owner>/dothesplit. Keeps:
-#   - every release image (any image tagged `1.4.0`, `1.4`, `1`, or `latest`)
-#   - the current `dev` / `main` image
-#   - the 10 newest `sha-*` builds of main (staging rollback window)
-# Deletes older `sha-*`-only builds plus untagged, ghost, partial and orphaned
-# images. Multi-arch platform images and attestations go with their parent.
-#
-# Dry run until the repository variable GHCR_CLEANUP_LIVE is set to `true`:
-# a dry run only lists what would be deleted (see the job summary). A manual
-# run picks dry or live with the `dry-run` input.
+# Dry run unless the repository variable GHCR_CLEANUP_LIVE is `true`; a manual
+# run picks with the `dry-run` input.
 
 on:
   workflow_run:
@@ -36,20 +28,16 @@ jobs:
   cleanup:
     name: cleanup
     runs-on: ubuntu-26.04
-    # Never prune while a publish failed half-way.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     permissions:
-      # The package must also grant this repository the Admin role
-      # (Package settings -> Manage Actions access).
+      # Also needs the Admin role on the package (Manage Actions access).
       packages: write
     steps:
       - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           package: dothesplit
           use-regex: true
-          # Releases and the current dev image are never touched.
           exclude-tags: '^(latest|dev|main|\d+(\.\d+){0,2})$'
-          # Of the remaining (sha-only) main builds, keep the newest 10.
           delete-tags: '^sha-[0-9a-f]+$'
           keep-n-tagged: 10
           delete-untagged: true

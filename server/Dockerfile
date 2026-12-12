@@ -40,7 +40,6 @@ RUN CGO_ENABLED=0 go build -trimpath \
 RUN mkdir -p /data
 
 # --- Stage 3: distroless runtime --------------------------------------------
-# Pinned by digest so Renovate proposes base-image fixes as PRs (and releases).
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/server /dothesplit
 COPY server/migrations /migrations

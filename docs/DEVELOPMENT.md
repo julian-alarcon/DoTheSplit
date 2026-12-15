@@ -118,6 +118,7 @@ make up                              # rebuild + start, stamping BUILD_COMMIT + 
 Images:
 
 - `dothesplit` - multi-stage build: a Node stage builds the Vue SPA, a Go stage copies the bundle into the embed dir and compiles the binary, and a distroless final stage runs the single `/dothesplit` binary. `BUILD_VERSION`/`BUILD_COMMIT` reach the SPA via Vite `define` (footer) and the Go binary via `-ldflags` (`/healthz`). One image serves the API, the frontend, and the in-process worker.
+- Multi-arch without QEMU: the Node and Go stages run on the builder's platform (`--platform=$BUILDPLATFORM`) and Go cross-compiles via `TARGETOS`/`TARGETARCH`. The final stage only copies files, so arm64 builds at native speed on an amd64 runner. Keep `CGO_ENABLED=0` and no `RUN` in the final stage, or this breaks.
 
 The `make up` target reads `frontend/package.json` (release-please-managed) for `BUILD_VERSION` and the current git short SHA for `BUILD_COMMIT`.
 

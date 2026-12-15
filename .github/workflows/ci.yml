@@ -3,12 +3,10 @@ run-name: ci · ${{ github.event.pull_request.title || github.ref_name }}
 
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
-    tags-ignore: ["v*"]
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:

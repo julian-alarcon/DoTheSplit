@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.1](https://github.com/julian-alarcon/DoTheSplit/compare/v1.4.0...v1.4.1) (2026-12-15)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** update module golang.org/x/crypto to v0.61.0 ([4a6b686](https://github.com/julian-alarcon/DoTheSplit/commit/4a6b686103c528f8b9e09f43678f34055b30399e))
+* **deps:** update module golang.org/x/crypto to v0.61.0 ([4c4bc76](https://github.com/julian-alarcon/DoTheSplit/commit/4c4bc7671d7f3432ce84c3886e54a0df8d2becf6))
+
+
+### 📚 Documentation
+
+* **api:** describe parameters, set integer formats and add request examples ([568ec50](https://github.com/julian-alarcon/DoTheSplit/commit/568ec50a4a1d5e417c8b8739a17ecb391e0bd41c))
+* **api:** describe parameters, set integer formats and add request examples in the OpenAPI spec ([d3553bc](https://github.com/julian-alarcon/DoTheSplit/commit/d3553bc6eb3e7ea8357cc02f499502a729fdc16c))
+
 ## [1.4.0](https://github.com/julian-alarcon/DoTheSplit/compare/v1.3.0...v1.4.0) (2026-12-11)
 
 

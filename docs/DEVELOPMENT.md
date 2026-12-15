@@ -151,6 +151,14 @@ Releases are automated by [release-please](https://github.com/googleapis/release
 
 5. **Every push to `main`** (including merges that are not the Release PR) also triggers `publish.yml`, which pushes `:dev`, `:main`, and `:sha-<short>` tags. The `:dev` tag tracks the latest `main` and is appropriate for a staging environment.
 
+### Release token
+
+Tags pushed with the default `GITHUB_TOKEN` don't trigger other workflows, so release-please runs as the `julian-alarcon-releaser` GitHub App (its key never expires):
+
+- Repository variable `RELEASE_APP_CLIENT_ID` and secret `RELEASE_APP_PRIVATE_KEY` (the app's `.pem`).
+- App permissions: Contents, Pull requests and Issues read/write, installed on this repo only, webhook off.
+- To rotate the key: generate a new one on the app page, update the secret, then delete the old key there.
+
 ### Where the version surfaces
 
 | Location                          | Source                                                |

@@ -49,6 +49,9 @@ jobs:
       - name: docker metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          # GHCR reads a multi-arch image's description from the index annotation.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ghcr.io/${{ github.repository_owner }}/dothesplit
           tags: |
@@ -60,10 +63,21 @@ jobs:
             type=raw,value=dev,enable={{is_default_branch}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
           labels: |
-            org.opencontainers.image.title=dothesplit
-            org.opencontainers.image.description=DoTheSplit API + embedded SPA image
+            org.opencontainers.image.title=DoTheSplit
+            org.opencontainers.image.description=Self-hosted app to split expenses within groups. One image with the Go API, the Vue PWA and the background worker, on SQLite or PostgreSQL.
             org.opencontainers.image.version=${{ steps.ver.outputs.version }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.url=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/INSTALL.md
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+          annotations: |
+            org.opencontainers.image.title=DoTheSplit
+            org.opencontainers.image.description=Self-hosted app to split expenses within groups. One image with the Go API, the Vue PWA and the background worker, on SQLite or PostgreSQL.
+            org.opencontainers.image.version=${{ steps.ver.outputs.version }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.url=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/INSTALL.md
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.licenses=MIT
 
@@ -79,6 +93,7 @@ jobs:
           sbom: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
           build-args: |

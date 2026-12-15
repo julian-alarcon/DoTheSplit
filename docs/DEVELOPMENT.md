@@ -139,7 +139,7 @@ Releases are automated by [release-please](https://github.com/googleapis/release
    | `feat!:` / `BREAKING CHANGE` footer                       | major | ⚠ BREAKING CHANGES   | `feat(api)!: drop /v1/legacy/expenses`            |
    | `build:`, `ci:`, `chore:`, `refactor:`, `style:`, `test:` | none  | hidden               |                                                   |
 
-   Sections live in `changelog-sections` of [release-please-config.json](../release-please-config.json); flipping `hidden` makes a type show up (and count as releasable). The release workflow appends a `Full Changelog` compare link to each GitHub Release.
+   Sections live in `changelog-sections` of [release-please-config.json](../release-please-config.json); flipping `hidden` makes a type show up (and count as releasable). After each release, [scripts/release-contributors.mjs](../scripts/release-contributors.mjs) adds "by @author" to every line, a Contributors list, New Contributors and a `Full Changelog` link (no `--apply` = dry run).
 
 2. **release-please opens (or updates) a Release PR** named `chore(main): release X.Y.Z`. It bumps `frontend/package.json` (the single version source of truth) and regenerates `CHANGELOG.md`. Review it like any other PR. If you don't like the proposed version, override via a commit footer (`Release-As: 1.2.0`) and push - the PR will rewrite itself.
 

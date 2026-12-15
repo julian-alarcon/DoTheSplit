@@ -5,6 +5,20 @@
   "include-v-in-tag": true,
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": false,
+  "changelog-sections": [
+    { "type": "security", "section": "🔒 Security" },
+    { "type": "feat", "section": "🚀 Features" },
+    { "type": "fix", "section": "🐛 Bug Fixes" },
+    { "type": "perf", "section": "🌟 Enhancements" },
+    { "type": "revert", "section": "⏪ Reverts" },
+    { "type": "docs", "section": "📚 Documentation" },
+    { "type": "build", "section": "🔧 Build & CI", "hidden": true },
+    { "type": "ci", "section": "🔧 Build & CI", "hidden": true },
+    { "type": "chore", "section": "🧹 Chores & Maintenance", "hidden": true },
+    { "type": "refactor", "section": "🧹 Chores & Maintenance", "hidden": true },
+    { "type": "style", "section": "🧹 Chores & Maintenance", "hidden": true },
+    { "type": "test", "section": "🧹 Chores & Maintenance", "hidden": true }
+  ],
   "packages": {
     ".": {
       "package-name": "dothesplit",

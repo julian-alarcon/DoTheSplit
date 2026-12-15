@@ -118,6 +118,7 @@ make up                              # rebuild + start, stamping BUILD_COMMIT + 
 Images:
 
 - `dothesplit` - multi-stage build: a Node stage builds the Vue SPA, a Go stage copies the bundle into the embed dir and compiles the binary, and a distroless final stage runs the single `/dothesplit` binary. `BUILD_VERSION`/`BUILD_COMMIT` reach the SPA via Vite `define` (footer) and the Go binary via `-ldflags` (`/healthz`). One image serves the API, the frontend, and the in-process worker.
+- Multi-arch without QEMU: the Node and Go stages run on the builder's platform (`--platform=$BUILDPLATFORM`) and Go cross-compiles via `TARGETOS`/`TARGETARCH`. The final stage only copies files, so arm64 builds at native speed on an amd64 runner. Keep `CGO_ENABLED=0` and no `RUN` in the final stage, or this breaks.
 
 The `make up` target reads `frontend/package.json` (release-please-managed) for `BUILD_VERSION` and the current git short SHA for `BUILD_COMMIT`.
 
@@ -129,12 +130,16 @@ Releases are automated by [release-please](https://github.com/googleapis/release
 
 1. **Land changes on `main`** with [conventional commit titles](https://www.conventionalcommits.org). Commit type drives the bump:
 
-   | Type                                                     | Bump  | Example                                           |
-   | -------------------------------------------------------- | ----- | ------------------------------------------------- |
-   | `fix:`                                                   | patch | `fix(api): reject empty currency on group create` |
-   | `feat:`                                                  | minor | `feat(app): currency picker flag glyphs`          |
-   | `feat!:` / `BREAKING CHANGE` footer                      | major | `feat(api)!: drop /v1/legacy/expenses`            |
-   | `chore:`, `docs:`, `style:`, `test:`, `ci:`, `refactor:` | none  | (still appears in CHANGELOG under their section)  |
+   | Type                                                      | Bump  | Changelog section    | Example                                           |
+   | --------------------------------------------------------- | ----- | -------------------- | ------------------------------------------------- |
+   | `security:`                                               | patch | 🔒 Security          | `security(auth): rotate refresh tokens on reuse`  |
+   | `fix:`                                                    | patch | 🐛 Bug Fixes         | `fix(api): reject empty currency on group create` |
+   | `perf:`, `revert:`, `docs:`                               | patch | 🌟 / ⏪ / 📚         | `perf(api): index expenses by group and date`     |
+   | `feat:`                                                   | minor | 🚀 Features          | `feat(app): currency picker flag glyphs`          |
+   | `feat!:` / `BREAKING CHANGE` footer                       | major | ⚠ BREAKING CHANGES   | `feat(api)!: drop /v1/legacy/expenses`            |
+   | `build:`, `ci:`, `chore:`, `refactor:`, `style:`, `test:` | none  | hidden               |                                                   |
+
+   Sections live in `changelog-sections` of [release-please-config.json](../release-please-config.json); flipping `hidden` makes a type show up (and count as releasable). The release workflow appends a `Full Changelog` compare link to each GitHub Release.
 
 2. **release-please opens (or updates) a Release PR** named `chore(main): release X.Y.Z`. It bumps `frontend/package.json` (the single version source of truth) and regenerates `CHANGELOG.md`. Review it like any other PR. If you don't like the proposed version, override via a commit footer (`Release-As: 1.2.0`) and push - the PR will rewrite itself.
 
@@ -145,6 +150,14 @@ Releases are automated by [release-please](https://github.com/googleapis/release
    - [`compliance.yml`](../.github/workflows/compliance.yml) regenerates SBOMs + `THIRD_PARTY_LICENSES.md` and attaches them to the GitHub Release.
 
 5. **Every push to `main`** (including merges that are not the Release PR) also triggers `publish.yml`, which pushes `:dev`, `:main`, and `:sha-<short>` tags. The `:dev` tag tracks the latest `main` and is appropriate for a staging environment.
+
+### Release token
+
+Tags pushed with the default `GITHUB_TOKEN` don't trigger other workflows, so release-please runs as the `julian-alarcon-releaser` GitHub App (its key never expires):
+
+- Repository variable `RELEASE_APP_CLIENT_ID` and secret `RELEASE_APP_PRIVATE_KEY` (the app's `.pem`).
+- App permissions: Contents, Pull requests and Issues read/write, installed on this repo only, webhook off.
+- To rotate the key: generate a new one on the app page, update the secret, then delete the old key there.
 
 ### Where the version surfaces
 

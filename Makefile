@@ -67,7 +67,7 @@ tidy: ## go mod tidy
 lint: lint-go lint-frontend lint-openapi ## Lint everything
 
 lint-go: ## Lint Go
-	cd server && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+	cd server && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
 
 lint-openapi: ## Lint docs/openapi.yaml (vacuum, docs/vacuum-ruleset.yaml)
 	cd server && go run github.com/daveshanley/vacuum@v0.43.0 lint --no-banner --ruleset ../docs/vacuum-ruleset.yaml ../docs/openapi.yaml

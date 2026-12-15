@@ -130,12 +130,16 @@ Releases are automated by [release-please](https://github.com/googleapis/release
 
 1. **Land changes on `main`** with [conventional commit titles](https://www.conventionalcommits.org). Commit type drives the bump:
 
-   | Type                                                     | Bump  | Example                                           |
-   | -------------------------------------------------------- | ----- | ------------------------------------------------- |
-   | `fix:`                                                   | patch | `fix(api): reject empty currency on group create` |
-   | `feat:`                                                  | minor | `feat(app): currency picker flag glyphs`          |
-   | `feat!:` / `BREAKING CHANGE` footer                      | major | `feat(api)!: drop /v1/legacy/expenses`            |
-   | `chore:`, `docs:`, `style:`, `test:`, `ci:`, `refactor:` | none  | (still appears in CHANGELOG under their section)  |
+   | Type                                                      | Bump  | Changelog section    | Example                                           |
+   | --------------------------------------------------------- | ----- | -------------------- | ------------------------------------------------- |
+   | `security:`                                               | patch | 🔒 Security          | `security(auth): rotate refresh tokens on reuse`  |
+   | `fix:`                                                    | patch | 🐛 Bug Fixes         | `fix(api): reject empty currency on group create` |
+   | `perf:`, `revert:`, `docs:`                               | patch | 🌟 / ⏪ / 📚         | `perf(api): index expenses by group and date`     |
+   | `feat:`                                                   | minor | 🚀 Features          | `feat(app): currency picker flag glyphs`          |
+   | `feat!:` / `BREAKING CHANGE` footer                       | major | ⚠ BREAKING CHANGES   | `feat(api)!: drop /v1/legacy/expenses`            |
+   | `build:`, `ci:`, `chore:`, `refactor:`, `style:`, `test:` | none  | hidden               |                                                   |
+
+   Sections live in `changelog-sections` of [release-please-config.json](../release-please-config.json); flipping `hidden` makes a type show up (and count as releasable). The release workflow appends a `Full Changelog` compare link to each GitHub Release.
 
 2. **release-please opens (or updates) a Release PR** named `chore(main): release X.Y.Z`. It bumps `frontend/package.json` (the single version source of truth) and regenerates `CHANGELOG.md`. Review it like any other PR. If you don't like the proposed version, override via a commit footer (`Release-As: 1.2.0`) and push - the PR will rewrite itself.
 

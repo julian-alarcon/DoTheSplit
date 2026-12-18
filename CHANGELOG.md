@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.2](https://github.com/julian-alarcon/DoTheSplit/compare/v1.4.1...v1.4.2) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** update module github.com/pb33f/libopenapi to v0.45.3 ([be02685](https://github.com/julian-alarcon/DoTheSplit/commit/be026853fd6bbb9c4bd7cfcfd16564a17cb45eae))
+
 ## [1.4.1](https://github.com/julian-alarcon/DoTheSplit/compare/v1.4.0...v1.4.1) (2026-12-15)
 
 

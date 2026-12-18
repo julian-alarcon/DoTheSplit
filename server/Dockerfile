@@ -6,7 +6,7 @@
 # minor once it ages out, which silently froze Renovate updates on alpine3.22.
 # Both build stages run on the builder's own platform: the SPA bundle is
 # arch-neutral and Go cross-compiles (CGO off), so multi-arch needs no QEMU.
-FROM --platform=$BUILDPLATFORM node:26.15.0-alpine AS web
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine AS web
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN npm ci --ignore-scripts

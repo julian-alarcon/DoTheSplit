@@ -70,7 +70,7 @@ lint-go: ## Lint Go
 	cd server && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
 
 lint-openapi: ## Lint docs/openapi.yaml (vacuum, docs/vacuum-ruleset.yaml)
-	cd server && go run github.com/daveshanley/vacuum@v0.43.0 lint --no-banner --ruleset ../docs/vacuum-ruleset.yaml ../docs/openapi.yaml
+	cd server && go run github.com/daveshanley/vacuum@v0.43.2 lint --no-banner --ruleset ../docs/vacuum-ruleset.yaml ../docs/openapi.yaml
 
 lint-frontend: ## Lint the Vue SPA (ESLint)
 	cd frontend && npm run lint
